@@ -52,14 +52,14 @@ const BATTLE = (() => {
   const worldOpen = (w) => {
     if (w.id === 1) return true;
     // 1.5 (Sam, 24 Nov): World 7 opens once Worlds 1 and 4 are won in full, early, so players see
-    // the fights to come; World 8 once World 7 is won and the comet has been reached.
+    // the fights to come; World 8 once World 7 is won (1.5.2: the comet no longer needed).
     if (w.id === 7) return [1, 4].every((k) => cleared(`${k}-${D.WORLDS[k - 1].levels}`));
-    if (w.id === 8) return cleared('7-20') && cometReached();
+    if (w.id === 8) return cleared('7-20'); // (1.5.2, Sam: no need to reach the comet first)
     if (w.id === 4) return reachedLowGravity() && cleared(`1-${D.WORLDS[0].levels}`);
     return cleared(`${w.id - 1}-${D.WORLDS[w.id - 2].levels}`);
   };
   const cometReached = () => !!(state.cometUnlocked || (typeof COMET !== 'undefined' && COMET.unlocked && COMET.unlocked()));
-  const lockText = (w) => (w.id === 7 ? 'Defeat Worlds 1 and 4 to open' : w.id === 8 ? (cleared('7-20') ? 'Reach the Interstellar Comet to open' : 'Defeat World 7 and reach the comet to open') : w.id === 4 ? 'Reach the Low Gravity system and defeat World 1 to open' : `Defeat World ${w.id - 1} to open`);
+  const lockText = (w) => (w.id === 7 ? 'Defeat Worlds 1 and 4 to open' : w.id === 8 ? 'Defeat World 7 to open' : w.id === 4 ? 'Reach the Low Gravity system and defeat World 1 to open' : `Defeat World ${w.id - 1} to open`);
   /** Any level you have won stays open to play again; the next one opens when you win the one before. */
   const levelOpen = (w, n) => worldOpen(w) && (n === 1 || cleared(`${w.id}-${n}`) || cleared(`${w.id}-${n - 1}`));
   function totals() {
@@ -337,7 +337,7 @@ const BATTLE = (() => {
       </div>`;
     sec.querySelectorAll('.bt-world[data-world]').forEach((btn) => btn.addEventListener('click', () => {
       const w = D.WORLDS[Number(btn.dataset.world) - 1];
-      if (!worldOpen(w)) { showWarning('World locked', w.id === 8 ? 'Defeat World 7 in full and reach the Interstellar Comet first. World 8 is harder still: bring comet beasts, and ascended ones (Tier 16 and up) for its last levels.' : w.id === 7 ? 'Defeat Worlds 1 and 4 in full first. World 7 shows the fights to come: its giants are the hardest yet, so expect to need your strongest beasts from both solar systems, and later the comet.' : w.id === 4 ? 'Defeat World 1 and reach the Low Gravity system first.' : `Defeat World ${w.id - 1} first.`); return; }
+      if (!worldOpen(w)) { showWarning('World locked', w.id === 8 ? 'Defeat World 7 in full first. World 8 is harder still: bring comet beasts, and ascended ones (Tier 16 and up) for its last levels.' : w.id === 7 ? 'Defeat Worlds 1 and 4 in full first. World 7 shows the fights to come: its giants are the hardest yet, so expect to need your strongest beasts from both solar systems, and later the comet.' : w.id === 4 ? 'Defeat World 1 and reach the Low Gravity system first.' : `Defeat World ${w.id - 1} first.`); return; }
       click();
       openWorld(w);
     }));
@@ -663,8 +663,9 @@ const BATTLE = (() => {
     // (Sam, 24 Nov: Worlds 1 to 6 a bit harder, from level 6: five per cent, beside their new traits.)
     const fm6 = level.world <= 6 && level.n >= 6 ? 1.05 : 0;
     if (fm || fm6) level = { ...level, foeMul: fm || fm6 };
-    // (Sam, 24 Nov: Worlds 1 to 6's bosses and champions bigger, so they stand out, and stronger.)
-    if (level.world <= 6) level = { ...level, bigFoes: { boss: { hp: 1.6, atk: 1.3, r: 1.25, draw: 1.4 }, champ: { hp: 1.5, atk: 1.25, r: 1.15, draw: 1.25 } } };
+    // (Sam, 24 Nov: Worlds 1 to 6's bosses and champions bigger, so they stand out, and stronger. 1.5.2,
+    // 29 Nov: still far too easy, so tougher again: bosses x2.2 health and x1.5 attack, champions x2 and x1.4.)
+    if (level.world <= 6) level = { ...level, bigFoes: { boss: { hp: 2.2, atk: 1.5, r: 1.25, draw: 1.4 }, champ: { hp: 2.0, atk: 1.4, r: 1.15, draw: 1.25 } } };
     const cards = deck.map(baseOf).map((id, i) => ({ id, prestige: sync ? 0 : prestigeOf(id), evolved: hasSpecial(id, i), sync }));
     const perk = D.PERKS.find((p) => p.id === B().perk && p.unlock(totals()));
     const battle = new BE.Battle(level, cards, perk ? { ...perk.opts, perk: perk.id } : {});
@@ -2597,9 +2598,9 @@ const BATTLE = (() => {
     }
     if (rw.premium) {
       // A premium crate won in battle may hold a beast up to its cap: Tier 15 for the early ones.
+      // (1.5.2: every won crate waits in the battle queue, so premiumCratesCount holds bought ones only.)
       const cap = rw.cap || 20;
-      if (cap >= 20) state.premiumCratesCount += rw.premium;
-      else for (let i = 0; i < rw.premium; i++) B().crates.push(cap);
+      for (let i = 0; i < rw.premium; i++) B().crates.push(cap);
       if (typeof updatePremiumCratesDisplay === 'function') updatePremiumCratesDisplay();
       notes.push(`+${rw.premium} premium crate${rw.premium > 1 ? 's' : ''}${cap < 20 ? ` (up to Tier ${cap})` : ''}, in your spawner bar`);
     }
@@ -2900,7 +2901,7 @@ const BATTLE = (() => {
     if (rw.essence) out.push(`<span class="bt-rw"><i>✨</i>${formatNumber(rw.essence)}</span>`);
     if (rw.income) out.push(`<span class="bt-rw"><i>✨</i>${rw.income >= 60 ? `${rw.income / 60}h` : `${rw.income}m`} income</span>`);
     if (rw.boost) out.push(`<span class="bt-rw premium"><i>⚡</i>x${rw.boost.mult} ${rw.boost.minutes >= 60 ? `${rw.boost.minutes / 60}h` : `${rw.boost.minutes}m`}</span>`);
-    if (rw.shards) out.push(`<span class="bt-rw premium"><i>☄</i>${formatNumber(rw.shards)} shards</span>`);
+    if (rw.shards) out.push(`<span class="bt-rw premium"><i>${typeof COMET !== 'undefined' ? COMET.shardSvg() : '☄'}</i>${formatNumber(rw.shards)} shards</span>`);
     if (rw.eggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''}</span>`);
     if (rw.comet && BEAST_TEMPLATES[rw.comet] && typeof COMET !== 'undefined') { const t = BEAST_TEMPLATES[rw.comet]; out.push(`<span class="bt-rw legend comet-rw ${got ? '' : 'hidden'}">${COMET.svg(rw.comet)}<b>${t.name.replace(/^The /, '')}</b><small>T${t.tier} ${COMET.STAGE_WORD[t.comet.stage]}</small></span>`); }
     if (rw.legend) out.push(`<span class="bt-rw legend"><img data-legend="${rw.legend}" alt="">${D.LEGENDS[rw.legend].name.replace(/^The /, '')}</span>`);

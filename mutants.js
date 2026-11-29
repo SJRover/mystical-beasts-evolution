@@ -109,7 +109,7 @@ const MUTANTS = (() => {
       phases: [{ at: 0.66, text: 'The hive splits open!', spawn: [['hive_drone', 4]] }, { at: 0.33, text: 'The queen stirs inside!', haste: 0.75 }],
     },
     frost_giant: {
-      speed: 50, reach: 65, hp: 1.15, atk: 1, multi: 2, area: 0.5, type: 'frost', weak: { FIRE: 1.75 }, resist: { WATER: 0.4 },
+      speed: 50, reach: 65, hp: 1.35, atk: 1.1, multi: 2, area: 0.5, type: 'frost', weak: { FIRE: 1.75 }, resist: { WATER: 0.4 },
       moves: [
         { kind: 'lane', every: 10, first: 5, wind: 1.4, w: 170, dmg: 3, freeze: 2, ice: 6, count: [1, 1, 2], type: 'frost' },
         { kind: 'boulder', every: 11, first: 9, wind: 1.5, r: 150, dmg: 5, range: 800, type: 'frost' },
@@ -118,7 +118,7 @@ const MUTANTS = (() => {
       phases: [{ at: 0.66, text: 'The air freezes solid!', spawn: [['frost_sprite', 2]] }, { at: 0.33, text: 'Rime calls the blizzard!', haste: 0.8 }],
     },
     three_headed_serpent: {
-      speed: 100, reach: 150, hp: 1, atk: 0.8, multi: 1, area: 0, type: 'poison', weak: { EARTH: 1.6 }, resist: { VOID: 0.5 },
+      speed: 100, reach: 150, hp: 1.2, atk: 0.9, multi: 1, area: 0, type: 'poison', weak: { EARTH: 1.6 }, resist: { VOID: 0.5 },
       heads: [{ type: 'poison', col: '#9dff4a' }, { type: 'frost', col: '#7ad8ff' }, { type: 'fire', col: '#ff7a2a' }],
       moves: [
         { kind: 'tail', every: 5, first: 3, wind: 0.6, r: 230, dmg: 4, knock: 150 },
@@ -128,7 +128,7 @@ const MUTANTS = (() => {
       phases: [{ at: 0.66, text: 'Trisskar sheds its skin!', heal: 0.04, haste: 0.9 }, { at: 0.33, text: 'All three heads rage!', haste: 0.75, heads: 0.7 }],
     },
     mirror_witch: {
-      speed: 70, reach: 300, ranged: true, hp: 0.75, atk: 0.85, multi: 1, area: 0, type: 'shock', weak: { VOID: 1.6 }, resist: { LIGHT: 0.4 },
+      speed: 70, reach: 300, ranged: true, hp: 1.0, atk: 1.0, multi: 1, area: 0, type: 'shock', weak: { VOID: 1.6 }, resist: { LIGHT: 0.4 },
       moves: [
         { kind: 'mirror', every: 9, first: 8, wind: 1.2 },
         { kind: 'clones', every: 14, first: 4, wind: 0.8, count: [2, 2, 3], peon: 'glass_double', mul: 0.5 },
@@ -137,12 +137,12 @@ const MUTANTS = (() => {
       phases: [{ at: 0.66, text: 'The mirror cracks!', spawn: [['glass_double', 2]] }, { at: 0.33, text: 'A hall of mirrors!', haste: 0.75, shield: 4 }],
     },
     twin_sol: {
-      speed: 75, reach: 60, hp: 0.6, atk: 0.85, multi: 2, area: 0.4, type: 'fire', weak: { WATER: 1.6 }, resist: { FIRE: 0.4 }, twin: 'twin_luna',
+      speed: 75, reach: 60, hp: 0.72, atk: 0.95, multi: 2, area: 0.4, type: 'fire', weak: { WATER: 1.6 }, resist: { FIRE: 0.4 }, twin: 'twin_luna',
       moves: [{ kind: 'slam', every: 8, first: 5, wind: 1.0, r: 170, dmg: 3, type: 'fire', name: 'Solar flare' }],
       phases: [{ at: 0.5, text: 'Sol blazes!', haste: 0.75 }],
     },
     twin_luna: {
-      speed: 70, reach: 260, ranged: true, hp: 0.55, atk: 0.85, multi: 1, area: 0, type: 'frost', weak: { FIRE: 1.6 }, resist: { WATER: 0.4 }, twin: 'twin_sol',
+      speed: 70, reach: 260, ranged: true, hp: 0.66, atk: 0.95, multi: 1, area: 0, type: 'frost', weak: { FIRE: 1.6 }, resist: { WATER: 0.4 }, twin: 'twin_sol',
       moves: [{ kind: 'beam', every: 8, first: 6, wind: 1.2, w: 110, len: 1100, dmg: 3.5, type: 'frost', aim: 'cluster', name: 'Moonbeam' }],
       phases: [{ at: 0.5, text: 'Luna draws down the moon!', haste: 0.75 }],
     },
@@ -174,7 +174,7 @@ const MUTANTS = (() => {
       phases: [{ at: 0.66, text: 'Pyraxis spreads its wings!' }, { at: 0.33, text: 'Dragonfire!', haste: 0.65 }],
     },
     omega_chimera: {
-      speed: 66, reach: 80, hp: 1.6, atk: 1.15, multi: 3, area: 0.5, type: 'crush', weak: { DEITY: 1.5 }, enrage: 150,
+      speed: 66, reach: 80, hp: 1.85, atk: 1.25, multi: 3, area: 0.5, type: 'crush', weak: { DEITY: 1.5 }, enrage: 150,
       moves: [
         { kind: 'roar', every: 11, first: 6, wind: 0.8, r: 250, stun: 1.2, upto: 0, name: 'Lion\'s roar' },
         { kind: 'leap', every: 10, first: 3, wind: 1.2, r: 190, dmg: 5, knock: 140, range: 700, type: 'crush', upto: 0, name: 'Pounce' },

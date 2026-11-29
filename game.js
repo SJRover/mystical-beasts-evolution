@@ -67,11 +67,13 @@ const PRESTIGE_TARGETS = [
   1.25e21,                 // lvl 7 -> 8 (1.25Sx; was 2.5Sx)
   2.5e22,                  // lvl 8 -> 9 (25Sx; was 125Sx)
   1e24,                    // lvl 9 -> 10 (1Sp; was 5Sp)
-  5e25,                    // lvl 10 -> 11 (50Sp; was 250Sp)
-  2e27,                    // lvl 11 -> 12 (2Oc; was 10Oc)
-  1e29,                    // lvl 12 -> 13 (100Oc; was 500Oc)
-  5e30,                    // lvl 13 -> 14 (5No; was 25No)
-  2e32                     // lvl 14 -> 15 (200No; was 1Dc)
+  // 1.5.2 (Sam, 29 Nov: at prestige 12 four Tier 20s made 6% an hour and 12 -> 13 took days): the
+  // prestige bonus only adds one a level, so from 10 on the targets climb gently instead of fifty-fold.
+  2e25,                    // lvl 10 -> 11 (20Sp; 1.5 had 50Sp)
+  4e26,                    // lvl 11 -> 12 (400Sp; 1.5 had 2Oc)
+  8e27,                    // lvl 12 -> 13 (8Oc; 1.5 had 100Oc)
+  2e28,                    // lvl 13 -> 14 (20Oc; 1.5 had 5No)
+  5e28                     // lvl 14 -> 15 (50Oc; 1.5 had 200No)
 ];
 // 1.5: prestige 15 is the highest in each solar system (16 biomes, prestige 0 to 15).
 const PRESTIGE_MAX = 15;
@@ -3403,7 +3405,7 @@ function renderShop() {
   // came too easily and made shards pointless; essence buys the comet's upgrades and prestige).
   if (currentSys === 'comet' && typeof COMET !== 'undefined') {
     for (const [label, price, can, buy] of [
-      [`${COMET.SHARDS_PER_EGG} shards (you have ${formatNumber(state.cometShards || 0)})`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
+      [`${COMET.shardSvg()} ${COMET.SHARDS_PER_EGG} (you have ${formatNumber(state.cometShards || 0)})`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
     ]) {
       const card = document.createElement('div');
       card.className = 'shop-card comet-egg-card';
@@ -4871,7 +4873,8 @@ function updatePremiumCratesDisplay() {
 }
 
 // Spawns a physical Premium Crate on the field
-function spawnPremiumCrateOnField(maxTier = 20) {
+/** A premium crate falls. `bought`: one of the three from the shop (1.5.2: those hold Tier 10 or more). */
+function spawnPremiumCrateOnField(maxTier = 20, bought = false) {
   const playground = document.getElementById('beast-playground');
   
   const instanceId = 'premium-crate-' + Math.random().toString(36).substr(2, 9);
@@ -4891,6 +4894,7 @@ function spawnPremiumCrateOnField(maxTier = 20) {
   container.setAttribute('data-land-x', landX);
   container.setAttribute('data-land-y', landY);
   container.setAttribute('data-max-tier', maxTier);
+  if (bought) container.setAttribute('data-bought', '1');
 
   // (1.5: on the comet it falls as a golden premium egg.)
   if ((state.currentSolarSystem || 'prime') === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') { container.classList.add('comet-egg', 'premium-egg'); container.innerHTML = COMET.eggSvg(true); }
@@ -4936,6 +4940,7 @@ function openPremiumCrate(crateId, x, y) {
   const dom = document.getElementById(crateId);
   if (!dom) return;
   const maxTier = Number(dom.getAttribute('data-max-tier')) || 20;
+  const bought = dom.getAttribute('data-bought') === '1';
   const r = dom.getBoundingClientRect();
   const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
   dom.remove();
@@ -4943,7 +4948,7 @@ function openPremiumCrate(crateId, x, y) {
   const currentSys = state.currentSolarSystem || 'prime';
   // 1.5: on the comet a premium crate hatches as a premium egg (Ultra Rare or better).
   if (currentSys === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') {
-    const id = COMET.hatch(true);
+    const id = COMET.hatch(true, bought ? 10 : 0);
     noteCometGrown(id);
     const land = () => {
       spawnBeastOnField(id, x, y, false, false);
@@ -4961,7 +4966,14 @@ function openPremiumCrate(crateId, x, y) {
   });
 
   const defaultBeast = currentSys === 'prime' ? 'torrent' : 'tempest_eagle';
-  const chosenBeastId = possibilities.length > 0 ? possibilities[Math.floor(Math.random() * possibilities.length)].id : defaultBeast;
+  let chosenBeastId = possibilities.length > 0 ? possibilities[Math.floor(Math.random() * possibilities.length)].id : defaultBeast;
+  // 1.5.2 (Sam, 29 Nov): a bought crate holds Tier 10 or more. The rarity is drawn just as before (from
+  // the whole Tier 5 pool, so the rarest stay exactly as rare), then a beast of that rarity at Tier 10+.
+  if (bought && possibilities.length) {
+    const rar = BEAST_TEMPLATES[chosenBeastId].rarity;
+    const high = possibilities.filter(b => b.tier >= 10 && b.rarity === rar);
+    if (high.length) chosenBeastId = high[Math.floor(Math.random() * high.length)].id;
+  }
   const chosenTemplate = BEAST_TEMPLATES[chosenBeastId];
 
   // 1.3: the opening scene (fx.js), then the beast lands where the crate was.
@@ -4969,7 +4981,7 @@ function openPremiumCrate(crateId, x, y) {
     spawnBeastOnField(chosenBeastId, x, y, false, false);
     spawnToastNotification(
       '🎁 PREMIUM HATCH!',
-      `Hatched a guaranteed Rare+ <b>${chosenTemplate.name}</b> from a Premium Crate!`,
+      `Hatched a guaranteed Rare+${bought ? ', Tier 10+' : ''} <b>${chosenTemplate.name}</b> (Tier ${chosenTemplate.tier}) from a Premium Crate!`,
       getBeastSVG(chosenBeastId, false, false)
     );
     checkDiscovery(chosenBeastId);
@@ -5026,7 +5038,7 @@ function setupSpawnerListeners() {
       const drop = () => {
         const won = battleCrates();
         if (won.length) spawnPremiumCrateOnField(won.shift());
-        else { state.premiumCratesCount--; spawnPremiumCrateOnField(); }
+        else { state.premiumCratesCount--; spawnPremiumCrateOnField(20, true); }
         updatePremiumCratesDisplay();
         saveGame();
       };
@@ -5340,7 +5352,7 @@ function drawShardIncubator() {
   ped.style.display = here ? 'flex' : 'none';
   if (!here) return;
   const cnt = document.getElementById('shard-count');
-  if (cnt) cnt.textContent = `☄ ${formatNumber(state.cometShards || 0)} shards`;
+  if (cnt) cnt.innerHTML = `${COMET.shardSvg()} ${formatNumber(state.cometShards || 0)} shards`;
   const job = shardJobs()[state.currentSolarSystem];
   const slot = document.getElementById('shard-slot-render'), ov = document.getElementById('shard-progress-overlay');
   if (!job) { if (slot.dataset.t) { slot.innerHTML = ''; slot.dataset.t = ''; } ov.style.display = 'none'; return; }
@@ -5374,7 +5386,7 @@ function tickShardIncubators() {
   autoFeedShards();
   drawShardIncubator();
   if (!paid) return;
-  if (told) spawnToastNotification('☄ Comet shards', `+${formatNumber(paid)} comet shards (you have ${formatNumber(state.cometShards)}). They buy comet eggs in the comet's shop.`, COMET.eggSvg());
+  if (told) spawnToastNotification('Comet shards', `+${formatNumber(paid)} comet shards (you have ${formatNumber(state.cometShards)}). They buy comet eggs in the comet's shop.`, COMET.shardSvg(40));
   saveGame();
 }
 
@@ -6276,11 +6288,13 @@ function showTutorialStep(step) {
     descEl.innerText = "Want a quick look at the basics?";
     if (skipBtn) skipBtn.style.display = 'inline-block';
     nextBtn.innerText = "Show me";
+    nextBtn.dataset.step = 'start';
   } else if (step === 1) {
     titleEl.innerText = "Nice!";
     descEl.innerText = "That is your first merge. Keep merging to find new beasts.";
     if (skipBtn) skipBtn.style.display = 'none';
     nextBtn.innerText = "Finish";
+    nextBtn.dataset.step = 'finish';
   }
 }
 
@@ -6366,7 +6380,9 @@ function setupTutorialListeners() {
 
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
-      if (nextBtn.innerText === "Start Tutorial") {
+      // (1.5.2, Sam 29 Nov: "Show me" did nothing and a new player had no beasts: this checked for the
+      // button's old words, "Start Tutorial", so it finished the tutorial at once. It goes by the step now.)
+      if (nextBtn.dataset.step !== 'finish') {
         startInteractiveTutorial();
       } else {
         // Finish
@@ -6375,6 +6391,11 @@ function setupTutorialListeners() {
         overlay.style.display = 'none';
         const banner = document.getElementById('tutorial-banner');
         if (banner) banner.style.display = 'none';
+        // (Never an empty meadow to start from.)
+        if (state.beastsOnField.length === 0) {
+          spawnBeastOnField('sparky', 30, 50, false, false);
+          spawnBeastOnField('sparky', 60, 50, false, false);
+        }
         
         saveGame();
       }

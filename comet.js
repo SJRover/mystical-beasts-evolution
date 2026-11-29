@@ -106,11 +106,12 @@
    * A hatched beast: a species by the odds, at a low tier (higher with Egg Quality and prestige).
    * A premium egg (premium crates are bought) is Ultra Rare or better and hatches at Tier 3 to 10.
    */
-  function hatch(premium = false) {
+  function hatch(premium = false, minTier = 0) {
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
-    const low = premium ? 3 : 1;
-    const top = Math.min(premium ? 10 : 8, (premium ? 5 : 1) + q + Math.floor((state.prestigeLevel || 0) / 2));
+    // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13.)
+    const low = minTier || (premium ? 3 : 1);
+    const top = minTier ? minTier + 3 : Math.min(premium ? 10 : 8, (premium ? 5 : 1) + q + Math.floor((state.prestigeLevel || 0) / 2));
     // Skewed low: a high tier is rare even with every upgrade.
     const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), premium ? 1.6 : 2.2) * (top - low + 1))));
     return ofRarity(rarity, tier);
@@ -197,6 +198,11 @@
       ${stars.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.85"/>`).join('')}
       <ellipse cx="38" cy="28" rx="7" ry="4" fill="#ffffff" opacity="${premium ? 0.55 : 0.35}" transform="rotate(-30 38 28)"/></svg>`;
   }
+  /** 1.5.2: a comet shard's icon, a violet crystal, sized to the text beside it (or `px`). */
+  function shardSvg(px) {
+    const sz = px ? `width="${px}" height="${px}"` : 'width="1.05em" height="1.05em"';
+    return `<svg class="shard-icon" ${sz} viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-0.18em;display:inline-block;overflow:visible"><path d="M12 1.5 L18.5 9 L15 22.5 L9 22.5 L5.5 9 Z" fill="#8a5cff"/><path d="M12 1.5 L12 22.5 L9 22.5 L5.5 9 Z" fill="#b896ff"/><path d="M12 1.5 L18.5 9 L12 11.5 L5.5 9 Z" fill="#e8dcff" opacity="0.85"/><path d="M12 1.5 L18.5 9 L15 22.5 L9 22.5 L5.5 9 Z" fill="none" stroke="#24104e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="9.2" cy="7.6" r="1.1" fill="#ffffff"/></svg>`;
+  }
   /** A cocoon of light, tinted by what is growing inside it. */
   function cocoonSvg(rarity) {
     // (1.5, Sam 24 Nov: a Cosmic one growing is black, rimmed in violet, full of stars.)
@@ -248,7 +254,7 @@
 
   return void Object.assign(window, { COMET: {
     ACH,
-    canvasFor, svg, eggSvg, cocoonSvg,
+    canvasFor, svg, eggSvg, cocoonSvg, shardSvg,
     SPECIES, BY_ID, RARITY_ORDER, STAGE_WORD, PASSIVES, SPECIALS, PRESTIGE_MAX, PRESTIGE_TARGETS, BIOMES, EGG_ODDS, SHARDS_PER_EGG,
     stageOf, idOf, unlocked, inComet, hatch, spinPrize, premiumOdds, fusionTime, cocoonSlots, isComet, fusionOf, shardsFor, shardTime,
   } });
