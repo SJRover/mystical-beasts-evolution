@@ -29,7 +29,8 @@ console.log('battle_music.json:', JSON.stringify(music));
 
 const files = fs.readdirSync(__dirname).filter(file => {
   const ext = path.extname(file).toLowerCase();
-  return ['.html', '.css', '.js', '.png', '.mp3', '.json'].includes(ext) && !['package.json', 'package-lock.json', 'capacitor.config.json'].includes(file) && file !== 'build.js' && file !== 'generate_native_icon.js';
+  // (1.6: play-*.html is the local sandbox, tools/make_sandbox.mjs: never shipped.)
+  return !file.startsWith('play-') && ['.html', '.css', '.js', '.png', '.mp3', '.json'].includes(ext) && !['package.json', 'package-lock.json', 'capacitor.config.json'].includes(file) && file !== 'build.js' && file !== 'generate_native_icon.js';
 });
 
 files.forEach(file => {
