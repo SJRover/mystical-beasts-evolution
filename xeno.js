@@ -185,7 +185,7 @@
       phases: [{ at: 0.5, text: 'Zorvax will not yield!', haste: 0.75 }],
     },
     overmind: {
-      top: 560, r: 160, speed: 30, reach: 260, ranged: true, hp: 2.1, atk: 1.15, multi: 3, area: 0.5, type: 'psychic', weak: { DEITY: 1.5, LIGHT: 1.3 }, resist: { VOID: 0.4, COSMIC: 0.6, WIND: 0.6 }, enrage: 240, puppets: true,
+      top: 560, r: 160, speed: 30, reach: 260, ranged: true, hp: 2.6, atk: 1.3, multi: 3, area: 0.5, type: 'psychic', weak: { DEITY: 1.5, LIGHT: 1.3 }, resist: { VOID: 0.4, COSMIC: 0.6, WIND: 0.6 }, enrage: 240, puppets: true,
       moves: [
         { kind: 'shockwave', every: 9, first: 3, wind: 1.1, r: 500, dur: 1.0, dmg: 2.5, knock: 120, type: 'psychic', name: 'Psychic wave' },
         { kind: 'mindcontrol', every: 14, first: 8, wind: 2.2, count: [1, 1, 2, 3], range: 1300, dur: 6, name: 'Dominate' },

@@ -687,7 +687,7 @@ const BATTLE = (() => {
   let run = null;
 
   /** How much stronger a world's enemies are than calibrated (Sam, 24 Nov: World 7 a tenth harder). */
-  const FOE_MUL = { 7: 1.1 };
+  const FOE_MUL = { 7: 1.1, 9: 1.4 };
   function start(level, deck, onDone, sync = null) {
     if (run) return;
     // (Each World 7 and 8 level's own strength, from tools/harden.mjs, else the world's.)
