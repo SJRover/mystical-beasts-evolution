@@ -29,7 +29,8 @@ ALSO
 
 ## Before release
 
-- [ ] Hardening pass for Worlds 8 and 9 with the new boss moves and comet stats (tools/harden.mjs, then tools/hardjs.mjs), and a check that a six without comet beasts can still win every World 9 level, so the Singularity Seraph can be earned.
+- [x] Hardening pass for Worlds 8 and 9 with the new boss moves and comet stats (tools/harden.mjs, then tools/hardjs.mjs; commit 4aa0dab). The bot's best six wins about one game in ten on every level.
+- [x] The Singularity Seraph: at that strength the bot's best six without comet beasts (old beasts, Folded Legends, Zenith and Astraea) lost every game on all twenty World 9 levels; it would need the enemies at 55% to 89% of their strength (the Overmind 55%, most levels about 77%) to win one game in ten. Sam decided on 29 Nov to leave World 9 as it is, so the Seraph is meant to take far more skill than the bot has.
 - [ ] Sam: play World 9 on the phone (TestFlight), above all the busiest wave levels (Siege Line, Warpstorm) for frame rate.
 - [ ] MARKETING_VERSION to 1.6 in ios/App/App.xcodeproj/project.pbxproj.
 - [ ] Merge update-1.6 into main for the Codemagic build (only with Sam's go-ahead).
