@@ -18,7 +18,7 @@
     const t = A.t, m = A.m || {}, b = blow(A.atk), pilot = look.kind === 'pilot';
     const g = gait(A, pilot ? 0.9 : 0.5);
     const skin = P.skin, coat = P.cloth, trim = P.trim, dk = shade(skin, -0.35), lt = shade(skin, 0.3);
-    const lance = mv(A, 'beam'), order = mv(A, 'command'), strike = mv(A, 'meteor'), pods = mv(A, 'drop');
+    const lance = mv(A, 'volley'), order = mv(A, 'command'), strike = mv(A, 'barrage'), pods = mv(A, 'drop');
     const hover = pilot ? 0 : -10 + Math.sin(t * 2) * 2;
     ctx.save(); ctx.translate(0, hover - (pilot ? g.bob * 1.6 : 0));
     // The hover disc: a ring of lights under its feet, a glow beneath.
@@ -81,7 +81,7 @@
   function weaverQueen(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk);
     const skin = P.skin, robe = P.cloth, psy = P.trim, eyeC = P.eye, dk = shade(skin, -0.3), lt = shade(skin, 0.3);
-    const reach = mv(A, 'mindcontrol'), wave = mv(A, 'shockwave'), drain = mv(A, 'drain');
+    const reach = mv(A, 'mindcontrol'), wave = mv(A, 'lattice'), drain = mv(A, 'strings');
     const hover = -16 + Math.sin(t * 1.6) * 3;
     ell(ctx, 0, 0, 20, 4.6, 'rgba(0,0,0,0.25)', null);
     ctx.save(); ctx.translate(0, hover);
@@ -124,10 +124,10 @@
   function brute(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk), g = gait(A, 0.65);
     const scale = P.skin, armour = P.cloth, plasma = P.trim, eyeC = P.eye, dk = shade(scale, -0.4), lt = shade(scale, 0.25), adk = shade(armour, -0.3), alt = shade(armour, 0.35);
-    const slam = mv(A, 'slam'), charge = mv(A, 'stampede'), grab = mv(A, 'grab'), over = mv(A, 'overload');
+    const slam = mv(A, 'fissure'), charge = mv(A, 'rush'), grab = mv(A, 'hurl'), over = mv(A, 'overload');
     const hot = m.overload ? 1 : surge(over);
     const core = hot > 0.2 ? (Math.sin(t * 20) > 0 ? '#ffffff' : '#ff5a3a') : plasma;
-    const lean = m.charging || charge.act ? 10 : surge(charge) * 6;
+    const lean = charge.act ? 10 : surge(charge) * 6;
     ctx.save(); ctx.translate(0, -g.bob * 2.4);
     // A thick tail behind.
     const tw = Math.sin(t * 2) * 6;
@@ -180,7 +180,7 @@
   function seer(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk);
     const skin = P.skin, robe = P.cloth, gold = P.trim, eyeC = P.eye, lt = shade(skin, 0.3), dk = shade(skin, -0.3);
-    const rew = mv(A, 'rewind'), stop = mv(A, 'stasis'), echoes = mv(A, 'clones');
+    const rew = mv(A, 'rewind'), stop = mv(A, 'stasis'), echoes = mv(A, 'decay');
     const back = surge(rew), halt = surge(stop);
     const spin = back > 0.1 ? -t * 6 : t * 0.6;
     const hover = -14 + Math.sin(t * 1.4) * 2.6;
@@ -282,7 +282,7 @@
   function mother(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk), g = gait(A, 0.65);
     const shell = P.skin, deep = P.cloth, acid = P.trim, eyeC = P.eye, lt = shade(shell, 0.55), dk = shade(shell, -0.4);
-    const lay = mv(A, 'eggs'), spit = mv(A, 'spikes'), lash = mv(A, 'tail'), dig = mv(A, 'burrow');
+    const lay = mv(A, 'cocoon'), spit = mv(A, 'tide'), lash = mv(A, 'scythe'), dig = mv(A, '-');
     const sink = surge(dig) * 30;
     ctx.save(); ctx.translate(0, sink - g.bob * 1.4);
     // The egg sac behind her, swollen, eggs showing through, pulsing as she lays.
@@ -335,7 +335,7 @@
   function hunter(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk), g = gait(A, 0.8);
     const skin = P.skin, mesh = P.cloth, red = P.trim, eyeC = P.eye, dk = shade(skin, -0.4), lt = shade(skin, 0.25), metal = '#8a8a7a', mdk = '#4a4a3e';
-    const shot = mv(A, 'mark'), pounce = mv(A, 'leap'), nets = mv(A, 'meteor');
+    const shot = mv(A, 'skewer'), pounce = mv(A, 'execute'), nets = mv(A, 'mines');
     const aim = surge(shot);
     ctx.save(); ctx.translate(0, -g.bob * 2);
     // Legs: long, muscled, mesh over the skin, armoured shins, clawed feet.
@@ -383,7 +383,7 @@
   function walker(ctx, P, look, A) {
     const t = A.t, m = A.m || {}, b = blow(A.atk), g = gait(A, 0.4);
     const hull = P.skin, dkH = shade(hull, -0.45), ltH = shade(hull, 0.3), plasma = P.trim, warn = P.eye;
-    const barrage = mv(A, 'meteor'), laser = mv(A, 'sweep'), stomp = mv(A, 'steps');
+    const barrage = mv(A, 'lockon'), laser = mv(A, 'rail'), stomp = mv(A, 'piston');
     const broken = (m.phase || 0) >= 2;
     ctx.save(); ctx.translate(0, -g.bob * 2);
     // Four legs: thick, jointed, with pistons and big round feet; the back pair first.
@@ -426,7 +426,7 @@
     glow(ctx, 0, -27, 6 + las * 12, plasma, 0.4 + las * 0.4);
     ell(ctx, 0, -27, 2.4, 2.4, rgrad(ctx, 0, -27, 2.4, '#ffffff', plasma), null);
     // Shield generators lit while it is hardened.
-    if (m.hardened) bubble(ctx, -60, 62, t, 1, plasma);
+    if (m.nodes > 0) bubble(ctx, -60, 62, t, 1, plasma);
     if (surge(stomp) > 0.5) glow(ctx, 0, 0, 40, '#a89880', 0.2);
     ctx.restore();
   }
@@ -437,7 +437,7 @@
     const t = A.t, m = A.m || {}, b = blow(A.atk), ph = m.phase || 0;
     const brain = P.skin, deep = P.cloth, psy = P.trim, eyeC = P.eye;
     const tint = ['#e07aff', '#ff5a8a', '#ffe08a', '#7af0ff'][Math.min(3, ph)];
-    const dom = mv(A, 'mindcontrol'), wave = mv(A, 'shockwave'), storm = mv(A, 'meteor'), lit = mv(A, 'chain');
+    const dom = mv(A, 'mindcontrol'), wave = mv(A, 'gaze'), storm = mv(A, 'storm'), lit = mv(A, 'implode');
     const flare = Math.max(surge(dom), surge(wave) * 0.8, surge(storm) * 0.6, surge(lit) * 0.6) + b.hit * 0.3;
     const hover = -30 + Math.sin(t * 1.1) * 4;
     ell(ctx, 0, 0, 26, 6, 'rgba(0,0,0,0.3)', null);

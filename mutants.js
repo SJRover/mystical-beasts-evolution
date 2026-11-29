@@ -956,10 +956,21 @@ const MUTANTS = (() => {
     return out;
   }
 
-  /** One to five bleeding stars, against the other foes of World 7 only (Sam, 23 Nov). */
+  /**
+   * One to five bleeding stars, against the other foes of World 7 only (Sam, 23 Nov); 1.6 (Sam, 29 Nov):
+   * a sixth, a demon star, for the deadliest of Worlds 8 and 9 (and a half of one).
+   */
+  const DEMON = {
+    // World 8: its last giants past five, the World-Eater a full six.
+    hollow_king: 5.5, abomination: 5.5, warden_gravity: 5.5, warden_void: 5.5, warden_sonic: 5.5, world_eater: 6,
+    // World 9: every boss past five, the Titan Walker and the Overmind a full six; its worst soldiers too.
+    zorvax: 5.5, sylith: 5.5, kragul: 5.5, aeon: 5.5, vortigan: 5.5, xylkara: 5.5, xalthar: 5.5, titan_walker: 6, zorvax_pilot: 5, overmind: 6,
+    bulwark_trooper: 4, spire_sniper: 4.5, barrier_warden: 4, prism_guard: 3.5, puppeteer: 3.5, warp_mage: 3.5, phase_dodger: 3, skitterling: 3, adaptive_drone: 3, plasma_turret: 3,
+  };
   function bloodStars(id) {
     const e = D.ENEMIES[id];
     if (!e || e.world < 7) return 0;
+    if (DEMON[id] != null) return DEMON[id];
     if (e.world >= 8) return e.role === 'mutant' ? 5 : Math.min(5, ({ swarm: 1.5, runner: 2, grunt: 2, caster: 2.5, tank: 3, brute: 3 }[e.role] || 2.5));
     if (e.role === 'mutant') {
       const order = ['hulk_goblin', 'walking_hive', 'frost_giant', 'mirror_witch', 'twin_luna', 'twin_sol', 'rot_behemoth', 'three_headed_serpent', 'colossus', 'dragon', 'omega_chimera'];

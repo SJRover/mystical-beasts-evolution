@@ -48,6 +48,11 @@ const XENO_ART = (() => {
     const m = A.m || {};
     if (m.dome > 0) bubble(ctx, cy, R, A.t, 0.6 + 0.4 * m.dome, '#9af0ff');
     if (m.exposed) sparks(ctx, 0, cy, R * 0.6, A.t);
+    // (The Overmind's prismatic shield: a ring in three parts, each lit by an element that has struck it.)
+    if (m.prism) {
+      glow(ctx, 0, cy, R * 1.3, '#ffffff', 0.25);
+      for (let k = 0; k < 3; k++) { const el = m.prism[k], a0 = -Math.PI / 2 + (k * Math.PI * 2) / 3 + A.t * 0.4; stroke(ctx, el ? EL_COL[el] || '#ffffff' : 'rgba(255,255,255,0.35)', lw() * (el ? 3 : 1.6), () => { ctx.arc(0, cy, R * 1.05, a0 + 0.08, a0 + (Math.PI * 2) / 3 - 0.08); }); }
+    }
   }
   const wrap = (fn, cy, R) => (ctx, P, look, A) => { fn(ctx, P, look, A); overlays(ctx, A, cy, R); };
 
@@ -494,9 +499,22 @@ const XENO_ART = (() => {
   }
 
   // ------------------------------------------------------------------ register
-  const ARTS = { skitter, greyling, trooper, flitter, drone, sniper, prism, adapt, echo, phaser, warper, puppeteer, turret, larva, bioweaver, bubble: bubbleWarden };
+  // ------------------------------------------------------------------ Shield Generator
+  /** A pylon on three feet, a sphere of light on top, a beam of it running to the Walker (drawn by the battle). */
+  function node(ctx, P, look, A) {
+    const t = A.t, met = P.skin, dk = shade(met, -0.45), lt = shade(met, 0.3), pl = P.trim;
+    for (const sd of [-1, 0, 1]) chain(ctx, [{ x: sd * 1.4, y: -12 }, { x: sd * 6, y: -5 }, { x: sd * 7.4, y: -0.6 }], [1.3, 1, 0.8], dk);
+    shape(ctx, vgrad(ctx, -30, -10, lt, met), () => { ctx.moveTo(-3, -10); ctx.lineTo(-2, -28); ctx.lineTo(2, -28); ctx.lineTo(3, -10); });
+    for (let i = 0; i < 3; i++) stroke(ctx, pl, lw() * 0.8, () => { ctx.moveTo(-2.6, -14 - i * 4.4); ctx.lineTo(2.6, -14 - i * 4.4); });
+    const p = 0.8 + 0.2 * Math.sin(t * 5);
+    glow(ctx, 0, -32, 12 * p, pl, 0.7);
+    ell(ctx, 0, -32, 4.6, 4.6, rgrad(ctx, 0, -32, 4.6, '#ffffff', pl));
+    for (let i = 0; i < 3; i++) { const a = t * 2 + (i * Math.PI * 2) / 3; ell(ctx, Math.cos(a) * 8, -32 + Math.sin(a) * 2.4, 0.9, 0.9, '#ffffff', null); }
+  }
+
+  const ARTS = { node, skitter, greyling, trooper, flitter, drone, sniper, prism, adapt, echo, phaser, warper, puppeteer, turret, larva, bioweaver, bubble: bubbleWarden };
   for (const [k, fn] of Object.entries(ARTS)) MUTANT_ART.ARTS[k] = wrap(fn, -20, 22);
-  Object.assign(MUTANT_ART.SHADOW, { skitter: 9, greyling: 7, trooper: 11, flitter: 0.01, drone: 10, sniper: 10, prism: 10, adapt: 0.01, echo: 0.01, phaser: 8, warper: 8, puppeteer: 0.01, turret: 10, larva: 8, bioweaver: 8, bubble: 11 });
+  Object.assign(MUTANT_ART.SHADOW, { node: 9, skitter: 9, greyling: 7, trooper: 11, flitter: 0.01, drone: 10, sniper: 10, prism: 10, adapt: 0.01, echo: 0.01, phaser: 8, warper: 8, puppeteer: 0.01, turret: 10, larva: 8, bioweaver: 8, bubble: 11 });
   return { hex, bubble, sparks, overlays, wrap, EL_COL, mv, surge };
 })();
 if (typeof window !== 'undefined') window.XENO_ART = XENO_ART;

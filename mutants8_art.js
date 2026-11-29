@@ -155,7 +155,7 @@
   // ------------------------------------------------------------------ 3. Nyxara the Eclipse Moth
   function moth(ctx, P, look, A) {
     const t = A.t, m = A.m, b = blow(A.atk);
-    const sc = mv(A, 'scream'), dust = mv(A, 'meteor'), dr = mv(A, 'drain'), gu = mv(A, 'gust');
+    const sc = mv(A, 'scream'), dust = mv(A, 'meteor'), dr = mv(A, 'drain'), gu = mv(A, 'blind');
     const fur = P.skin, dk = shade(fur, -0.45), lt = shade(fur, 0.3), wingC = P.cloth, gold = look.trim, pink = P.eye;
     const hover = -38 + Math.sin(t * 2) * 3;
     const flap = Math.sin(t * 5) * 0.18 - surge(gu) * 0.5 + surge(sc) * 0.25;
@@ -216,7 +216,7 @@
   // ------------------------------------------------------------------ 4. Magmaton the Volcano Titan
   function magma(ctx, P, look, A) {
     const t = A.t, m = A.m, g = gait(A, 0.45), b = blow(A.atk);
-    const bomb = mv(A, 'meteor'), wave = mv(A, 'shockwave'), sl = mv(A, 'slam'), hard = mv(A, 'harden');
+    const bomb = mv(A, 'meteor'), wave = mv(A, 'shockwave'), sl = mv(A, 'pyroclast'), hard = mv(A, 'harden');
     const rock = P.skin, dk = shade(rock, -0.5), lt = shade(rock, 0.25), lava = look.trim, hot = '#ffe27a';
     const shell = m.hardened ? 1 : surge(hard);
     const erupt = surge(bomb) + (m.phase >= 2 ? 0.3 : 0);
@@ -336,7 +336,7 @@
     const t = A.t, m = A.m, b = blow(A.atk);
     const charging = !!m.charging;
     const g = gait(A, charging ? 2.2 : 0.8);
-    const ch = mv(A, 'chain'), st = mv(A, 'shockwave'), ro = mv(A, 'roar'), sp = mv(A, 'stampede');
+    const ch = mv(A, 'chain'), st = mv(A, 'shockwave'), ro = mv(A, 'rod'), sp = mv(A, 'stampede');
     const hide = P.skin, dk = shade(hide, -0.45), lt = shade(hide, 0.3), bolt = look.trim, yel = P.eye, horn = '#e8dcc0';
     const rear = surge(st);
     const low = charging ? 1 : surge(sp) * 0.6;
@@ -387,7 +387,7 @@
   // ------------------------------------------------------------------ 7. Skarnox the Siege Scorpion
   function scorpion(ctx, P, look, A) {
     const t = A.t, m = A.m, g = gait(A, 1.0), b = blow(A.atk);
-    const gr = mv(A, 'grab'), mo = mv(A, 'meteor'), tl = mv(A, 'tail'), bu = mv(A, 'burrow');
+    const gr = mv(A, 'grab'), mo = mv(A, 'meteor'), tl = mv(A, 'scissor'), bu = mv(A, 'burrow');
     const shell = P.skin, dk = shade(shell, -0.45), lt = shade(shell, 0.3), acid = look.trim, red = P.eye;
     const sink = (m.sink || 0) * 50;
     ctx.save(); ctx.translate(0, sink + g.bob);
@@ -552,7 +552,7 @@
   // ------------------------------------------------------------------ 10. The Abomination (and its lesser pieces)
   function abom(ctx, P, look, A) {
     const t = A.t, m = A.m, g = gait(A, 0.6), b = blow(A.atk), lesser = look.kind === 'lesser';
-    const gr = mv(A, 'grab'), sl = mv(A, 'slam'), bile = mv(A, 'meteor');
+    const gr = mv(A, 'grab'), sl = mv(A, 'spew'), bile = mv(A, 'meteor');
     const f1 = P.skin, f2 = shade(P.skin, -0.2), f3 = '#9aa07a', f4 = '#c8a8b0', dk = shade(P.skin, -0.45), acid = look.trim;
     const up = surge(sl), reach = surge(gr);
     ctx.save(); ctx.translate(0, g.bob * 2);

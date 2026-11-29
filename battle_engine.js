@@ -551,7 +551,9 @@ const BattleEngine = (() => {
         if ((u.side === 'foe' && u.y > 1050) || (u.side === 'you' && u.y < 950)) { u.burrowed = false; this.events.push({ type: 'trait', kind: 'surface', unit: u }); }
         return;
       }
-      const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o) && !(o.charmedUntil > this.time && o.side === 'you'));
+      let foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o) && !(o.charmedUntil > this.time && o.side === 'you'));
+      // (1.6, World 8's eclipse: a blinded beast sees nothing further than arm's length.)
+      if (u.blindUntil > this.time) foes = foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r - u.r <= 90);
       // 1.6 (World 9): Vaults: a sprinter springs over the beast in its way towards your coins, again
       // and again (every 2.2 seconds), and only fights when it cannot.
       if (u.trait === 'vault' && u.side === 'foe' && !(u.vaultAt > this.time)) {
