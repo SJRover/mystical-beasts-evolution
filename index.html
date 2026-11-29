@@ -212,6 +212,12 @@
           </button>
           <div id="premium-crates-label" class="spawner-timer" style="color: #ff00c8; font-weight: 800;">Premium: 0</div>
         </div>
+
+        <!-- 1.5.2: Ultimate Crates (bought), shown while there are some -->
+        <div class="spawner-slot" id="ultimate-spawner-slot" style="display: none;">
+          <button id="spawn-ultimate-crate-btn" class="spawner-btn ultimate" title="Open an Ultimate Crate"></button>
+          <div id="ultimate-crates-label" class="spawner-timer ultimate-label">Ultimate: 0</div>
+        </div>
         
         <div id="meadow-capacity" class="meadow-capacity-indicator">
           Beasts: <span id="beast-count">0</span> / <span id="max-capacity">10</span>
@@ -296,15 +302,15 @@
               </div>
             </div>
             
-            <!-- Premium Crates Card -->
-            <div class="shop-card premium-card" style="border: 1.5px solid rgba(255, 0, 200, 0.4); background: rgba(255, 0, 200, 0.02); display: flex; align-items: center; padding: 12px; gap: 12px; border-radius: 16px; position: relative;">
-              <div id="iap-price-crates_premium_3x" class="shop-card-badge" style="background:#ff00c8; color:white; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:12px; position:absolute; top:-10px; right:12px;">£2.99</div>
-              <div class="shop-card-icon" style="background:rgba(255,0,200,0.15); box-shadow: 0 0 10px rgba(255,0,200,0.3); display:flex; align-items:center; justify-content:center; border-radius:12px; font-weight:900; color:#ff00c8; font-size:20px; width:44px; height:44px; flex-shrink:0;">📦</div>
+            <!-- Ultimate Crates Card (1.5.2: the bought crates, renamed from Premium Crates) -->
+            <div class="shop-card premium-card ultimate-card" style="display: flex; align-items: center; padding: 12px; gap: 12px; border-radius: 16px; position: relative;">
+              <div id="iap-price-crates_premium_3x" class="shop-card-badge ultimate-badge" style="color:#1c1446; font-size:10px; font-weight:900; padding:2px 6px; border-radius:12px; position:absolute; top:-10px; right:12px;">£2.99</div>
+              <div id="ultimate-shop-icon" class="shop-card-icon ultimate-icon" style="display:flex; align-items:center; justify-content:center; border-radius:12px; width:48px; height:48px; flex-shrink:0;"></div>
               <div class="shop-card-info" style="display:flex; flex-direction:column; gap:2px; flex:1;">
-                <div class="shop-card-name" style="color:#ff00c8; font-weight:bold; font-size:13px;">3x Premium Crates</div>
-                <div class="shop-card-desc" style="font-size:11px; color:var(--color-text-dim);">3 premium crates. Each hatches a guaranteed Rare or better beast from Tier 10 to Tier 20 of your current solar system (on the comet, a comet beast of Tier 10 to 13). Its rarity is drawn as though every Rare or better beast from Tier 5 to Tier 20 were equally likely, and then every beast of that rarity at Tier 10 or above is equally likely.</div>
-                <div id="premium-odds" class="shop-card-desc" style="font-size:10.5px; color:#ffd6f6; line-height:1.35;"></div>
-                <button id="buy-crates-btn" class="shop-card-buy-btn" style="background:linear-gradient(135deg, #ff00c8, #b300ff); color:white; border:none; border-radius:8px; font-weight:bold; padding:6px; font-size:11px; cursor:pointer; margin-top:4px;">Buy</button>
+                <div class="shop-card-name ultimate-label" style="font-weight:900; font-size:13px;">3x Ultimate Crates</div>
+                <div class="shop-card-desc" style="font-size:11px; color:var(--color-text-dim);">3 Ultimate Crates, the rarest crates there are. Each hatches a guaranteed Rare or better beast from Tier 10 to Tier 20 of your current solar system (on the comet, a comet beast of Tier 10 to 13). Its rarity is drawn as though every Rare or better beast from Tier 5 to Tier 20 were equally likely, and then every beast of that rarity at Tier 10 or above is equally likely.</div>
+                <div id="premium-odds" class="shop-card-desc" style="font-size:10.5px; color:#d8f8ff; line-height:1.35;"></div>
+                <button id="buy-crates-btn" class="shop-card-buy-btn ultimate-buy" style="color:#1c1446; border:none; border-radius:8px; font-weight:900; padding:6px; font-size:11px; cursor:pointer; margin-top:4px;">Buy</button>
               </div>
             </div>
           </div>

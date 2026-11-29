@@ -183,7 +183,34 @@
   }
 
   /** A comet egg: dark and speckled with stars, a glowing crack across it. */
-  function eggSvg(premium = false) {
+  /** 1.5.2: an Ultimate Crate on the comet: a holographic egg with a crown, a ring of light, a shine. */
+  let ultEggN = 0;
+  function ultimateEggSvg() {
+    const k = 'cmUlt' + (++ultEggN);
+    const egg = 'M50 12 C72 12 82 46 80 64 C78 84 64 94 50 94 C36 94 22 84 20 64 C18 46 28 12 50 12 Z';
+    const stars = [[36, 30, 2.2], [60, 26, 1.6], [66, 70, 2], [40, 74, 1.4], [52, 38, 1.2], [30, 64, 1.2], [70, 40, 1.4], [46, 20, 1.3], [74, 58, 1.5], [26, 44, 1.1], [56, 82, 1.3]];
+    const tw = (x, y, s, b) => (typeof ART !== 'undefined' && ART.twinkle ? ART.twinkle(x, y, s, b) : '');
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="overflow:visible"><defs>
+      <radialGradient id="${k}e" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.3" stop-color="#9ff3ff"/><stop offset="0.62" stop-color="#9d8cff"/><stop offset="1" stop-color="#2a1a6e"/></radialGradient>
+      <radialGradient id="${k}g" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="#bff8ff" stop-opacity="0.9"/><stop offset="0.6" stop-color="#ff8fe0" stop-opacity="0.35"/><stop offset="1" stop-color="#ff8fe0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${k}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8ff7ff"/><stop offset="0.35" stop-color="#9d8cff"/><stop offset="0.7" stop-color="#ff8fe0"/><stop offset="1" stop-color="#ffe98a"/></linearGradient>
+      <linearGradient id="${k}s" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0.36" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.75"/><stop offset="0.64" stop-color="#ffffff" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1.1 0;1.1 0" keyTimes="0;0.55;1" dur="2.6s" repeatCount="indefinite"/></linearGradient>
+      <clipPath id="${k}c"><path d="${egg}"/></clipPath></defs>
+      <ellipse cx="50" cy="56" rx="56" ry="54" fill="url(#${k}g)"/><ellipse cx="50" cy="94" rx="26" ry="5" fill="rgba(0,0,0,0.3)"/>
+      <ellipse cx="50" cy="56" rx="44" ry="14" fill="none" stroke="url(#${k}h)" stroke-width="2.5" opacity="0.8" transform="rotate(-14 50 56)"/>
+      <path d="${egg}" fill="url(#${k}e)" stroke="#1c1446" stroke-width="3"/>
+      <path d="M21 66 Q50 76 79 66" fill="none" stroke="url(#${k}h)" stroke-width="6"/><path d="M21 66 Q50 76 79 66" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.8"/>
+      ${[30, 50, 70].map((x) => `<path d="M${x} ${x === 50 ? 66 : 65} l3.4 4.4 l-3.4 4.4 l-3.4 -4.4 z" fill="#ffffff" stroke="#6a4ad8" stroke-width="1"/>`).join('')}
+      <path d="M40 18 L38 8 L45 13 L50 4 L55 13 L62 8 L60 18 Z" fill="#ffffff" stroke="#5b6a92" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="50" cy="4" r="2.4" fill="#ff8fe0" stroke="#1c1446" stroke-width="0.8"/>
+      <path d="M28 50 L38 44 L44 54 L54 46 L60 56 L72 48" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" opacity="0.9"/>
+      ${stars.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.9"/>`).join('')}
+      <ellipse cx="38" cy="28" rx="7" ry="4" fill="#ffffff" opacity="0.7" transform="rotate(-30 38 28)"/>
+      <rect x="0" y="0" width="100" height="100" fill="url(#${k}s)" clip-path="url(#${k}c)"/>
+      ${tw(10, 26, 5, 0)}${tw(90, 34, 4, 0.6)}${tw(86, 84, 3.5, 1.2)}${tw(12, 76, 3, 0.9)}</svg>`;
+  }
+  function eggSvg(premium = false, ultimate = false) {
+    if (ultimate) return ultimateEggSvg();
     // (1.5, Sam 24 Nov: a premium crate on the comet is a premium egg: gold shell, gold glow, a band
     // of gold round it, more stars.)
     const k = premium ? 'P' : '';

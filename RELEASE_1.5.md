@@ -31,13 +31,13 @@ ALSO
 
 ## What's New in 1.5.2 (for the App Store)
 
-If 1.5.1 never went live, use the full 1.5 text above instead; it already reads right for 1.5.2.
+If 1.5.1 never went live, use the full 1.5 text above instead, adding the Ultimate Crates line from below to its ALSO list.
 
 - Later prestiges need far less essence, so prestige 10 to 15 take hours rather than days.
 - World 8 now opens as soon as you beat the last level of World 7, without waiting for the comet.
 - Tougher World 7 bosses: Rime, Trisskar, Vitriel, the Twin Titans and the Omega Chimera, wherever they appear.
 - Bosses and champions in Worlds 1 to 6 hit harder and take much more to bring down.
-- Bought premium crates now hold a beast of Tier 10 or above (a Tier 10 to 13 comet beast on the comet), with the same rarity odds. Premium crates won in battle are unchanged.
+- Introducing Ultimate Crates: the crates in the shop are now Ultimate Crates, with a new holographic look and their own slot in the bar. Each holds a beast of Tier 10 or above (a Tier 10 to 13 comet beast on the comet), with the same rarity odds as before. Premium Crates won in battle are unchanged.
 - Comet shards have their own icon.
 - The Colossus shows on its World 7 level tiles again.
 - Fixed the tutorial: "Show me" now starts it, and a new meadow always begins with two beasts.
@@ -61,7 +61,7 @@ LIMITED BEASTS
 Win rare limited beasts by finishing challenges before time runs out, then they are gone for good.
 
 ALSO
-Daily spins, premium crates, achievements with real rewards, origami Folded Legends, stained-glass Relics and a Beastopedia to complete.
+Daily spins, premium and Ultimate Crates, achievements with real rewards, origami Folded Legends, stained-glass Relics and a Beastopedia to complete.
 
 ## Before release (checked 24 Nov)
 
