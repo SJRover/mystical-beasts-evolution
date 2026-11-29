@@ -40,7 +40,20 @@ const BATTLE = (() => {
   const legendsOwned = () => D.LEGEND_LIST.map((l) => l.id).filter((id) => B().legends[id]);
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
   // (World 7: every system's beasts.)
-  const owned = (sys) => [...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id]), ...legendsOwned()];
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id]), ...legendsOwned()]);
+  /**
+   * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
+   * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.
+   */
+  const stageKey = (id) => { const c = (D.T(id) || {}).comet; return c && c.species ? `${c.species}|${c.stage}` : null; };
+  function stageTops(ids) {
+    const top = {};
+    for (const id of ids) { const k = stageKey(id); if (k && (!top[k] || D.T(top[k]).tier < D.T(id).tier)) top[k] = id; }
+    return ids.filter((id) => { const k = stageKey(id); return !k || top[k] === id; });
+  }
+  /** A comet beast in a saved six moves up to the highest tier of its stage you have now. */
+  const toStageTop = (id, pool) => { const k = stageKey(id); return (k && pool.find((x) => stageKey(x) === k)) || id; };
+  const STAGE_NAME = ['', 'Hatchling', 'Young', 'Adult', 'Ascended'];
   const cleared = (id) => !!B().best[id];
   /** Whether you have reached the Low Gravity solar system (its warp portal opens at Prime prestige 9). */
   const reachedLowGravity = () => state.currentSolarSystem === 'low_gravity' || ((state.primeSystem && state.primeSystem.prestigeLevel) || 0) >= 9 || (state.currentSolarSystem === 'prime' && state.prestigeLevel >= 9);
@@ -508,7 +521,7 @@ const BATTLE = (() => {
     const synced = () => !!(cap && b.sync[level.id]);
     // Allowed here: by the rule, or by anything once synced down.
     const ok = (id) => allowedIn(level, id) || (synced() && !D.LEGENDS[id]);
-    let deck = (b.decks[key] || (limits(level) ? [] : b.decks[sys]) || []).map(baseOf).filter((id, i, a) => a.indexOf(id) === i && mine.includes(id) && ok(id)).slice(0, max);
+    let deck = (b.decks[key] || (limits(level) ? [] : b.decks[sys]) || []).map(baseOf).map((id) => toStageTop(id, mine)).filter((id, i, a) => a.indexOf(id) === i && mine.includes(id) && ok(id)).slice(0, max);
     if (!deck.length) deck = bestDeck(sys, level, ok, synced() ? cap : null);
     if (!b.pickSort) b.pickSort = { key: 'tier', dir: -1, rarity: 'all' };
     const sort = b.pickSort;
@@ -554,7 +567,7 @@ const BATTLE = (() => {
         const ab = specialOwned(id) ? D.ABILITIES[D.abilityOf(id)] : null;
         return `<button class="bt-pick ${inDeck ? 'in' : ''} ${allowed ? '' : 'barred'} ${t.legend ? 'legend' : ''}" data-id="${id}">
           <img data-pic="${id}" alt="">
-          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}</div>
+          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : ''}</div>
           <div class="bt-pick-meta"><span style="color:${rarityColour(id)}">Tier ${t.tier} ${RARITIES[t.rarity].name}</span>${sy ? ` <b class="bt-synced">⇩ T${tierNow}</b>` : ''} · 💧${sy ? D.costOfTier(tierNow) : D.costOf(id)} · ${sy ? tierNow : D.cooldownOf(id)}s${allowed ? '' : ' · <b class="bt-no">not allowed here</b>'}</div>
           <div class="bt-stats">${statChips(s)}${kindChip(sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
           ${ab ? `<span class="bt-evo-chip">✦ Evolved: ${ab.icon} ${ab.name} <small>in a left slot</small></span>` : ''}</div>

@@ -152,11 +152,28 @@ const BATTLE_DATA = (() => {
     chrononaut: { atk: 0.4, hp: 0.3, spd: 0.15, rng: 0.15 }, astral_sage: { atk: 0.35, hp: 0.25, spd: 0.1, rng: 0.3 }, eclipse_seraph: { atk: 0.4, hp: 0.3, spd: 0.1, rng: 0.2 },
     singularity_dragon: { atk: 0.45, hp: 0.25, spd: 0.2, rng: 0.1 }, ouroboros: { atk: 0.35, hp: 0.4, spd: 0.1, rng: 0.15 }, architect: { atk: 0.35, hp: 0.3, spd: 0.1, rng: 0.25 },
   };
+  /**
+   * 1.6 (Sam, 29 Nov: he liked how a comet beast's tiers differed): each of its four life stages
+   * leans its own way from the species' shape. A Hatchling (Tiers 1 to 5) is quick and slight, a
+   * Young one (6 to 10) puts everything into its attack, an Adult (11 to 15) is the sturdiest, and an
+   * Ascended beast (16 to 20) has the species' own shape and two points more for ascending, so Tier 20
+   * is always the best of them.
+   */
+  const COMET_STAGE_TILT = [null, { atk: -0.03, hp: -0.07, spd: 0.12, rng: -0.02 }, { atk: 0.1, hp: -0.06, spd: 0.02, rng: -0.06 }, { atk: -0.04, hp: 0.1, spd: -0.04, rng: -0.02 }, null];
+  function cometShape(species, stage) {
+    const base = COMET_SHAPE[species] || { atk: 0.35, hp: 0.35, spd: 0.15, rng: 0.15 }, tilt = COMET_STAGE_TILT[stage];
+    if (!tilt) return base;
+    const s = {};
+    for (const k of STATS) s[k] = Math.max(0.05, base[k] + tilt[k]);
+    const sum = STATS.reduce((a, k) => a + s[k], 0);
+    for (const k of STATS) s[k] /= sum;
+    return s;
+  }
   /** A comet beast's points for its rarity (1.5 had 6 to 11, all on one stat). */
   const COMET_RARITY = { SUPER_RARE: 4, ULTRA_RARE: 6, LEGENDARY: 8, GODLY: 10, DARK_MATTER: 12, COSMIC: 15 };
   function cometStats(t, prestige) {
-    const shape = COMET_SHAPE[t.comet.species] || { atk: 0.35, hp: 0.35, spd: 0.15, rng: 0.15 };
-    const total = Math.max(0, t.tier - 1) + (COMET_RARITY[t.rarity] || 4) + 15 + Math.min(prestige, 10);
+    const shape = cometShape(t.comet.species, t.comet.stage || (t.tier <= 5 ? 1 : t.tier <= 10 ? 2 : t.tier <= 15 ? 3 : 4));
+    const total = Math.max(0, t.tier - 1) + (COMET_RARITY[t.rarity] || 4) + 15 + Math.min(prestige, 10) + (t.tier >= 16 ? 2 : 0);
     const s = { atk: 1, hp: 1, spd: 1, rng: 1 };
     const raw = STATS.map((k) => shape[k] * total), whole = raw.map(Math.floor);
     let left = total - whole.reduce((a, b) => a + b, 0);

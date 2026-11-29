@@ -112,6 +112,7 @@
 .bt-pick.barred .bt-pick-tick { background: rgba(255,80,80,0.2); color: #ff9a9a; }
 .bt-no { color: #ff9a9a; }
 .bt-prest.legend { color: #ff9af0; border-color: rgba(255,120,240,0.55); }
+.bt-prest.stage { color: #9fe8ff; border-color: rgba(140,220,255,0.55); }
 .bt-sortbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .bt-sorts { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .bt-sort { padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #c4cbe0; font-family: var(--font-game); font-size: 12px; font-weight: 700; cursor: pointer; }
