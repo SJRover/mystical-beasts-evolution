@@ -444,6 +444,7 @@ function saveGame() {
     cometShards: state.cometShards || 0,
     cometStats: state.cometStats || {},
     limited: state.limited || {},
+    starborn: state.starborn || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
     cometUnlocked: !!state.cometUnlocked,
@@ -531,6 +532,7 @@ function loadGame() {
     state.cometShards = saveData.cometShards || 0;
     state.cometStats = saveData.cometStats || {};
     state.limited = saveData.limited || {};
+    state.starborn = saveData.starborn || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
     state.cometUnlocked = !!saveData.cometUnlocked;
@@ -3034,7 +3036,7 @@ function triggerDiscoveryModal(beastId) {
   const modal = document.getElementById('discovery-modal');
   // 1.4: a Relic says so.
   const title = modal.querySelector('.modal-title');
-  if (title) title.textContent = template.limited ? 'A limited beast joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : 'New Mutation Discovered!';
+  if (title) title.textContent = template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : 'New Mutation Discovered!';
   modal.classList.add('active');
 }
 
@@ -3792,6 +3794,8 @@ function renderBeastopedia() {
   if (relicTemplates.length) createSection('Relics', relicTemplates, relicTemplates.filter((b) => state.unlockedBeasts.includes(b.id)).length);
   // 1.5: limited-time beasts, in silver (limited.js).
   if (typeof LIMITED !== 'undefined') LIMITED.beastopedia(grid);
+  // 1.6: the Starborn, won in World 9 (starborn.js).
+  if (typeof STARBORN !== 'undefined') STARBORN.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at
   // the highest tier you have had; one not found yet is a shadow with only its rarity.
@@ -5541,7 +5545,7 @@ function trashBeast(beast) {
   const template = BEAST_TEMPLATES[beast.type];
   if (!template) return;
   // (1.5: a limited beast can never be won again, so it cannot go in the trash.)
-  if (template.limited) { showWarning('A limited beast', `${template.name} can never be won again, so it cannot go in the trash.`); return; }
+  if (template.limited) { showWarning(template.starborn ? 'A Starborn beast' : 'A limited beast', `${template.name} can never be won again, so it cannot go in the trash.`); return; }
 
   state.lastTrashedBeast = {
     type: beast.type,

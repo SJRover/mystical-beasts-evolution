@@ -18,17 +18,17 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const only = Number(process.argv[2]) || 0;
 const pick = process.argv.includes('--levels') ? process.argv[process.argv.indexOf('--levels') + 1].split(',') : null;
 const GAMES = 12;
-const WANT = { 7: [2, 3], 8: [1, 2] }; // wins of twelve: at least, at most
-const CHECK = { 7: [3, 6], 8: [1, 4] }; // wins of the twenty-four checking games
+const WANT = { 7: [2, 3], 8: [1, 2], 9: [1, 2] }; // wins of twelve: at least, at most
+const CHECK = { 7: [3, 6], 8: [1, 4], 9: [1, 4] }; // wins of the twenty-four checking games
 const file = path.join(root, 'tools', 'calib', 'hard.json');
 const out = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-for (const w of [7, 8]) {
+for (const w of [7, 8, 9]) {
   if (only && w !== only) continue;
   const [lo, hi] = WANT[w], [clo, chi] = CHECK[w];
   for (let n = 1; n <= 20; n++) {
     const base = D.level(w, n);
     if (pick && !pick.includes(base.id)) continue;
-    const decks = w === 8 ? [refDeck(w, n), refDeck(w, n, 0, { noComet: true }), refDeck(w, n, 0, { allComet: true })] : [refDeck(w, n)];
+    const decks = w >= 8 ? [refDeck(w, n), refDeck(w, n, 0, { noComet: true }), refDeck(w, n, 0, { allComet: true })] : [refDeck(w, n)];
     const winsWith = (m, deck, games) => Array.from({ length: games }, (_, v) => v).filter((v) => play({ ...base, foeMul: m }, deck, { variant: v % 5 }).result === 'won').length;
     const wins = (m, games = GAMES) => Math.max(...decks.map((d) => winsWith(m, d, games)));
     // Down from the start until the bot can win (it must be beatable), then up while it still wins too often.

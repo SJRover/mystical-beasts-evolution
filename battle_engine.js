@@ -95,7 +95,7 @@ const BattleEngine = (() => {
       // level won by beating its bosses (no coin pile at their end).
       this.zones = [];
       this.mut = typeof MUTANTS !== 'undefined' && level.world >= 7;
-      this.bossFight = level.win === 'bosses';
+      this.bossFight = level.win === 'bosses' || level.win === 'all';
       this.deployed = 0;
       this.hurry = 0;
       this.maxTierUsed = 0;
@@ -141,7 +141,7 @@ const BattleEngine = (() => {
       const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && !o.burrowed && !o.airborne && !(o.cloakUntil > this.time));
       const friends = this.units.filter((o) => o.side === u.side && o.state !== 'dying');
       const near = (list, R, x = u.x, y = u.y) => list.filter((o) => Math.hypot(o.x - x, o.y - y) - o.r <= R);
-      const reach = { blast: 190, freeze: 200, gust: 230, quake: 210, gravity: 220, starfall: 450, volley: u.reach * 1.6 + 120, leap: 480, dash: 520, stagger: u.reach + 140, anchor: 700, blizzard: 260 }[c.ability];
+      const reach = { blast: 190, freeze: 200, gust: 230, quake: 210, gravity: 220, starfall: 450, volley: u.reach * 1.6 + 120, leap: 480, dash: 520, stagger: u.reach + 140, anchor: 700, blizzard: 260, solarflare: 300, constellation: 650, eventhorizon: 700 }[c.ability];
       if (reach && !near(foes, reach).length) { this.events.push({ type: 'special-miss', unit: u }); return false; }
       // (Dispel needs a boss winding up a move within 800, or an enemy near it with a shield or a war cry.)
       const winding = foes.filter((f) => f.cast && f.cast.stage === 'wind' && Math.hypot(f.x - u.x, f.y - u.y) - f.r <= 800);
@@ -188,6 +188,31 @@ const BattleEngine = (() => {
         case 'ward': for (const o of near(friends, 260)) { o.wardUntil = now + 10; hit.push(o); } break;
         case 'blizzard': for (const o of near(foes, 260)) { this.hurt(o, L * 2.5, u, true, 'frost'); o.stunUntil = Math.max(o.stunUntil, now + 3); o.frozen = true; hit.push(o); } break;
         case 'sunder': u.sunderUntil = now + 10; u.forceHeavy = true; break;
+        // 1.6: the Starborn's (starborn.js).
+        case 'solarflare':
+          for (const o of near(foes, 300)) { this.hurt(o, L * 3.5, u, true, 'fire'); hit.push(o); }
+          for (const o of near(friends, 260)) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.2);
+          break;
+        case 'constellation': {
+          const six = nearest(foes, 650, 6);
+          six.forEach((o, k) => { this.hurt(o, L * (2.5 + 0.8 * k), u, true); o.stunUntil = Math.max(o.stunUntil, now + 2); o.frozen = false; hit.push(o); });
+          break;
+        }
+        case 'eventhorizon': {
+          // Where the enemies stand thickest within 700: everything within 260 dragged in, crushed and held (a giant held from its big moves for four seconds).
+          let best = null, bn = 0;
+          for (const o of near(foes, 700)) { const n = near(foes, 220, o.x, o.y).length; if (n > bn) { bn = n; best = o; } }
+          if (best) {
+            at = { x: best.x, y: best.y };
+            for (const o of near(foes, 260, best.x, best.y)) {
+              if (!o.mutant) { o.x += (best.x - o.x) * 0.7; o.y += (best.y - o.y) * 0.7; }
+              this.hurt(o, L * 4, u, true, 'gravity'); o.stunUntil = Math.max(o.stunUntil, now + 2.5); o.frozen = false;
+              if (o.mutant) o.anchorUntil = now + 4;
+              hit.push(o);
+            }
+          }
+          break;
+        }
         case 'leap': {
           const ahead = foes.filter((o) => (o.y - u.y) * dir > -u.r && Math.hypot(o.x - u.x, o.y - u.y) < 480).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
           if (ahead) {
@@ -304,6 +329,7 @@ const BattleEngine = (() => {
       // In from a side half way down, or out of a portal in the middle of the field.
       if (s.side) { u.x = s.side === 'L' ? u.r + 12 : ARENA.w - u.r - 12; u.y = 640 + s.x * 360; }
       else if (s.portal) { u.y = 640 + s.x * 300; this.events.push({ type: 'portal', unit: u }); }
+      if (this.mut && MUTANTS.onSpawn) MUTANTS.onSpawn(this, u, s);
       this.units.push(u);
       this.seen.add(e.id);
       this.events.push({ type: 'spawn', unit: u });
@@ -334,8 +360,18 @@ const BattleEngine = (() => {
       const foeCount = this.foes.length;
       let room = this.level.maxEnemies - foeCount;
       // (A boss that comes in turn waits for the one before it to fall: World 7's Gauntlet.)
-      while (this.queue.length && this.queue[0].t + this.loop <= this.time && room > 0 && !(this.queue[0].afterBoss && this.units.some((x) => x.boss && x.side === 'foe' && x.state !== 'dying'))) {
-        this.spawnFoe(this.queue.shift());
+      // (1.6, World 9's waves: the next wave comes once the field is clear, or when the wave before has
+      // been out for its patience; the rest of a wave on its own clock from then.)
+      const due = (q) => {
+        if (q.afterBoss && this.units.some((x) => x.boss && x.side === 'foe' && x.state !== 'dying')) return false;
+        if (q.afterClear) return this.foes.length <= (q.leftover || 0) || this.time >= (this.waveT || 0) + (q.after || 45);
+        if (q.wt != null) return this.time >= (this.waveT || 0) + q.wt;
+        return q.t + this.loop <= this.time;
+      };
+      while (this.queue.length && room > 0 && due(this.queue[0])) {
+        const q = this.queue.shift();
+        if (q.afterClear) { this.waveT = this.time; this.wave = q.wave; }
+        this.spawnFoe(q);
         room--;
       }
       // While their pile is being taken, the next of them comes out at once (every 2.5 s at most).
@@ -482,6 +518,23 @@ const BattleEngine = (() => {
       // Stunned or frozen: nothing until it wears off (the blow it was winding up waits too).
       if (u.stunUntil > this.time) return;
       u.frozen = false;
+      // 1.6 (World 9): a beast under an alien's mind control fights its own side until it wears off;
+      // the rest of your beasts do not strike back at it.
+      if (u.charmedUntil > this.time && u.side === 'you') {
+        const own = this.units.filter((o) => o.side === 'you' && o !== u && o.state !== 'dying' && this.visible(o));
+        let tg = null, td = Infinity;
+        for (const o of own) { const d = Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r; if (d < td) { td = d; tg = o; } }
+        if (!tg) { u.state = 'walk'; u.target = null; return; }
+        if (td <= u.reach) {
+          if (u.state !== 'fight' || u.target !== tg) { u.state = 'fight'; u.target = tg; u.swing = Math.max(u.swing, SQUARE_UP); }
+          u.swing -= dt;
+          if (u.swing <= 0) { u.swing += 1; this.attack(u, own); }
+          return;
+        }
+        u.state = 'walk'; u.target = null;
+        this.approach(u, tg, dt, own);
+        return;
+      }
       if (u.trait) this.traitTick(u);
       // (1.5: Regrows, when nothing has hit it for two seconds.)
       if (u.trait === 'regen' && u.hp < u.maxHp && this.time - u.lastHurt > 2) {
@@ -498,12 +551,27 @@ const BattleEngine = (() => {
         if ((u.side === 'foe' && u.y > 1050) || (u.side === 'you' && u.y < 950)) { u.burrowed = false; this.events.push({ type: 'trait', kind: 'surface', unit: u }); }
         return;
       }
-      const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o));
+      const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o) && !(o.charmedUntil > this.time && o.side === 'you'));
+      // 1.6 (World 9): Vaults: a sprinter springs over the beast in its way towards your coins, again
+      // and again (every 2.2 seconds), and only fights when it cannot.
+      if (u.trait === 'vault' && u.side === 'foe' && !(u.vaultAt > this.time)) {
+        const blk = foes.find((o) => o.y - u.y > -o.r && o.y - u.y < u.r + o.r + 90 && Math.abs(o.x - u.x) < u.r + o.r + 30);
+        if (blk) {
+          const from = { x: u.x, y: u.y };
+          u.y = Math.min(PILES.you.y - PILE_R - u.r - 10, blk.y + blk.r + u.r + 120);
+          u.x = Math.max(u.r + 10, Math.min(ARENA.w - u.r - 10, u.x + (u.x < blk.x ? -30 : 30)));
+          u.vaultAt = this.time + 2.2; u.state = 'walk'; u.target = null;
+          this.events.push({ type: 'trait', kind: 'leap', unit: u, from });
+          return;
+        }
+      }
       // The nearest enemy within reach (edge to edge).
-      let best = null, bd = Infinity;
+      let best = null, bd = Infinity, bs = Infinity;
       for (const o of foes) {
         const d = Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r;
-        if (d <= u.reach && d < bd) { bd = d; best = o; }
+        // (1.6: a beast would rather strike something else in reach than a drone its master protects.)
+        const s = d + (o.puppetOn ? 80 : 0);
+        if (d <= u.reach && s < bs) { bs = s; bd = d; best = o; }
       }
       if (best) {
         if (u.state !== 'fight' || u.target !== best) {

@@ -1056,12 +1056,13 @@ const MUTANT_ART = (() => {
   function draw(ctx, P, look, pose) {
     const m = pose.mut || {};
     const size = look.size || 4;
-    const small = look.art === 'goblin' || look.art === 'egg';
+    // (Anything not a boss is drawn small, with finer lines: the goblins, the egg clutch, World 9's aliens.)
+    const small = !look.boss;
     LW = small ? 0.95 : 2.4 / Math.max(1, size); LINE = P.line;
     const A = { t: pose.t, walk: pose.walkRaw != null ? pose.walkRaw : pose.walk, atk: pose.atk, heavy: pose.heavy, m, size, seed: pose.seed || 0 };
     const air = m.air || 0;
     const k = FIT[look.art] || 1;
-    const sw = SHADOW[look.art] || 24;
+    const sw = SHADOW[look.art] || (small ? 10 : 24);
     ell(ctx, 0, 0, sw * (1 - air * 0.4), sw * 0.23 * (1 - air * 0.4), `rgba(0,0,0,${0.32 * (1 - air * 0.5)})`, null);
     if (m.enraged) glow(ctx, 0, -40 * k, 52 * k, '#ff2a2a', 0.22 + 0.08 * Math.sin(pose.t * 6));
     ctx.save();

@@ -16,7 +16,7 @@ const ctx = vm.createContext({ console, Math });
 ctx.window = ctx;
 const calibrate = process.argv.includes('--calibrate');
 ctx.state = { prestigeLevel: 0, upgrades: {} };
-for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const { BATTLE_DATA: D, BattleEngine: BE, BEAST_TEMPLATES: T } = vm.runInContext('({ BATTLE_DATA, BattleEngine, BEAST_TEMPLATES })', ctx);
 
 const args = process.argv.slice(2);
@@ -150,7 +150,8 @@ if (isMain && calibrate) {
         // (Sam, 23 Nov: really hard. From 95% of the most the bot beats to 110% by the last level;
         // the bot must still win one game in five.)
         // (World 8, Sam 24 Nov: a struggle even with comet beasts: from the most the bot beats to 115%.)
-        const lo = w.id >= 8 ? 1.0 : 0.95;
+        // (World 9, Sam 29 Nov: as hard as World 8 or harder: from 105%.)
+        const lo = w.id >= 9 ? 1.05 : w.id >= 8 ? 1.0 : 0.95;
         let p = most * (lo + (0.15 * (n - 1)) / (w.levels - 1)), eased = 0;
         while (!beats(lv, deck, p, 1, 5) && p > 2) { p *= 0.95; eased++; }
         const times = [0, 1, 2, 3, 4].map((variant) => play({ ...lv, points: p }, deck, { variant })).filter((r) => r.result === 'won').map((r) => r.time).sort((x, y) => x - y);

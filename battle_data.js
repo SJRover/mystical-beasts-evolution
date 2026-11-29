@@ -141,9 +141,11 @@ const BATTLE_DATA = (() => {
     if (LEGENDS[id]) return { ...LEGENDS[id].stats };
     const t = BEAST_TEMPLATES[id];
     if (!t) return null;
+    // (1.6: a Starborn beast's stats are its own, shaped by what it is, with a point for each prestige.)
+    if (t.starborn && t.stats) { const s = { ...t.stats }; for (let k = 1; k <= Math.min(prestige, 15); k++) s[STATS[Math.floor(seeded(hash(id + '|prestige|' + k))() * 4)]]++; return s; }
     const s = share(Math.max(0, t.tier - 1), order(id), { atk: 1, hp: 1, spd: 1, rng: 1 });
     // (1.5: a comet beast has four points more than any other of its tier, a Cosmic one seven more.)
-    const bonus = (RARITY_BONUS[t.rarity] || (t.rarity === 'COSMIC' ? 7 : 0)) + (t.comet ? 4 : 0) + (t.limited ? 8 : 0);
+    const bonus = (RARITY_BONUS[t.rarity] || (t.rarity === 'COSMIC' ? 7 : 0)) + (t.comet ? 4 : 0) + (t.limited ? (t.starborn ? 5 : 8) : 0);
     if (bonus) {
       const top = Math.max(...STATS.map((k) => s[k]));
       const tied = STATS.filter((k) => s[k] === top);
@@ -338,6 +340,10 @@ const BATTLE_DATA = (() => {
     dispel: { name: 'Dispel', icon: '✨', text: 'Cancels an attack a boss is winding up, and strips the shields and war cries from enemies near it.' },
     ward: { name: 'Ward', icon: '🔰', text: 'Shields the beasts around it: the next big blow on each, within ten seconds, does a tenth of its damage.' },
     sunder: { name: 'Sunder', icon: '🗡', text: 'For ten seconds its blows go straight through armour, shields and resistances, and the first is heavy.' },
+    // 1.6: the Starborn's (starborn.js), won in World 9.
+    solarflare: { name: 'Solar flare', icon: '☀', text: 'A burst of sunlight: every enemy near it is badly burned, and the beasts near it are healed a fifth.' },
+    constellation: { name: 'Constellation', icon: '✨', text: 'Ties the six nearest enemies into a constellation: each is hurt and held for two seconds, and the hurt grows along the line.' },
+    eventhorizon: { name: 'Event horizon', icon: '🕳', text: 'Opens a black hole where the enemies stand thickest: everything near it is dragged in, crushed and held, giants too.' },
   };
   function abilityOf(id) {
     const t = T(id);
@@ -635,6 +641,9 @@ const BATTLE_DATA = (() => {
     { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
     // 1.5 (Sam, 24 Nov): World 8, opened by beating World 7; a struggle even for comet beasts.
     { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } },
+    // 1.6 (Sam, 29 Nov): World 9, opened by beating World 8: intelligent aliens (xeno.js), as hard or
+    // harder, won by thinking: boss fights and waves.
+    { id: 9, system: 'any', name: 'Xeno Dominion', theme: 'xeno', levels: 20, base: 110, gain: 1.8, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'architect_20' } },
   ];
   const BOSS_EVERY = 10;
 
@@ -651,6 +660,9 @@ const BATTLE_DATA = (() => {
     if (world === 7) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15 };
     // World 8: three comet beasts with the best of both systems, Tier 12 at the start and ascended
     // (Tier 16 and up) from level 12, Tier 20 by the end.
+    // World 9: the World 8 six grown on: comet beasts ascended from the start (Tier 16), Tier 20 by
+    // the end, Godly then Dark Matter.
+    if (world === 9) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(16 + (4 * (n - 1)) / 19)), rarity: n < 10 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(12, 6 + Math.floor(n / 3)) } };
     if (world === 8) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(12 + (8 * (n - 1)) / 19)), rarity: n < 8 ? 'LEGENDARY' : n < 15 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(10, Math.floor(n / 2)) } };
     const i = (stage(world) - 1) * 40 + n;
     const rarity = i < 8 ? 'RARE' : i < 20 ? 'SUPER_RARE' : i < 35 ? 'ULTRA_RARE' : i < 55 ? 'LEGENDARY' : i < 90 ? 'GODLY' : 'DARK_MATTER';
@@ -1045,10 +1057,19 @@ const BATTLE_DATA = (() => {
     { id: 'world_8', name: 'Apex Predator', desc: 'Clear the Apex Mutants.', test: (b) => (b.w8 || 0) >= 1, reward: { income: 720, boost: { mult: 2, minutes: 180 }, shards: 1500 } },
     { id: 'apex_bosses', name: 'Giant Slayer', desc: "Beat all eleven of World 8's giants.", test: (b) => (b.apexBosses || 0) >= 11, reward: { income: 480, boost: { mult: 1.5, minutes: 240 }, shards: 900 } },
     { id: 'mutant_bosses', name: 'Monster Hunter', desc: "Beat all ten of World 7's bosses.", test: (b) => (b.mutantBosses || 0) >= 10, reward: { income: 240, boost: { mult: 1.5, minutes: 120 }, shards: 360 } },
+    // 1.6 (Sam, 29 Nov): World 9's, three of them giving a Starborn beast (starborn.js).
+    { id: 'xeno_first', name: 'First Contact', desc: 'Win your first level of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 1, reward: { shards: 300, spins: 2 } },
+    { id: 'xeno_10', name: 'Beachhead', desc: 'Clear 10 levels of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 10, reward: { income: 480, boost: { mult: 2, minutes: 120 }, shards: 1000 } },
+    { id: 'xeno_waves', name: 'Hold the Line', desc: "Win all nine of World 9's wave battles.", test: (b) => (b.xenoWaves || 0) >= 9, reward: { premium: 6, shards: 1200 } },
+    { id: 'xeno_bosses', name: 'Mind Over Matter', desc: "Beat all nine of World 9's bosses.", test: (b) => (b.xenoBosses || 0) >= 9, reward: { income: 720, boost: { mult: 2, minutes: 240 }, shards: 2000 } },
+    { id: 'xeno_flawless', name: 'Untouchable', desc: 'Win a level of the Xeno Dominion with your coin pile full.', test: (b) => !!b.xenoFlawless, reward: { boost: { mult: 2, minutes: 120 }, shards: 800 } },
+    { id: 'world_9', name: 'The Dominion Falls', desc: 'Clear the Xeno Dominion.', test: (b) => (b.w9 || 0) >= 1, reward: { income: 1440, boost: { mult: 2.5, minutes: 240 }, shards: 3000, starborn: 'zenith_lion' } },
+    { id: 'xeno_stars', name: 'Star Charts', desc: 'Earn a star on every level of the Xeno Dominion.', test: (b) => (b.w9stars || 0) >= 20, reward: { shards: 2500, starborn: 'astraea_serpent' } },
+    { id: 'xeno_pure', name: 'Old Blood', desc: 'Win every level of the Xeno Dominion without a comet beast in your six.', test: (b) => (b.w9pure || 0) >= 20, reward: { shards: 4000, starborn: 'singularity_seraph' } },
     { id: 'all_ach', name: 'Grand Master', desc: 'Earn every other battle achievement.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
   ];
   /** The highest tier a boss level's premium crate can hold, by world. */
-  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20 };
+  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20 };
 
   /** Perks: one before a battle. */
   const PERKS = [

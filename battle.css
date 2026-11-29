@@ -426,6 +426,10 @@ body.bt-sheets-open #toast-container .toast-alert:not(.warn) { display: none !im
 .bt-cardbtn.silenced { box-shadow: 0 0 0 2px #ff8ad8 inset; }
 .bt-world.bt-theme-abyss { border-color: rgba(176,106,255,0.55); box-shadow: 0 0 14px rgba(176,106,255,0.25); }
 #battle-screen.abyss .bt-bossbar .bt-bb-fill { background: linear-gradient(90deg, #6a2aaa, #b06aff); }
+/* 1.6: World 9, the Xeno Dominion. */
+.bt-world.bt-theme-xeno { border-color: rgba(122,240,255,0.55); box-shadow: 0 0 14px rgba(122,240,255,0.25); }
+#battle-screen.xeno .bt-bossbar .bt-bb-fill { background: linear-gradient(90deg, #1a8aa0, #7af0ff); }
+.bt-level-boss.waves { color: #9af0ff; }
 /* 1.5: a comet beast as an achievement reward. */
 .bt-rw.comet-rw { display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 4px 6px; border-color: rgba(200,168,255,0.6); }
 .bt-rw.comet-rw svg { width: 46px; height: 46px; }

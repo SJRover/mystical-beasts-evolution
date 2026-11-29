@@ -204,6 +204,9 @@ const LIMITED = (() => {
     }
   }
   const ARTS = { abominable_snowman: snowman };
+  const AURAS = {};
+  /** 1.6: another file's beast drawn this way (starborn.js): its drawing, and its own glow behind and in front. */
+  function register(id, art, aura) { ARTS[id] = art; if (aura) AURAS[id] = aura; }
   /** A limited beast drawn at `size` (about 80 units tall), feet at (0, 0). */
   function draw(ctx, id, pose, size = 80) {
     if (!H() || !ARTS[id]) return;
@@ -211,9 +214,10 @@ const LIMITED = (() => {
     const s = size / 80;
     ctx.save(); ctx.scale(s, s);
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 4.6, 0, 0, TAU); ctx.fill();
-    silver(ctx, pose.t || 0, false);
+    const aura = AURAS[id] || silver;
+    aura(ctx, pose.t || 0, false);
     ARTS[id](ctx, { t: pose.t || 0, walk: pose.walk || 0, atk: pose.atk == null ? -1 : pose.atk });
-    silver(ctx, pose.t || 0, true);
+    aura(ctx, pose.t || 0, true);
     ctx.restore();
   }
   /** A picture on a canvas `px` square (as comet.js canvasFor). */
@@ -302,6 +306,6 @@ const LIMITED = (() => {
     grid.appendChild(sub);
   }
 
-  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft };
+  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
 })();
 if (typeof window !== 'undefined') window.LIMITED = LIMITED;

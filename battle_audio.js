@@ -196,6 +196,10 @@ const BATTLE_SFX = (() => {
     sp_blast(ctx, t) { tone(ctx, 'sine', 110, 28, 0.8, 0.7, t); hiss(ctx, 1800, 80, 0.7, 0.7, 0.5, t, 'lowpass'); tone(ctx, 'square', 70, 40, 0.25, 0.12, t); },
     sp_freeze(ctx, t) { [2637, 2349, 1976, 1568, 1319].forEach((f, i) => tone(ctx, 'sine', f, f * 1.01, 0.35, 0.09, t + i * 0.045)); hiss(ctx, 6000, 9000, 6, 0.5, 0.08, t); tone(ctx, 'triangle', 330, 330, 0.6, 0.06, t + 0.1); },
     sp_gust(ctx, t) { hiss(ctx, 250, 1400, 1.2, 0.5, 0.3, t); hiss(ctx, 1400, 300, 1.2, 0.5, 0.25, t + 0.4); },
+    // 1.6: the Starborn's.
+    sp_solarflare(ctx, t) { tone(ctx, 'sine', 220, 880, 0.6, 0.35, t); hiss(ctx, 1200, 6000, 2, 0.8, 0.3, t); [523, 659, 784, 1047].forEach((f, i) => tone(ctx, 'triangle', f, f, 0.8, 0.08, t + 0.1 + i * 0.05)); },
+    sp_constellation(ctx, t) { [1319, 1568, 1976, 2349, 2637, 3136].forEach((f, i) => tone(ctx, 'sine', f, f, 0.5, 0.07, t + i * 0.07)); hiss(ctx, 5000, 9000, 6, 0.6, 0.05, t); },
+    sp_eventhorizon(ctx, t) { tone(ctx, 'sine', 180, 30, 1.6, 0.8, t); hiss(ctx, 2000, 60, 0.6, 1.4, 0.5, t, 'lowpass'); tone(ctx, 'sawtooth', 60, 40, 1.0, 0.1, t + 0.2); },
     sp_quake(ctx, t) { tone(ctx, 'sine', 55, 32, 1.1, 0.7, t); hiss(ctx, 400, 60, 0.6, 1.0, 0.45, t, 'lowpass'); tone(ctx, 'square', 48, 40, 0.5, 0.1, t + 0.15); },
     sp_heal(ctx, t) { [523, 659, 784, 1047].forEach((f, i) => tone(ctx, 'sine', f, f, 0.45, 0.12, t + i * 0.08)); hiss(ctx, 4000, 8000, 5, 0.5, 0.05, t + 0.2); },
     sp_gravity(ctx, t) { tone(ctx, 'sawtooth', 700, 55, 0.7, 0.14, t); tone(ctx, 'sine', 90, 45, 0.9, 0.45, t + 0.15); hiss(ctx, 2000, 120, 1.5, 0.7, 0.25, t, 'lowpass'); },
@@ -253,7 +257,9 @@ const BATTLE_SFX = (() => {
     let pool = boss && sys.boss.length ? sys.boss : sys.casual;
     let stretch = Math.floor((n - 1) / 10) + ((world - 1) % 3);
     // World 7 (1.5): Sam's World 7 tracks in turn, one a level; the boss tracks until there are any.
-    if (world >= 7) { pool = (m.mutants && m.mutants.length) ? m.mutants : [...m.prime.boss, ...m.low_gravity.boss]; stretch = n - 1; }
+    if (world >= 7) { pool = (m.mutants && m.mutants.length) ? m.mutants : [...m.prime.boss, ...m.low_gravity.boss]; stretch = n - 1 + (world - 7); }
+    // (1.6: World 9's own tracks once there are any: "BattleWorld9..." or "Xeno" in the name.)
+    if (world >= 9 && m.xeno && m.xeno.length) { pool = m.xeno; stretch = n - 1; }
     if (!pool || !pool.length) return;
     const file = pool[stretch % pool.length];
     audio.init();

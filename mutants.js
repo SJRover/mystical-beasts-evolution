@@ -224,23 +224,31 @@ const MUTANTS = (() => {
   function level(n, world = 7) {
     const L = LEVELS_BY[world][n - 1];
     const spawns = [];
-    const inTurn = L.bosses.some((x) => x[3] && (x[3].after || x[3].with));
-    for (const [id, t, x, o = {}] of L.bosses) {
+    const inTurn = (L.bosses || []).some((x) => x[3] && (x[3].after || x[3].with));
+    for (const [id, t, x, o = {}] of L.bosses || []) {
       const e = D.ENEMIES[id];
       // In turn: the next boss waits for the one before to fall (one that comes with it does not).
       spawns.push({ t: inTurn && (o.after || o.with) ? 0 : t, foe: id, x, boss: true, afterBoss: !!o.after, announce: o.with ? null : `${e.name}!` });
     }
-    for (const [t, id, x, mul = 0.6] of L.peons) spawns.push({ t, foe: id, x, mul });
+    for (const [t, id, x, mul = 0.6] of L.peons || []) spawns.push({ t, foe: id, x, mul });
     for (const [every, id, from] of L.every || []) for (let t = from, i = 0; t < 420; t += every, i++) spawns.push({ t, foe: id, x: i % 2 ? 0.3 : 0.7, mul: 0.6 });
-    // Bosses in turn keep their order (the queue waits at each); otherwise all by time.
-    if (!inTurn) spawns.sort((a, b) => a.t - b.t);
-    const bossIds = [...new Set(L.bosses.map((b) => b[0]))];
-    const fresh = bossIds.find((id) => D.ENEMIES[id].debut === n && D.ENEMIES[id].world === world) || null;
+    // 1.6, World 9: waves. The first on the clock; each later one held back until the field is clear
+    // (or its patience runs out), then the rest of it on its own clock from that moment. A boss in a
+    // wave comes at full strength and is announced.
+    if (L.waves) L.waves.forEach((wave, k) => wave.forEach(([wt, id, x, mul = 0.6, o = {}], j) => {
+      const boss = !!(D.ENEMIES[id].look && D.ENEMIES[id].look.boss);
+      spawns.push({ t: k ? 0 : wt, wt: k ? wt : null, foe: id, x, mul: boss ? 1 : mul, boss, afterClear: k > 0 && j === 0, wave: k + 1, after: L.patience || 45,
+        announce: j === 0 && k ? `Wave ${k + 1} of ${L.waves.length}!` : boss ? `${D.ENEMIES[id].name}!` : null, ...o });
+    }));
+    // Bosses in turn keep their order (the queue waits at each), and so do waves; otherwise all by time.
+    if (!inTurn && !L.waves) spawns.sort((a, b) => a.t - b.t);
+    const bossIds = [...new Set([...(L.bosses || []).map((b) => b[0]), ...spawns.filter((s) => s.boss).map((s) => s.foe)])];
+    const fresh = bossIds.find((id) => D.ENEMIES[id].debut === n && D.ENEMIES[id].world === world) || spawns.map((s) => s.foe).find((id) => D.ENEMIES[id].debut === n && D.ENEMIES[id].world === world) || null;
     const id = `${world}-${n}`;
     return {
       id, world, n, boss: true, points: D.LEVEL_POINTS[id] || D.levelPoints(world, n), spawns, rally: [], garrison: [], rule: null, theme: null,
-      maxEnemies: L.max || (world >= 8 ? 24 : 16), pattern: 'mutant', pile: 15, starTime: D.STAR_TIMES[id] || 150 + n * 3,
-      fresh, bossFoe: bossIds[0], bossIds, name: L.name, tip: L.tip, win: 'bosses', loop: false,
+      maxEnemies: L.max || (world >= 9 ? 26 : world >= 8 ? 24 : 16), pattern: 'mutant', pile: 15, starTime: D.STAR_TIMES[id] || (L.waves ? 170 : 150) + n * 3,
+      fresh, bossFoe: bossIds[0] || null, bossIds, name: L.name, tip: L.tip, win: L.win || (L.waves ? 'all' : 'bosses'), loop: false, waves: L.waves ? L.waves.length : 0,
     };
   }
 
@@ -866,8 +874,14 @@ const MUTANTS = (() => {
         if (type === 'gravity') o.slowUntil = Math.max(o.slowUntil, now + 2);
       }
     }
+    for (const f of MODIFY_HOOKS) { const r = f(K, b, o, dmg, by, heavy, type, tag); if (r) { dmg = r.dmg; if (r.tag !== undefined) tag = r.tag; } }
     return { dmg, tag };
   }
+
+  /** 1.6: an enemy has just been made (World 9 sets up its aliens' ways). */
+  function onSpawn(b, u, s) { for (const f of SPAWN_HOOKS) f(K, b, u, s); }
+  /** 1.6: lines to draw between units (World 9: a puppeteer's links to its drones). */
+  function links(b) { const out = []; for (const f of LINK_HOOKS) f(K, b, out); return out; }
 
   /** After a boss is hurt: its phases. */
   function onHurt(b, o) {
@@ -908,6 +922,8 @@ const MUTANTS = (() => {
 
   /** Whether every boss is down (and none still to come, and no twin about to rise). */
   function won(b) {
+    // (1.6, World 9's wave levels: every enemy down and none still to come.)
+    if (b.level.win === 'all') return b.time > 1 && !b.queue.length && !b.units.some((u) => u.side === 'foe' && u.state !== 'dying') && !(b.revives || []).some((r) => !r.done);
     if (b.units.some((u) => u.boss && u.side === 'foe' && u.state !== 'dying')) return false;
     if (b.queue.some((s) => s.boss)) return false;
     if ((b.revives || []).some((r) => !r.done)) return false;
@@ -966,10 +982,10 @@ const MUTANTS = (() => {
   }
 
   // ------------------------------------------------------------------ for World 8 (mutants8.js)
-  const EXT = {}, STEP_HOOKS = [], DEATH_HOOKS = [], POSE_HOOKS = [];
+  const EXT = {}, STEP_HOOKS = [], DEATH_HOOKS = [], POSE_HOOKS = [], MODIFY_HOOKS = [], SPAWN_HOOKS = [], LINK_HOOKS = [];
   const K = { D, TAU, AW, AH, YOUR_PILE, PILE_R, angDiff, clampX, clampY, elementOf, zone, cluster, beasts, foesAlive, within, knockFrom, blast, takePile, pileHit, freeze, poison, spawnAt, interrupt, inLine, SHORT, TYPES };
   /** World 8 adds its enemies, bosses, levels, moves and rules through this. */
-  function extend(world, { enemies = [], bosses = {}, levels = null, moves = {}, step = null, death = null, pose: poseHook = null, short = {} }) {
+  function extend(world, { enemies = [], bosses = {}, levels = null, moves = {}, step = null, death = null, pose: poseHook = null, short = {}, modify = null, spawn = null, links: linkHook = null }) {
     for (const [debut, id, name, role, look, note] of enemies) addIn(world, debut, id, name, role, look, note);
     Object.assign(BOSSES, bosses);
     if (levels) LEVELS_BY[world] = levels;
@@ -978,10 +994,13 @@ const MUTANTS = (() => {
     if (step) STEP_HOOKS.push(step);
     if (death) DEATH_HOOKS.push(death);
     if (poseHook) POSE_HOOKS.push(poseHook);
+    if (modify) MODIFY_HOOKS.push(modify);
+    if (spawn) SPAWN_HOOKS.push(spawn);
+    if (linkHook) LINK_HOOKS.push(linkHook);
   }
   const levelCount = (world) => (LEVELS_BY[world] || []).length;
 
-  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, extend, EXT, K };
+  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, extend, EXT, K, onSpawn, links };
 })();
 
 if (typeof module !== 'undefined') module.exports = MUTANTS;
