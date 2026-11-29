@@ -29,8 +29,10 @@ for (const w of [7, 8, 9]) {
     const base = D.level(w, n);
     if (pick && !pick.includes(base.id)) continue;
     const decks = w >= 8 ? [refDeck(w, n), refDeck(w, n, 0, { noComet: true }), refDeck(w, n, 0, { allComet: true })] : [refDeck(w, n)];
-    const winsWith = (m, deck, games) => Array.from({ length: games }, (_, v) => v).filter((v) => play({ ...base, foeMul: m }, deck, { variant: v % 5 }).result === 'won').length;
-    const wins = (m, games = GAMES) => Math.max(...decks.map((d) => winsWith(m, d, games)));
+    // (1.6: every game its own battle. Before, the seed came from the lane (variant), so twelve games
+    // were five battles over again and a level tuned to win one of them was lost on any other.)
+    const winsWith = (m, deck, games, seed0) => Array.from({ length: games }, (_, v) => v).filter((v) => play({ ...base, foeMul: m }, deck, { variant: v % 5, seed: seed0 + v }).result === 'won').length;
+    const wins = (m, games = GAMES, seed0 = 3000) => Math.max(...decks.map((d) => winsWith(m, d, games, seed0)));
     // Down from the start until the bot can win (it must be beatable), then up while it still wins too often.
     let m = out[base.id] || (w === 7 ? 1.1 : 1.0), k = wins(m), steps = 0;
     while (k < lo && m > 0.6 && steps++ < 20) { m /= 1.05; k = wins(m); }
@@ -49,8 +51,8 @@ for (const w of [7, 8, 9]) {
       m = m2; k = k2;
     }
     // The check: twenty-four fresh games; nudged a little until they agree.
-    let c = wins(m, 24), nudges = 0;
-    while ((c > chi || c < clo) && nudges++ < 8) { m = c > chi ? m * 1.03 : m / 1.03; c = wins(m, 24); }
+    let c = wins(m, 24, 7000), nudges = 0;
+    while ((c > chi || c < clo) && nudges++ < 8) { m = c > chi ? m * 1.03 : m / 1.03; c = wins(m, 24, 7000); }
     out[base.id] = +m.toFixed(3);
     console.log(`${base.id.padEnd(5)} ${base.name.padEnd(34)} x${m.toFixed(2)}  best deck wins ${c}/24`);
   }

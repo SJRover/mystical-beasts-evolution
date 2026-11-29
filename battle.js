@@ -488,10 +488,12 @@ const BATTLE = (() => {
     return ids.sort((a, c) => (D.ENEMIES[a].role === 'boss') - (D.ENEMIES[c].role === 'boss') || D.ENEMIES[a].debut - D.ENEMIES[c].debut);
   }
   const SORTS = [['tier', 'Tier'], ['rarity', 'Rarity'], ['atk', 'ATK'], ['hp', 'HP'], ['spd', 'SPD'], ['rng', 'RNG']];
+  /** 1.6 (Sam, 29 Nov): the picker's rarity order, with Limited after Dark Matter and Cosmic the rarest of all. */
+  const PICK_RANK = [...RANK, 'LIMITED', 'COSMIC'];
   function sortValue(id, key) {
     const t = D.T(id);
-    if (key === 'tier') return t.tier * 10 + RANK.indexOf(t.rarity);
-    if (key === 'rarity') return RANK.indexOf(t.rarity) * 100 + t.tier;
+    if (key === 'tier') return t.tier * 10 + PICK_RANK.indexOf(t.rarity);
+    if (key === 'rarity') return PICK_RANK.indexOf(t.rarity) * 100 + t.tier;
     return D.beastStats(id, prestigeOf(id))[key] * 1000 + t.tier;
   }
   function openLevel(w, n, onChange) {
@@ -517,7 +519,8 @@ const BATTLE = (() => {
     const weakHere = new Set(typeof MUTANTS !== 'undefined' ? (level.bossIds || []).flatMap((bid) => Object.keys((MUTANTS.BOSSES[bid] || {}).weak || {})) : []);
     const kindOf = (id) => { const k = D.attackKind(id, prestigeOf(id)); return k === 'single' ? 'melee' : k; };
     const known = !!b.played[level.id] || cleared(level.id);
-    const sh = sheet(level.boss ? `${n}. ${known ? level.name : 'Boss level'}` : `${w.name} ${n}`, level.boss ? (known ? 'Boss level' : 'Who is it? Play to find out') : D.PATTERNS[level.pattern].name);
+    const kindWord = level.waves ? 'Wave battle' : 'Boss level';
+    const sh = sheet(level.boss ? `${n}. ${known || level.waves ? level.name : kindWord}` : `${w.name} ${n}`, level.boss ? (known || level.waves ? kindWord : 'Who is it? Play to find out') : D.PATTERNS[level.pattern].name);
     if (sys === 'low_gravity') sh.el.classList.add('lg');
     if (w.id >= 7) sh.el.classList.add('mutants');
     let io = null;
@@ -538,7 +541,7 @@ const BATTLE = (() => {
         const sp = hasSpecial(id, i);
         return `<button class="bt-slot${abil} ${t.legend ? 'legend' : ''} ${sp ? 'evo' : ''}" data-id="${id}" data-slot="${i}" style="--rc:${rarityColour(id)}"><img data-pic="${id}" ${evolvedOwned(id) ? 'data-evo="1"' : ''} alt=""><b>T${synced() && cap.tier ? Math.min(t.tier, cap.tier) : t.tier}</b>${sp ? `<em>${(D.ABILITIES[D.abilityOf(id)] || {}).icon || '✦'}</em>` : ''}${prestigeOf(id) && !synced() ? `<i>P${prestigeOf(id)}</i>` : ''}</button>`;
       }).join('');
-      let pool = mine.filter((id) => (sort.rarity === 'all' || D.T(id).rarity === sort.rarity) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
+      let pool = mine.filter((id) => (sort.rarity === 'all' || (sort.rarity === 'comet' ? !!D.T(id).comet : D.T(id).rarity === sort.rarity)) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
       pool.sort((a, c) => (sortValue(a, sort.key) - sortValue(c, sort.key)) * sort.dir);
       pool = [...pool.filter((id) => ok(id)), ...pool.filter((id) => !ok(id))];
       const list = pool.map((id) => {
@@ -559,7 +562,7 @@ const BATTLE = (() => {
         </button>`;
       }).join('');
       const best = b.best[level.id];
-      const pat = D.PATTERNS[level.pattern];
+      const pat = level.waves ? { name: 'Waves', tip: `${level.waves} waves, each coming once the field is clear, or when the one before has been out a while` } : D.PATTERNS[level.pattern];
       const theme = level.theme ? D.THEMES[level.theme] : null;
       const rule = level.rule ? `<div class="bt-rule"><span class="bt-rule-icon">${RULE_ICON[level.rule.kind]}</span><div><b>${D.RULES[level.rule.kind].name}</b><span>${D.RULES[level.rule.kind].short(level.rule.value)}</span></div></div>` : '';
       sh.body.innerHTML = `
@@ -583,7 +586,7 @@ const BATTLE = (() => {
         </div>
         <div class="bt-sortbar">
           <div class="bt-sorts">${SORTS.map(([k, name]) => `<button class="bt-sort ${sort.key === k ? 'on' : ''}" data-k="${k}">${name}</button>`).join('')}<button class="bt-sort dir" data-dir="1">${sort.dir < 0 ? '↓ High' : '↑ Low'}</button></div>
-          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...RANK].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}</select>
+          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...PICK_RANK.filter((r) => RARITIES[r] && (RANK.includes(r) || mine.some((id) => D.T(id).rarity === r)))].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}${mine.some((id) => D.T(id).comet) ? `<option value="comet" ${sort.rarity === 'comet' ? 'selected' : ''}>☄ Comet beasts</option>` : ''}</select>
           <select class="bt-rarity-filter bt-elem-filter" aria-label="Element">${[['all', 'All elements'], ...(weakHere.size ? [['weak', '★ Weak spots here']] : []), ...Object.keys(ELEMENTS).map((k) => [k, `${ELEMENT_ICON[k] || ''} ${ELEMENTS[k].name}${weakHere.has(k) ? ' ★ weak spot' : ''}`])].map(([k, name]) => `<option value="${k}" ${sort.elem === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
           <select class="bt-rarity-filter bt-kind-filter" aria-label="Attack">${[['all', 'All attacks'], ['melee', 'Melee'], ['ranged', 'Ranged'], ['area', 'Area']].map(([k, name]) => `<option value="${k}" ${sort.kind === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
         </div>

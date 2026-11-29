@@ -137,10 +137,39 @@ const BATTLE_DATA = (() => {
    * bonus on its highest stat, and one random point (fixed for that beast) for each prestige
    * level it has been owned at.
    */
+  /**
+   * 1.6 (Sam, 29 Nov: a Super Rare Tier 18 Grey Envoy hit the hardest of anything, and rarer comet
+   * beasts were barely better): a comet beast's stats now take one shape for its whole species, fitting
+   * what it is (the Envoy a caster, the Jelly a tank, the Stalker an assassin), so a beast never gets
+   * worse at something as it grows; and the rarer the species, the more points it has. All its points
+   * (its tier's, its rarity's, the fifteen every comet beast has and one for each comet prestige up to
+   * ten) are shared by that shape.
+   */
+  const COMET_SHAPE = {
+    emerald_serpent: { atk: 0.35, hp: 0.4, spd: 0.1, rng: 0.15 }, grey_envoy: { atk: 0.3, hp: 0.2, spd: 0.1, rng: 0.4 }, nebula_jelly: { atk: 0.15, hp: 0.5, spd: 0.1, rng: 0.25 },
+    onyx_wyrm: { atk: 0.4, hp: 0.35, spd: 0.15, rng: 0.1 }, void_stalker: { atk: 0.45, hp: 0.15, spd: 0.3, rng: 0.1 }, prism_stag: { atk: 0.25, hp: 0.35, spd: 0.15, rng: 0.25 },
+    gilded_leafwing: { atk: 0.4, hp: 0.2, spd: 0.3, rng: 0.1 }, mind_leviathan: { atk: 0.3, hp: 0.35, spd: 0.05, rng: 0.3 }, quasar_phoenix: { atk: 0.45, hp: 0.2, spd: 0.25, rng: 0.1 },
+    chrononaut: { atk: 0.4, hp: 0.3, spd: 0.15, rng: 0.15 }, astral_sage: { atk: 0.35, hp: 0.25, spd: 0.1, rng: 0.3 }, eclipse_seraph: { atk: 0.4, hp: 0.3, spd: 0.1, rng: 0.2 },
+    singularity_dragon: { atk: 0.45, hp: 0.25, spd: 0.2, rng: 0.1 }, ouroboros: { atk: 0.35, hp: 0.4, spd: 0.1, rng: 0.15 }, architect: { atk: 0.35, hp: 0.3, spd: 0.1, rng: 0.25 },
+  };
+  /** A comet beast's points for its rarity (1.5 had 6 to 11, all on one stat). */
+  const COMET_RARITY = { SUPER_RARE: 4, ULTRA_RARE: 6, LEGENDARY: 8, GODLY: 10, DARK_MATTER: 12, COSMIC: 15 };
+  function cometStats(t, prestige) {
+    const shape = COMET_SHAPE[t.comet.species] || { atk: 0.35, hp: 0.35, spd: 0.15, rng: 0.15 };
+    const total = Math.max(0, t.tier - 1) + (COMET_RARITY[t.rarity] || 4) + 15 + Math.min(prestige, 10);
+    const s = { atk: 1, hp: 1, spd: 1, rng: 1 };
+    const raw = STATS.map((k) => shape[k] * total), whole = raw.map(Math.floor);
+    let left = total - whole.reduce((a, b) => a + b, 0);
+    const byRem = raw.map((x, i) => [x - whole[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    for (let k = 0; left > 0; k = (k + 1) % 4, left--) whole[byRem[k][1]]++;
+    STATS.forEach((k, i) => { s[k] += whole[i]; });
+    return s;
+  }
   function beastStats(id, prestige = 0) {
     if (LEGENDS[id]) return { ...LEGENDS[id].stats };
     const t = BEAST_TEMPLATES[id];
     if (!t) return null;
+    if (t.comet && t.comet.species) return cometStats(t, prestige);
     // (1.6: a Starborn beast's stats are its own, shaped by what it is, with a point for each prestige.)
     if (t.starborn && t.stats) { const s = { ...t.stats }; for (let k = 1; k <= Math.min(prestige, 15); k++) s[STATS[Math.floor(seeded(hash(id + '|prestige|' + k))() * 4)]]++; return s; }
     const s = share(Math.max(0, t.tier - 1), order(id), { atk: 1, hp: 1, spd: 1, rng: 1 });
