@@ -1838,6 +1838,15 @@ input:checked + .slider:before {
   fill: #ff6b6b !important;
   transform: rotate(-10deg) scale(1.1);
 }
+/* 1.5.2: the bar's icons in the game's art style; the bin's lid lifts and it reddens over a beast. */
+.spawner-btn svg.bar-icon { width: 46px; height: 46px; overflow: visible; }
+.trash-bin-container svg.bar-icon { width: 42px; height: 42px; overflow: visible; transition: transform 0.2s ease; }
+.trash-lid { transform-box: view-box; transform-origin: 7px 15px; transition: transform 0.2s ease; }
+.trash-bin-container:hover .trash-lid { transform: rotate(-12deg); }
+.trash-bin-container.hovering-compatible .trash-lid { transform: rotate(-26deg) translateY(-1px); }
+.trash-bin-container.hovering-compatible .trash-body { fill: #ff8a8a; }
+.trash-bin-container.hovering-compatible .trash-shade { fill: #d9534f; }
+.trash-bin-container.hovering-compatible .trash-lid-top { fill: #ffb0b0; }
 
 /* SIDEBAR BACKDROP & TOGGLE DEFAULTS */
 #menu-toggle-slot {
@@ -2833,6 +2842,22 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .fx-name { font-family: var(--font-game); font-weight: 600; font-size: 20px; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
 .fx-tier { font: 700 12px var(--font-stats); color: var(--fx-c2); opacity: 0.9; letter-spacing: 0.08em; }
 #premium-spawner-slot.fx-pop { animation: fx-tray 0.55s cubic-bezier(.2,1.6,.4,1); }
+/* 1.5.2: Ultimate Crates, the bought ones: holographic cyan, violet, pink and gold, with a shine. */
+@keyframes ultimate-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+#ultimate-spawner-slot { margin-left: 10px; }
+#ultimate-spawner-slot.fx-pop { animation: fx-tray 0.55s cubic-bezier(.2,1.6,.4,1); }
+.spawner-btn.ultimate { background: linear-gradient(135deg, rgba(127,246,255,0.35), rgba(157,140,255,0.35), rgba(255,143,224,0.35), rgba(255,233,138,0.35), rgba(127,246,255,0.35)); background-size: 300% 300%; animation: ultimate-shift 5s ease infinite; border: 1.5px solid rgba(220,250,255,0.9); box-shadow: 0 0 14px rgba(127,246,255,0.55), 0 0 22px rgba(255,143,224,0.3); padding: 0; }
+.spawner-btn.ultimate:hover { box-shadow: 0 0 18px rgba(127,246,255,0.8), 0 0 28px rgba(255,143,224,0.45); }
+.spawner-btn.ultimate svg { width: 46px; height: 46px; }
+.ultimate-label { background: linear-gradient(90deg, #7ff6ff, #c9a8ff, #ff9ae6, #ffe98a, #7ff6ff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; font-weight: 900; animation: ultimate-shift 4s linear infinite; }
+.crate-container.ultimate { filter: drop-shadow(0 0 9px rgba(150,235,255,0.85)); }
+.ultimate-card { border: 1.5px solid rgba(190,240,255,0.75) !important; background: linear-gradient(135deg, rgba(127,246,255,0.09), rgba(157,140,255,0.09), rgba(255,143,224,0.09)) !important; box-shadow: 0 0 14px rgba(127,246,255,0.25), inset 0 0 12px rgba(255,143,224,0.08); }
+.ultimate-icon { background: radial-gradient(circle, rgba(191,248,255,0.35), rgba(157,140,255,0.15) 70%); box-shadow: 0 0 12px rgba(127,246,255,0.4); }
+.ultimate-icon svg { width: 44px; height: 44px; }
+.ultimate-badge, .ultimate-buy { background: linear-gradient(135deg, #7ff6ff, #c9a8ff, #ff9ae6, #ffe98a, #7ff6ff) !important; background-size: 300% 300% !important; animation: ultimate-shift 5s ease infinite; }
+.fx-ultimate .fx-title { background: linear-gradient(90deg, #7ff6ff, #c9a8ff, #ff9ae6, #ffe98a); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 0 #2a1a6e) drop-shadow(0 0 12px rgba(127,246,255,0.8)); }
+.ultimate-label { text-shadow: none; }
+@media (max-width: 1024px), (max-height: 600px), (orientation: portrait) { .spawner-btn.ultimate svg { width: 40px; height: 40px; } .spawner-btn svg.bar-icon { width: 38px; height: 38px; } .trash-bin-container svg.bar-icon { width: 36px; height: 36px; } }
 @keyframes fx-tray { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
 /* The daily spin: a gold pointer, bulbs that chase while it turns, rays behind the prize. */

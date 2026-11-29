@@ -11,10 +11,10 @@ SHARD INCUBATORS
 At prestige 15, Prime and Low Gravity each get a Shard Incubator that breaks beasts down into comet shards, which buy comet eggs.
 
 WORLD 7: THE UNIVERSAL MUTANTS
-Ten giant bosses, each with its own attacks shown on the ground before they land. They change at a third and two thirds of their health, and they smash your coins if they get close.
+Ten giant bosses, each with their own attacks. They change at a third and two thirds of their health, and they smash your coins if they get close.
 
 WORLD 8: THE APEX MUTANTS
-Beat World 7 and reach the comet to open it. Eleven even bigger giants, two or three at a time, with acid, void, sonic and gravity attacks, and the World-Eater at the end. Bring comet beasts: their passives and specials are made for these fights.
+Beat World 7 to unlock World 8. Eleven even bigger giants, two or three at a time, with acid, void, sonic and gravity attacks, and the World-Eater at the end. Bring comet beasts: their passives and specials are made for these fights.
 
 LIMITED: THE ABOMINABLE SNOWMAN
 Win him before the end of 6 January by finishing four challenges. After that he is gone for good.
@@ -28,6 +28,19 @@ ALSO
 - Higher prestiges need less essence, now that evolutions take longer.
 - Every beast shows its element, and the battle picker filters by element, marking what the giants are weak to.
 - New battle music for Worlds 4 to 6 and a new comet track.
+
+## What's New in 1.5.2 (for the App Store)
+
+If 1.5.1 never went live, use the full 1.5 text above instead, adding the Ultimate Crates line from below to its ALSO list.
+
+- Later prestiges need far less essence, so prestige 10 to 15 take hours rather than days.
+- World 8 now opens as soon as you beat the last level of World 7, without waiting for the comet.
+- Tougher World 7 bosses: Rime, Trisskar, Vitriel, the Twin Titans and the Omega Chimera, wherever they appear.
+- Bosses and champions in Worlds 1 to 6 hit harder and take much more to bring down.
+- Introducing Ultimate Crates: the crates in the shop are now Ultimate Crates, with a new holographic look and their own slot in the bar. Each holds a beast of Tier 10 or above (a Tier 10 to 13 comet beast on the comet), with the same rarity odds as before. Premium Crates won in battle are unchanged.
+- Comet shards have their own icon.
+- The Colossus shows on its World 7 level tiles again.
+- Fixed the tutorial: "Show me" now starts it, and a new meadow always begins with two beasts.
 
 ## App Store description (1.5)
 
@@ -48,7 +61,7 @@ LIMITED BEASTS
 Win rare limited beasts by finishing challenges before time runs out, then they are gone for good.
 
 ALSO
-Daily spins, premium crates, achievements with real rewards, origami Folded Legends, stained-glass Relics and a Beastopedia to complete.
+Daily spins, premium and Ultimate Crates, achievements with real rewards, origami Folded Legends, stained-glass Relics and a Beastopedia to complete.
 
 ## Before release (checked 24 Nov)
 

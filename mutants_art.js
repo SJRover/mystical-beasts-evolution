@@ -425,7 +425,7 @@ const MUTANT_ART = (() => {
     ctx.strokeStyle = 'rgba(58,38,8,0.55)'; ctx.lineWidth = LW * 1.2;
     for (let k = 1; k < 7; k++) { const y = top + k * 9; const w = 28 * Math.sin(Math.min(Math.PI - 0.2, (k / 7) * Math.PI + 0.25)); ctx.beginPath(); ctx.moveTo(-w, y); ctx.quadraticCurveTo(0, y + 3.5, w, y); ctx.stroke(); }
     stroke(ctx, 'rgba(255,240,200,0.3)', LW, () => { for (const [x, y] of [[-18, -62], [16, -70], [20, -40], [-22, -38]]) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 3, y - 3, x + 6, y); ctx.quadraticCurveTo(x + 3, y + 2, x + 1, y); } });
-    const hot = 0.5 + 0.2 * Math.sin(t * 4) + m.phase * 0.15 + open * 0.4;
+    const hot = 0.5 + 0.2 * Math.sin(t * 4) + (m.phase || 0) * 0.15 + open * 0.4;
     const cells = [[-12, -60], [-4, -66], [6, -63], [14, -55], [-17, -46], [-7, -50], [4, -48], [13, -41], [-10, -36], [0, -38], [9, -32]];
     cells.forEach(([x, y], i) => {
       const lit = (i + Math.floor(t * 1.5)) % 4 !== 0;
@@ -801,7 +801,7 @@ const MUTANT_ART = (() => {
     shape(ctx, '#5a2a2a', () => { ctx.ellipse(20, -40, 6, 8, 0.2, 0, TAU); }, LINE, LW * 0.8);
     stroke(ctx, '#efe6d2', LW * 1.4, () => { for (let k = 0; k < 3; k++) { ctx.moveTo(15, -46 + k * 4.4); ctx.quadraticCurveTo(20, -48 + k * 4.4, 25, -45 + k * 4.4); } });
     stroke(ctx, '#8a5a3a', 1.4, () => { ctx.moveTo(-6, -70); ctx.lineTo(-6, -62); ctx.arc(-3, -62, 3, Math.PI, 0.3, true); });
-    const bl = [[-20, -48, 5], [14, -58, 6], [24, -26, 4.5], [-12, -30, 4], [-28, -36, 3.5], [4, -64, 4], [26, -54, 3.5]].slice(0, 4 + m.phase * 1.5);
+    const bl = [[-20, -48, 5], [14, -58, 6], [24, -26, 4.5], [-12, -30, 4], [-28, -36, 3.5], [4, -64, 4], [26, -54, 3.5]].slice(0, 4 + (m.phase || 0) * 1.5);
     bl.forEach(([x, y, r], i) => { const pulse = 1 + 0.12 * Math.sin(t * 4 + i * 1.7) + swell * 0.2; glow(ctx, x, y, r * 2.4, look.trim, 0.45); ell(ctx, x, y, r * pulse, r * pulse * 0.9, rgrad(ctx, x, y, r, '#f4ff9a', '#9aaa2a'), dk2); ell(ctx, x - r * 0.3, y - r * 0.35, r * 0.25, r * 0.2, '#ffffff', null); if (i % 2) { const d = (t * 0.5 + i * 0.3) % 1; ell(ctx, x, y + r + d * 6, 0.8, 1.2, 'rgba(200,255,80,0.8)', null); } });
     for (const [x, y] of [[-6, -46], [8, -34], [-24, -24], [16, -66], [2, -24]]) ell(ctx, x, y, 1.2, 1, dk2, null);
     const open = Math.max(b.hit * 0.8, gas.on && m.stage === 'act' ? 1 - Math.min(1, gas.act * 1.5) : swell * 0.2, rats.on ? 0.6 : 0);
@@ -870,7 +870,7 @@ const MUTANT_ART = (() => {
     for (const y of [-88, -80, -71]) ell(ctx, -21.6 + (y + 88) * 0.08, y, 1.6, 1, '#6aaa3a', null);
     crack(-18, -86, -12, -78, -16, -70); crack(14, -54, 20, -62, 16, -70);
     if (m.phase >= 2) { crack(-6, -46, -2, -52, -8, -58); crack(24, -88, 18, -82, 22, -74); }
-    const coreR = 7 + charge * 3 + Math.sin(t * 4) * 0.6 + m.phase;
+    const coreR = 7 + charge * 3 + Math.sin(t * 4) * 0.6 + (m.phase || 0); // (no phase in a still picture: the level tiles of 7-8, 7-13 and 7-16 drew nothing)
     { const was = ctx.globalAlpha; ctx.globalAlpha = was * runeA; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + t * 0.2; rune(ctx, Math.cos(a) * (coreR + 9), -68 + Math.sin(a) * (coreR + 9), 1.6, glowC, i); } ctx.globalAlpha = was; }
     shape(ctx, '#2a2018', () => { for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.lineTo(Math.cos(a) * (coreR + 4), -68 + Math.sin(a) * (coreR + 4)); } });
     glow(ctx, 0, -68, coreR * (3 + charge * 3), glowC, 0.7 + charge * 0.3);

@@ -915,7 +915,47 @@ const ART = (() => {
       `</svg>`;
   }
 
-  return { setDetail, beast, aura, inline, picture, cached, motion, glowColour, coin, crate, shade, mix, RARITY, queuePaint };
+  /**
+   * 1.5.2 (Sam, 29 Nov): the Ultimate Crate, the bought one, so it looks nothing like the premium crates
+   * won in battle: a holographic chest (cyan, violet, pink and gold) with platinum bands and corners, a
+   * crown on the lid, a star seal, a shine sweeping across it and sparkles winking round it. Each copy
+   * gets its own ids (a gradient whose first copy sits in a hidden panel draws nothing elsewhere).
+   */
+  let ultimateN = 0;
+  const twinkle = (x, y, s, b) => `<path d="M${x} ${y - s} Q${x + s * 0.18} ${y - s * 0.18} ${x + s} ${y} Q${x + s * 0.18} ${y + s * 0.18} ${x} ${y + s} Q${x - s * 0.18} ${y + s * 0.18} ${x - s} ${y} Q${x - s * 0.18} ${y - s * 0.18} ${x} ${y - s} Z" fill="#ffffff"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.25;0.5;1" dur="1.8s" begin="${b}s" repeatCount="indefinite"/></path>`;
+  function ultimateCrate() {
+    const k = 'ult' + (++ultimateN);
+    const body = 'M10 40 C10 18 90 18 90 40 L90 83 Q90 90 83 90 L17 90 Q10 90 10 83 Z';
+    return `<svg class="crate-sprite crate-v2" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="overflow:visible"><defs>` +
+      `<linearGradient id="${k}w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff7ff"/><stop offset="0.36" stop-color="#9d8cff"/><stop offset="0.7" stop-color="#ff8fe0"/><stop offset="1" stop-color="#ffe98a"/></linearGradient>` +
+      `<linearGradient id="${k}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#aebbe0"/></linearGradient>` +
+      `<radialGradient id="${k}g"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.5" stop-color="#bff8ff" stop-opacity="0.45"/><stop offset="1" stop-color="#ff8fe0" stop-opacity="0"/></radialGradient>` +
+      `<linearGradient id="${k}s" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.36" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.8"/><stop offset="0.64" stop-color="#ffffff" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1.1 0;1.1 0" keyTimes="0;0.55;1" dur="2.6s" repeatCount="indefinite"/></linearGradient>` +
+      `<clipPath id="${k}c"><path d="${body}"/></clipPath></defs>` +
+      `<ellipse cx="50" cy="93" rx="40" ry="5" fill="#000" opacity="0.28"/>` +
+      `<circle cx="50" cy="54" r="50" fill="url(#${k}g)" opacity="0.55"/>` +
+      `<rect x="12" y="38" width="76" height="52" rx="7" fill="url(#${k}w)" stroke="#2a1a5e" stroke-width="4"/>` +
+      // Facets, like a cut gem.
+      `<path d="M14 46 L32 90 M86 46 L68 90 M14 72 L50 46 L86 72" stroke="#ffffff" stroke-width="1.4" fill="none" opacity="0.4"/>` +
+      `<path d="M10 40 C10 18 90 18 90 40 L90 46 L10 46 Z" fill="url(#${k}w)" stroke="#2a1a5e" stroke-width="4" stroke-linejoin="round"/>` +
+      `<path d="M18 34 C22 24 78 24 82 34" stroke="#ffffff" stroke-width="2.6" fill="none" opacity="0.6" stroke-linecap="round"/>` +
+      // Platinum bands and corners.
+      `<rect x="22" y="22" width="9" height="68" rx="2" fill="url(#${k}b)" stroke="#5b6a92" stroke-width="2.2"/><rect x="69" y="22" width="9" height="68" rx="2" fill="url(#${k}b)" stroke="#5b6a92" stroke-width="2.2"/>` +
+      `<path d="M12 76 L12 85 Q12 88 15 88 L24 88 Z M88 76 L88 85 Q88 88 85 88 L76 88 Z" fill="url(#${k}b)" stroke="#5b6a92" stroke-width="1.8" stroke-linejoin="round"/>` +
+      // The crown on the lid, a gem in each point.
+      `<path d="M37 24 L34 9 L43 16 L50 4 L57 16 L66 9 L63 24 Z" fill="url(#${k}b)" stroke="#5b6a92" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<circle cx="34" cy="9" r="2.4" fill="#8ff7ff" stroke="#2a1a5e" stroke-width="1"/><circle cx="50" cy="4" r="2.8" fill="#ff8fe0" stroke="#2a1a5e" stroke-width="1"/><circle cx="66" cy="9" r="2.4" fill="#ffe98a" stroke="#2a1a5e" stroke-width="1"/>` +
+      // The star seal.
+      `<circle cx="50" cy="50" r="15" fill="url(#${k}g)"/>` +
+      `<path d="M50 37 L53.8 45.6 L63 46.4 L56 52.6 L58.2 61.6 L50 56.8 L41.8 61.6 L44 52.6 L37 46.4 L46.2 45.6 Z" fill="#ffffff" stroke="#6a4ad8" stroke-width="2" stroke-linejoin="round"/>` +
+      `<circle cx="50" cy="50" r="3.2" fill="#8ff7ff"/>` +
+      // The shine sweeping across, and sparkles.
+      `<rect x="0" y="0" width="100" height="100" fill="url(#${k}s)" clip-path="url(#${k}c)"/>` +
+      twinkle(9, 22, 5, 0) + twinkle(92, 30, 4, 0.6) + twinkle(88, 80, 3.5, 1.2) + twinkle(6, 66, 3, 0.9) +
+      `</svg>`;
+  }
+
+  return { setDetail, beast, aura, inline, picture, cached, motion, glowColour, coin, crate, ultimateCrate, twinkle, shade, mix, RARITY, queuePaint };
 })();
 
 // The menus, toasts and modals all draw beasts through getBeastSVG: from here on, the new art.

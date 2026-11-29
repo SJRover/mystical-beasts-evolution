@@ -46,27 +46,29 @@ const FX = (() => {
     }
   }
 
-  /** The premium crate picture, for the effects (the same art as on the field). */
-  const crateSvg = () => ART.crate(true).replace('class="crate-sprite crate-v2"', 'class="fx-crate-svg"');
+  /** The premium crate picture, for the effects (the same art as on the field); 1.5.2: or the Ultimate one. */
+  const crateSvg = (ultimate) => (ultimate ? ART.ultimateCrate() : ART.crate(true)).replace('class="crate-sprite crate-v2"', 'class="fx-crate-svg"');
 
   /** Bought premium crates: they drop in over rays, then fly to the premium tray. Tap to skip. */
-  function premiumPurchase(count = 3) {
+  function premiumPurchase(count = 3, ultimate = false) {
     return new Promise((resolve) => {
       const o = el('div', 'fx-overlay fx-buy', document.body);
-      const rays = el('div', 'fx-rays', o); rays.style.setProperty('--fx-c', '#ff4fe0'); rays.style.setProperty('--fx-c2', '#ffd36b');
-      el('div', 'fx-glow', o).style.setProperty('--fx-c', '#ff4fe0');
-      const title = el('div', 'fx-title', o); title.textContent = `+${count} PREMIUM CRATES`;
+      // (1.5.2: bought crates are Ultimate Crates, in cyan, violet and pink.)
+      if (ultimate) o.classList.add('fx-ultimate');
+      const rays = el('div', 'fx-rays', o); rays.style.setProperty('--fx-c', ultimate ? '#7ff6ff' : '#ff4fe0'); rays.style.setProperty('--fx-c2', ultimate ? '#ff8fe0' : '#ffd36b');
+      el('div', 'fx-glow', o).style.setProperty('--fx-c', ultimate ? '#9d8cff' : '#ff4fe0');
+      const title = el('div', 'fx-title', o); title.textContent = `+${count} ${ultimate ? 'ULTIMATE' : 'PREMIUM'} CRATES`;
       const row = el('div', 'fx-crate-row', o);
       const crates = [];
-      for (let i = 0; i < count; i++) { const w = el('div', 'fx-crate-drop', row); w.style.animationDelay = `${0.15 + i * 0.18}s`; w.innerHTML = crateSvg(); crates.push(w); }
-      const sub = el('div', 'fx-sub', o); sub.textContent = 'Tap a premium crate in your tray to open it';
+      for (let i = 0; i < count; i++) { const w = el('div', 'fx-crate-drop', row); w.style.animationDelay = `${0.15 + i * 0.18}s`; w.innerHTML = crateSvg(ultimate); crates.push(w); }
+      const sub = el('div', 'fx-sub', o); sub.textContent = ultimate ? 'Tap the Ultimate Crate in your bar to open one' : 'Tap a premium crate in your tray to open it';
       requestAnimationFrame(() => o.classList.add('on'));
       setTimeout(() => { const r = title.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 'LEGENDARY', 1.2); }, 350);
       let done = false;
       const finish = async () => {
         if (done) return; done = true;
         // Into the tray.
-        const tray = document.getElementById('premium-spawner-slot');
+        const tray = document.getElementById(ultimate ? 'ultimate-spawner-slot' : 'premium-spawner-slot');
         const t = tray ? tray.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight - 60, width: 0, height: 0 };
         crates.forEach((w, i) => {
           const r = w.getBoundingClientRect();
@@ -91,7 +93,7 @@ const FX = (() => {
    * A premium crate opening at (x, y) on screen, `beastId` inside. Resolves when the beast should
    * appear on the field (the scene shrinks to where it lands). Tap during the reveal to hurry on.
    */
-  function premiumOpen(x, y, beastId) {
+  function premiumOpen(x, y, beastId, ultimate = false) {
     return new Promise((resolve) => {
       const t = BEAST_TEMPLATES[beastId];
       const rarity = t ? t.rarity : 'RARE';
@@ -108,7 +110,7 @@ const FX = (() => {
       const rays = el('div', 'fx-rays', stage);
       const field = cosmic ? el('div', 'fx-starfield', stage) : null;
       // (1.5: on the comet, a golden premium egg shakes and cracks open instead of a crate.)
-      const crate = el('div', 'fx-crate-shake', stage); crate.innerHTML = t && t.comet && typeof COMET !== 'undefined' ? COMET.eggSvg(true) : crateSvg();
+      const crate = el('div', 'fx-crate-shake', stage); crate.innerHTML = t && t.comet && typeof COMET !== 'undefined' ? COMET.eggSvg(true, ultimate) : crateSvg(ultimate);
       try { ART.picture('beast', beastId, false, false, 360, true, true, true); } catch (e) { /* drawn later */ }
       requestAnimationFrame(() => o.classList.add('on'));
       // Move the scene to the middle of the screen while it shakes.
