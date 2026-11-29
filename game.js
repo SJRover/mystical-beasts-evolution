@@ -1088,7 +1088,8 @@ function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, dea
   }
   const oldSize = Math.round((baseSize + tierBonus) * rarityScale * evolvedScale * tierScale);
   // (1.5, Sam 24 Nov: low comet beasts were tiny; a comet beast's box is never under 96.)
-  const finalSize = Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize);
+  // (1.6, Sam 29 Nov: the Starborn stand a third bigger than other beasts.)
+  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : 1));
 
   container.style.width = `${finalSize}px`;
   container.style.height = `${finalSize}px`;

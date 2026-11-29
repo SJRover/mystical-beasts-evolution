@@ -366,7 +366,7 @@ const BATTLE_DATA = (() => {
    * the middle, a Tier 20 about 60 (a Tier 1 was 20 and hard to see: Sam, 17 Nov).
    */
   // (1.5: comet beasts are half as big again as any other beast of their tier, Sam 24 Nov.)
-  const beastRadius = (id) => { const t = T(id) || { tier: 1 }, r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : r; };
+  const beastRadius = (id) => { const t = T(id) || { tier: 1 }, r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : t.starborn ? Math.round(r * 1.3) : r; };
 
   // ------------------------------------------------------------------ enemies
   /**

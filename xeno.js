@@ -396,6 +396,8 @@
     const e = D.ENEMIES[u.kind];
     if (!e || e.world !== 9) return;
     u.xeno = true;
+    // (Sam, 29 Nov: the smaller aliens drawn a third bigger; their footprint, and so the balance, unchanged.)
+    if (!e.look.boss) u.drawK = (u.drawK || 1) * 1.3;
     const r = () => b.rng();
     switch (u.trait) {
       case 'vault': u.baseSpeed *= 1.55; break;
