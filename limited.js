@@ -30,7 +30,7 @@ const LIMITED = (() => {
   };
   // (The event ends at the end of 6 January 2027, wherever the player is.)
   const EVENTS = [{
-    id: 'snowman_2026', beast: 'abominable_snowman', start: new Date(2026, 10, 24).getTime(), end: new Date(2027, 0, 6, 23, 59, 59).getTime(), endText: '6 January',
+    id: 'snowman_2026', beast: 'abominable_snowman', icon: '❄', start: new Date(2026, 10, 24).getTime(), end: new Date(2027, 0, 6, 23, 59, 59).getTime(), endText: '6 January',
     challenges: [
       // (Short, Sam 24 Nov. Stars: each level once, replays under the star time count; a beast taken
       // back out of the trash does not count.)
@@ -69,6 +69,17 @@ const LIMITED = (() => {
       const p = prog(e);
       if (!(p.stars || (p.stars = [])).includes(levelId)) { p.stars.push(levelId); check(e); }
     }
+  }
+  /**
+   * 1.6 (Sam, 29 Nov): for the level sheet, whether this level's star has counted towards a live
+   * event's star challenge yet (null when no such challenge is running or it is already won).
+   */
+  function starState(levelId) {
+    const e = live().find((x) => !won(x) && x.challenges.some((c) => c.id === 'stars'));
+    if (!e) return null;
+    const c = e.challenges.find((x) => x.id === 'stars');
+    const got = ((state.limited && state.limited[e.id] && state.limited[e.id].stars) || []);
+    return { got: got.includes(levelId), n: got.length, need: c.need, icon: e.icon || '★', name: (BEASTS[e.beast] || {}).name || 'event' };
   }
   /** Every challenge done in time: the beast joins you. */
   function check(e) {
@@ -306,6 +317,6 @@ const LIMITED = (() => {
     grid.appendChild(sub);
   }
 
-  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
+  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
 })();
 if (typeof window !== 'undefined') window.LIMITED = LIMITED;

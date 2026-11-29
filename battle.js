@@ -575,12 +575,15 @@ const BATTLE = (() => {
         </button>`;
       }).join('');
       const best = b.best[level.id];
+      // (1.6, Sam 29 Nov: a tick if this level's star has counted towards the event's star challenge.)
+      const ev = typeof LIMITED !== 'undefined' && LIMITED.starState ? LIMITED.starState(level.id) : null;
+      const evStar = ev ? `<br><span class="bt-event-star ${ev.got ? 'got' : ''}" title="${ev.name} challenge: ${ev.n} of ${ev.need} stars">${ev.icon} Challenge star ${ev.got ? '✓' : '○'}</span>` : '';
       const pat = level.waves ? { name: 'Waves', tip: `${level.waves} waves, each coming once the field is clear, or when the one before has been out a while` } : D.PATTERNS[level.pattern];
       const theme = level.theme ? D.THEMES[level.theme] : null;
       const rule = level.rule ? `<div class="bt-rule"><span class="bt-rule-icon">${RULE_ICON[level.rule.kind]}</span><div><b>${D.RULES[level.rule.kind].name}</b><span>${D.RULES[level.rule.kind].short(level.rule.value)}</span></div></div>` : '';
       sh.body.innerHTML = `
         <div class="bt-card">
-          <div class="bt-card-row"><div><b>Enemies</b></div><div class="bt-goal"><span class="bt-gold">★</span> win in under ${fmt(level.starTime)}${best ? `<br><span class="bt-dim">best ${fmt(best)}${b.stars[level.id] ? ' ★' : ''}</span>` : ''}</div></div>
+          <div class="bt-card-row"><div><b>Enemies</b></div><div class="bt-goal"><span class="bt-gold">★</span> win in under ${fmt(level.starTime)}${best ? `<br><span class="bt-dim">best ${fmt(best)}${b.stars[level.id] ? ' ★' : ''}</span>` : ''}${evStar}</div></div>
           <div class="bt-foes">${foes}</div>
           ${w.id >= 7 ? mutantCard(level, played) : ''}
           <div class="bt-tags"><span class="bt-tag" data-tip="${pat.tip}">${pat.name} ⓘ</span>${theme ? `<span class="bt-tag" data-tip="${theme.tip}">${theme.name} ⓘ</span>` : ''}</div>
@@ -701,10 +704,16 @@ const BATTLE = (() => {
 
   /** How much stronger a world's enemies are than calibrated (Sam, 24 Nov: World 7 a tenth harder). */
   const FOE_MUL = { 7: 1.1, 9: 1.4 };
+  /**
+   * 1.6 (Sam, 29 Nov): in World 9 a six without a single comet beast faces the enemies at three
+   * quarters of their strength, so the Singularity Seraph can be won. The game does not say so.
+   */
+  const PURE_MUL = { 9: 0.75 };
   function start(level, deck, onDone, sync = null) {
     if (run) return;
     // (Each World 7 and 8 level's own strength, from tools/harden.mjs, else the world's.)
-    const fm = (D.LEVEL_MUL && D.LEVEL_MUL[level.id]) || FOE_MUL[level.world];
+    const pure = PURE_MUL[level.world] && deck.length && !deck.map(baseOf).some((id) => (D.T(id) || {}).comet);
+    const fm = ((D.LEVEL_MUL && D.LEVEL_MUL[level.id]) || FOE_MUL[level.world] || 0) * (pure ? PURE_MUL[level.world] : 1);
     // (Sam, 24 Nov: Worlds 1 to 6 a bit harder, from level 6: five per cent, beside their new traits.)
     const fm6 = level.world <= 6 && level.n >= 6 ? 1.05 : 0;
     if (fm || fm6) level = { ...level, foeMul: fm || fm6 };
