@@ -4874,7 +4874,7 @@ function updatePremiumCratesDisplay() {
   // 1.5.2: the Ultimate Crates' own slot, only while there are some to open.
   const uSlot = document.getElementById('ultimate-spawner-slot');
   const uBtn = document.getElementById('spawn-ultimate-crate-btn');
-  if (uSlot) uSlot.style.display = ultimateCratesCount() > 0 ? '' : 'none';
+  if (uSlot) uSlot.style.display = ultimateCratesCount() > 0 && !state.inBeastHub ? '' : 'none';
   if (uBtn && !uBtn.firstElementChild) uBtn.innerHTML = ART.ultimateCrate();
   const uLabel = document.getElementById('ultimate-crates-label');
   if (uLabel) uLabel.innerText = `Ultimate: ${ultimateCratesCount()}`;
@@ -5830,6 +5830,7 @@ function toggleBeastHub(enter) {
     if (spawnBtn) spawnBtn.style.display = 'none';
     if (crateTimerEl) crateTimerEl.style.display = 'none';
     if (premiumSlot) premiumSlot.style.display = 'none';
+    const ultSlot = document.getElementById('ultimate-spawner-slot'); if (ultSlot) ultSlot.style.display = 'none';
     if (capIndicator) capIndicator.style.display = 'none';
 
     // Switch to catalog/beastopedia tab
@@ -5874,6 +5875,7 @@ function toggleBeastHub(enter) {
     if (spawnBtn) spawnBtn.style.display = 'flex';
     if (crateTimerEl) crateTimerEl.style.display = 'block';
     if (premiumSlot) premiumSlot.style.display = 'flex';
+    setTimeout(updatePremiumCratesDisplay, 0); // (the Ultimate slot back, once the hub is left)
     if (capIndicator) capIndicator.style.display = 'block';
 
     document.getElementById('game-container').className = 'game-container';
