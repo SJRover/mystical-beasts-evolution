@@ -62,11 +62,18 @@ export function play(level, deck, opts = {}) {
   const lanes = [[0.3, 0.7, 0.5, 0.18, 0.82, 0.42, 0.58], [0.5, 0.25, 0.75, 0.4, 0.6], [0.2, 0.2, 0.8, 0.8, 0.5], [0.15, 0.85, 0.3, 0.7], [0.45, 0.55, 0.35, 0.65, 0.5]][opts.variant || 0];
   let lane = 0;
   const order = deck.map((c, i) => i).sort((a, c) => T[deck[c].id].tier - T[deck[a].id].tier);
+  // (1.6: with a seed the bot plays a little differently each game, as a person would: it places
+  // a beast up to a tenth of the field off its mark and sometimes waits a moment before the next.
+  // Worlds 8 and 9 hardly use the battle's own chance, so without this every "fresh" game with the
+  // same lane pattern was the same battle, and tuning to twelve games was tuning to five.)
+  const jit = opts.seed != null ? D.seeded((opts.seed * 2654435761) >>> 0) : null;
+  let waitTo = 0;
   while (!b.result && b.time < 400) {
     for (const i of order) {
-      if (!b.canDeploy(i)) continue;
+      if (!b.canDeploy(i) || b.time < waitTo) continue;
       const near = b.foes.filter((u) => u.y > 900).sort((a, c) => c.y - a.y)[0];
-      const x = near ? near.x / BE.ARENA.w : lanes[lane++ % lanes.length];
+      let x = near ? near.x / BE.ARENA.w : lanes[lane++ % lanes.length];
+      if (jit) { x = Math.min(0.95, Math.max(0.05, x + (jit() - 0.5) * 0.2)); waitTo = b.time + jit() * jit() * 1.5; }
       b.deploy(i, x);
     }
     b.step(0.05);

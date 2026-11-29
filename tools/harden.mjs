@@ -54,8 +54,10 @@ for (const w of [7, 8, 9]) {
     let c = wins(m, 24, 7000), nudges = 0;
     while ((c > chi || c < clo) && nudges++ < 8) { m = c > chi ? m * 1.03 : m / 1.03; c = wins(m, 24, 7000); }
     out[base.id] = +m.toFixed(3);
+    // (Saved after every level, merged into the file as it is now, so runs on other levels at the same time keep theirs.)
+    const now = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    fs.writeFileSync(file, JSON.stringify({ ...now, [base.id]: out[base.id] }));
     console.log(`${base.id.padEnd(5)} ${base.name.padEnd(34)} x${m.toFixed(2)}  best deck wins ${c}/24`);
   }
 }
-fs.writeFileSync(file, JSON.stringify(out));
 console.log('wrote', file);
