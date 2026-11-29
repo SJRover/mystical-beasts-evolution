@@ -54,11 +54,13 @@ workflows:
           xcode-project use-profiles
       - name: Build iOS Archive (.ipa)
         script: |
+          # (If the archive fails, its real errors are printed here; the full log is an artifact.)
           xcode-project build-ipa \
             --workspace ios/App/App.xcworkspace \
-            --scheme App
+            --scheme App || { echo "---- errors from the xcodebuild log ----"; grep -h -E "error:|ARCHIVE FAILED|BUILD FAILED" /tmp/xcodebuild_logs/*.log 2>/dev/null | sort -u | head -80; exit 1; }
     artifacts:
       - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
         auth: integration
