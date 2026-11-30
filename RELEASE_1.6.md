@@ -37,4 +37,5 @@ ALSO
 - [x] MARKETING_VERSION to 1.6 in ios/App/App.xcodeproj/project.pbxproj.
 - [x] Release checks (30 Nov): tools/native_check.mjs on a fresh install (same as 1.5.2: the plugin's own "reading 'exec'" error only, which needs the phone's bridge) and tools/upgrade16_check.mjs (a save made by live 1.5.2, left in Low Gravity eight hours, opened in 1.6 with the plugin: came up, all three systems paid for the time away, the old comet six moved up to the top of each stage).
 - [x] Merge update-1.6 into main for the Codemagic build (Sam: "1.6 push", 30 Nov).
-- [ ] App Store screenshots and preview video of World 9 and the Starborn, if wanted.
+- [x] App Store screenshots: five each for iPhone 1206x2622 and iPad 2064x2752 in the git-ignored 'App Store 1.6/' (node tools/store_shots.mjs --xeno).
+- [x] New app icon (Sam chose option 6 of tools/icon16.js on 30 Nov: Sparky facing the World-Eater), in icon.png, assets/icon.png and the iOS AppIcon; 1.6 build 2.
