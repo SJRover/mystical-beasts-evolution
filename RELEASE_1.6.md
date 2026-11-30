@@ -34,6 +34,7 @@ ALSO
 - [x] The Singularity Seraph: at full strength the bot's best six without comet beasts (old beasts, Folded Legends, Zenith and Astraea) lost every game on all twenty World 9 levels; it needs the enemies at 55% to 89% of their strength (most levels about 77%) to win one game in ten. Sam decided on 29 Nov: in World 9 a six with no comet beasts faces the enemies at 75% (battle.js PURE_MUL), and the game does not say so.
 - [x] The level sheet shows a tick (or an open circle) for whether the level's star has counted towards a live event's star challenge (LIMITED.starState).
 - [ ] Sam: play World 9 on the phone (TestFlight), above all the busiest wave levels (Siege Line, Warpstorm) for frame rate.
-- [ ] MARKETING_VERSION to 1.6 in ios/App/App.xcodeproj/project.pbxproj.
-- [ ] Merge update-1.6 into main for the Codemagic build (only with Sam's go-ahead).
+- [x] MARKETING_VERSION to 1.6 in ios/App/App.xcodeproj/project.pbxproj.
+- [x] Release checks (30 Nov): tools/native_check.mjs on a fresh install (same as 1.5.2: the plugin's own "reading 'exec'" error only, which needs the phone's bridge) and tools/upgrade16_check.mjs (a save made by live 1.5.2, left in Low Gravity eight hours, opened in 1.6 with the plugin: came up, all three systems paid for the time away, the old comet six moved up to the top of each stage).
+- [x] Merge update-1.6 into main for the Codemagic build (Sam: "1.6 push", 30 Nov).
 - [ ] App Store screenshots and preview video of World 9 and the Starborn, if wanted.
