@@ -433,11 +433,125 @@ window.SCENES = (() => {
     band('A third world:\nthe Interstellar Comet');
   };
 
+  // ---------------------------------------------------------------- 1.6: World 9 and the Starborn
+  const XENO_SIX = ['zenith_lion', 'astraea_serpent', 'singularity_seraph', 'architect_15', 'ouroboros_10', 'quasar_phoenix_5'];
+  /** Ready for World 9: Worlds 1 to 7 won, the Starborn and the comet six owned at their highest prestige. */
+  function xenoReady() {
+    late(true);
+    for (const id of XENO_SIX) { BATTLE.B().bestPrestige[id] = 15; if (!state.unlockedBeasts.includes(id)) state.unlockedBeasts.push(id); }
+    if (window.STARBORN) { state.starborn = state.starborn || {}; for (const id of XENO_SIX.slice(0, 3)) state.starborn[id] = state.starborn[id] || Date.now(); }
+  }
+  /** Keep the top of the view on the field (the wave shot; a boss stands high, so its shots frame it whole instead). */
+  function keepTop() {
+    const run = BATTLE.run;
+    if (!run) return;
+    const halfH = (run.vh - run.top - run.bottom) / 2 / run.cam.zoom;
+    run.cam.y = Math.max(run.cam.y, halfH + 330);
+  }
+  /** Until the battle's countdown is over and it has run a moment. */
+  async function settled() {
+    for (let i = 0; i < 150; i++) { const r = BATTLE.run; if (r && r.battle && r.battle.time > 1.5) return; await sleep(100); }
+  }
+  /** A World 9 boss fight, framed wide (Sam: not too zoomed in) once its boss is well into the field. */
+  async function xenoBoss(n, text, k = 1.2, secs = 14000, minY = 420, lift = 0) {
+    document.getElementById('sidebar-panel').style.visibility = '';
+    xenoReady();
+    await battle(9, n, XENO_SIX);
+    await settled();
+    await crowdFor(60000, (b) => b.units.filter((u) => u.boss && u.state !== 'dying' && u.y > minY).length >= 1);
+    const until = Date.now() + secs;
+    while (Date.now() < until) { await crowdFor(400); specialNear(); }
+    document.querySelectorAll('.limited-banner-wrap, .limited-banner').forEach((e) => e.remove());
+    frameWide(k);
+    // (A very tall boss, the Titan Walker, stands at the top of the field with its body above it: the
+    // view's top goes just above its head, even past the field's edge, so it shows whole.)
+    if (lift && BATTLE.run) {
+      const run = BATTLE.run, halfH = (run.vh - run.top - run.bottom) / 2 / run.cam.zoom;
+      const boss = run.battle.units.find((u) => u.boss && u.state !== 'dying');
+      const bar = document.getElementById('bt-bossbars'), barBottom = bar ? bar.getBoundingClientRect().bottom : run.top;
+      if (boss) run.cam.y = Math.min(run.cam.y, boss.y - boss.r * 2.6 - 130 - (barBottom - run.top) / run.cam.zoom + halfH);
+      const halfW = window.innerWidth / 2 / run.cam.zoom, AW = BattleEngine.ARENA.w;
+      run.cam.x = halfW * 2 < AW ? Math.max(halfW, Math.min(AW - halfW, run.cam.x)) : AW / 2;
+    }
+    await sleep(350);
+    band(text);
+  }
+  S.x9overmind = () => xenoBoss(20, 'Outwit the Overmind', 1.2, 15000);
+  S.x9walker = () => xenoBoss(18, 'Ten alien bosses,\neach its own fight', window.innerWidth > 600 ? 1.25 : 1.1, 12000, 640, 0.3);
+  // A wave level: a crowded field of troopers, sprinters and drones, framed on the thick of it.
+  S.x9waves = async () => {
+    document.getElementById('sidebar-panel').style.visibility = '';
+    xenoReady();
+    await battle(9, 15, XENO_SIX);
+    await settled();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 32000) {
+      await crowdFor(400); specialNear();
+      const b = BATTLE.run && BATTLE.run.battle;
+      if (!b || b.result) break;
+      if (Date.now() - t0 > 9000 && b.units.filter((u) => u.side === 'foe' && u.state !== 'dying').length >= 12) break;
+    }
+    document.querySelectorAll('.limited-banner-wrap, .limited-banner').forEach((e) => e.remove());
+    frameFight(BATTLE.run ? BATTLE.run.fit * 1.25 : 1);
+    keepTop();
+    await sleep(350);
+    band('Hold back waves\nof alien troops');
+  };
+  // The three Starborn in the meadow, among the strongest beasts of Prime.
+  S.starborn = async () => {
+    await endBattle();
+    await base({ level: 15, essence: 4.2e27 });
+    xenoReady();
+    document.getElementById('sidebar-panel').classList.remove('active');
+    const bd = document.getElementById('sidebar-backdrop'); if (bd) bd.classList.remove('active');
+    PT.clear();
+    document.querySelectorAll('.crate-container').forEach((c) => c.remove());
+    state.autoCrateDrops = false; state.doubleEssenceEndTime = 0; state.rewardBoostUntil = 0;
+    const tab = window.innerWidth > 600;
+    PT.still(PT.spawnInView('zenith_lion', false, false, tab ? 50 : 68, tab ? 30 : 29), PT.spawnInView('astraea_serpent', false, false, tab ? 8 : 22, tab ? 30 : 27), PT.spawnInView('singularity_seraph', false, false, tab ? 29 : 46, tab ? 47 : 45));
+    if (typeof updateHUD === 'function') updateHUD();
+    await sleep(2200);
+    document.querySelectorAll('.crate-container').forEach((c) => c.remove());
+    if (typeof updateHUD === 'function') updateHUD();
+    document.getElementById('sidebar-panel').style.visibility = 'hidden';
+    band('Win the Starborn,\nonly in World 9');
+  };
+  // The comet's meadow: three species at each of their four life stages.
+  S.cometstages = async () => {
+    await endBattle();
+    await base({ level: 15, essence: 4.2e19 });
+    late(false);
+    state.lowGravitySystem = Object.assign(state.lowGravitySystem || freshBranch('low_gravity'), { prestigeLevel: 15 });
+    // (No comet achievement popping up over the shot.)
+    if (window.COMET && COMET.ACH) { const ca = BATTLE.B().cach || (BATTLE.B().cach = {}); for (const a of COMET.ACH) ca[a.id] = true; }
+    warpToSolarSystem('comet');
+    await sleep(1600);
+    PT.dismiss();
+    document.querySelectorAll('.modal-overlay.active').forEach((m) => m.classList.remove('active'));
+    document.querySelectorAll('.ask-confirm, .limited-banner-wrap, .limited-banner').forEach((e) => (e.closest('.modal-overlay') || e).remove());
+    PT.clear();
+    document.querySelectorAll('.crate-container').forEach((c) => c.remove());
+    state.prestigeLevel = 8; state.essence = 4.2e18; state.rewardBoostUntil = 0; state.doubleEssenceEndTime = 0;
+    document.getElementById('sidebar-panel').classList.remove('active');
+    const bd = document.getElementById('sidebar-backdrop'); if (bd) bd.classList.remove('active');
+    state.autoCrateDrops = false;
+    // (Two species, a row each, growing from Hatchling to Ascended left to right.)
+    const tab = window.innerWidth > 600;
+    for (const [t, x, y] of tab ? [[5, 10, 30], [10, 30, 32], [15, 50, 27], [20, 72, 36]] : [[5, 12, 28], [10, 32, 30], [15, 54, 23], [20, 80, 35]]) PT.still(PT.spawnInView(`quasar_phoenix_${t}`, false, false, x, y));
+    [5, 10, 15, 20].forEach((t, i) => PT.still(PT.spawnInView(`mind_leviathan_${t}`, false, false, tab ? 8 + i * 22 : 10 + i * 24, 52 + i * 1.5)));
+    if (typeof updateHUD === 'function') updateHUD();
+    await sleep(1800);
+    document.querySelectorAll('.crate-container').forEach((c) => c.remove());
+    if (typeof updateHUD === 'function') updateHUD();
+    document.getElementById('sidebar-panel').style.visibility = 'hidden';
+    band('Comet beasts grow\nthrough four stages');
+  };
+
   async function run(name) {
     if (S._release) { S._release(); S._release = null; }
     await S[name]();
     return document.querySelectorAll('.beast-container').length;
   }
-  return { run, caption, base, scatter, coins, battle, names: ['field', 'merge', 'premium', 'spin', 'biomes', 'zoom', 'beastopedia', 'battle', 'specials', 'boss', 'worlds', 'legends', 'w7boss', 'w8duo', 'w8eater', 'comet', 'cometbattle'] };
+  return { run, caption, base, scatter, coins, battle, names: ['field', 'merge', 'premium', 'spin', 'biomes', 'zoom', 'beastopedia', 'battle', 'specials', 'boss', 'worlds', 'legends', 'w7boss', 'w8duo', 'w8eater', 'comet', 'cometbattle', 'x9overmind', 'x9walker', 'x9waves', 'starborn', 'cometstages'] };
 })();
 'ok';
