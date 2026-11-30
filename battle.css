@@ -112,6 +112,9 @@
 .bt-pick.barred .bt-pick-tick { background: rgba(255,80,80,0.2); color: #ff9a9a; }
 .bt-no { color: #ff9a9a; }
 .bt-prest.legend { color: #ff9af0; border-color: rgba(255,120,240,0.55); }
+.bt-prest.stage { color: #9fe8ff; border-color: rgba(140,220,255,0.55); }
+.bt-event-star { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 700; color: #9fb4c8; border: 1px solid rgba(180,200,220,0.4); border-radius: 6px; padding: 0 5px; }
+.bt-event-star.got { color: #7dffa8; border-color: rgba(110,240,160,0.55); }
 .bt-sortbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .bt-sorts { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .bt-sort { padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #c4cbe0; font-family: var(--font-game); font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -409,6 +412,11 @@ body.bt-sheets-open #toast-container .toast-alert:not(.warn) { display: none !im
 .bt-blood svg { width: 100%; height: 100%; overflow: visible; }
 .bt-blood.full .drip { animation: bt-drip 2.6s ease-in infinite; }
 .bt-blood.full .drip.d2 { animation-delay: 1.3s; }
+/* 1.6: the demon star, a sixth for the deadliest: a half one dimmer, a full one glowing. */
+.bt-blood.demon { margin-left: 3px; filter: drop-shadow(0 0 4px rgba(255,40,80,0.8)); }
+.bt-blood.demon.half { opacity: 0.75; filter: drop-shadow(0 0 2px rgba(255,40,80,0.5)) saturate(0.7); clip-path: inset(0 50% 0 0); }
+.bt-blood.demon.full { animation: bt-demon 1.8s ease-in-out infinite; }
+@keyframes bt-demon { 0%, 100% { filter: drop-shadow(0 0 3px rgba(255,40,80,0.6)); } 50% { filter: drop-shadow(0 0 8px rgba(255,40,80,1)); } }
 @keyframes bt-drip { 0%, 55% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(7px); opacity: 0; } }
 .bt-mutcard { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(120,255,90,0.06); border: 1px solid rgba(160,255,90,0.25); display: flex; flex-direction: column; gap: 6px; }
 .bt-mut-rule { font-weight: 800; color: #c8ff8a; font-size: 13px; }
@@ -426,6 +434,10 @@ body.bt-sheets-open #toast-container .toast-alert:not(.warn) { display: none !im
 .bt-cardbtn.silenced { box-shadow: 0 0 0 2px #ff8ad8 inset; }
 .bt-world.bt-theme-abyss { border-color: rgba(176,106,255,0.55); box-shadow: 0 0 14px rgba(176,106,255,0.25); }
 #battle-screen.abyss .bt-bossbar .bt-bb-fill { background: linear-gradient(90deg, #6a2aaa, #b06aff); }
+/* 1.6: World 9, the Xeno Dominion. */
+.bt-world.bt-theme-xeno { border-color: rgba(122,240,255,0.55); box-shadow: 0 0 14px rgba(122,240,255,0.25); }
+#battle-screen.xeno .bt-bossbar .bt-bb-fill { background: linear-gradient(90deg, #1a8aa0, #7af0ff); }
+.bt-level-boss.waves { color: #9af0ff; }
 /* 1.5: a comet beast as an achievement reward. */
 .bt-rw.comet-rw { display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 4px 6px; border-color: rgba(200,168,255,0.6); }
 .bt-rw.comet-rw svg { width: 46px; height: 46px; }

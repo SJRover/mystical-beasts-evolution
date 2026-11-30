@@ -30,7 +30,7 @@ const LIMITED = (() => {
   };
   // (The event ends at the end of 6 January 2027, wherever the player is.)
   const EVENTS = [{
-    id: 'snowman_2026', beast: 'abominable_snowman', start: new Date(2026, 10, 24).getTime(), end: new Date(2027, 0, 6, 23, 59, 59).getTime(), endText: '6 January',
+    id: 'snowman_2026', beast: 'abominable_snowman', icon: '❄', start: new Date(2026, 10, 24).getTime(), end: new Date(2027, 0, 6, 23, 59, 59).getTime(), endText: '6 January',
     challenges: [
       // (Short, Sam 24 Nov. Stars: each level once, replays under the star time count; a beast taken
       // back out of the trash does not count.)
@@ -69,6 +69,17 @@ const LIMITED = (() => {
       const p = prog(e);
       if (!(p.stars || (p.stars = [])).includes(levelId)) { p.stars.push(levelId); check(e); }
     }
+  }
+  /**
+   * 1.6 (Sam, 29 Nov): for the level sheet, whether this level's star has counted towards a live
+   * event's star challenge yet (null when no such challenge is running or it is already won).
+   */
+  function starState(levelId) {
+    const e = live().find((x) => !won(x) && x.challenges.some((c) => c.id === 'stars'));
+    if (!e) return null;
+    const c = e.challenges.find((x) => x.id === 'stars');
+    const got = ((state.limited && state.limited[e.id] && state.limited[e.id].stars) || []);
+    return { got: got.includes(levelId), n: got.length, need: c.need, icon: e.icon || '★', name: (BEASTS[e.beast] || {}).name || 'event' };
   }
   /** Every challenge done in time: the beast joins you. */
   function check(e) {
@@ -204,6 +215,9 @@ const LIMITED = (() => {
     }
   }
   const ARTS = { abominable_snowman: snowman };
+  const AURAS = {};
+  /** 1.6: another file's beast drawn this way (starborn.js): its drawing, and its own glow behind and in front. */
+  function register(id, art, aura) { ARTS[id] = art; if (aura) AURAS[id] = aura; }
   /** A limited beast drawn at `size` (about 80 units tall), feet at (0, 0). */
   function draw(ctx, id, pose, size = 80) {
     if (!H() || !ARTS[id]) return;
@@ -211,9 +225,10 @@ const LIMITED = (() => {
     const s = size / 80;
     ctx.save(); ctx.scale(s, s);
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 4.6, 0, 0, TAU); ctx.fill();
-    silver(ctx, pose.t || 0, false);
+    const aura = AURAS[id] || silver;
+    aura(ctx, pose.t || 0, false);
     ARTS[id](ctx, { t: pose.t || 0, walk: pose.walk || 0, atk: pose.atk == null ? -1 : pose.atk });
-    silver(ctx, pose.t || 0, true);
+    aura(ctx, pose.t || 0, true);
     ctx.restore();
   }
   /** A picture on a canvas `px` square (as comet.js canvasFor). */
@@ -302,6 +317,6 @@ const LIMITED = (() => {
     grid.appendChild(sub);
   }
 
-  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft };
+  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
 })();
 if (typeof window !== 'undefined') window.LIMITED = LIMITED;

@@ -12,12 +12,14 @@ if (!fs.existsSync(destDir)) {
 // boss track if it says boss, victory and defeat music for the end of a battle; everything else
 // is a Prime battle track.
 // 1.5: World 7's own tracks (Sam: "BattleWorld7Music..."), by "world7" or "mutant" in the name.
-const music = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], victory: [], defeat: [] };
+const music = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], xeno: [], victory: [], defeat: [] };
 for (const f of fs.readdirSync(__dirname).sort()) {
   const n = f.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!f.toLowerCase().endsWith('.mp3') || !(n.includes('battle') || n.includes('victory') || n.includes('defeat'))) continue;
   if (n.includes('victory') || n.includes('win')) { music.victory.push(f); continue; }
   if (n.includes('defeat') || n.includes('lose')) { music.defeat.push(f); continue; }
+  // (1.6: World 9's, by "world9" or "xeno" in the name.)
+  if (n.includes('world9') || n.includes('xeno')) { music.xeno.push(f); continue; }
   if (n.includes('world7') || n.includes('mutant')) { music.mutants.push(f); continue; }
   const sys = n.includes('lowgravity') ? 'low_gravity' : 'prime';
   music[sys][n.includes('boss') ? 'boss' : 'casual'].push(f);
@@ -27,7 +29,8 @@ console.log('battle_music.json:', JSON.stringify(music));
 
 const files = fs.readdirSync(__dirname).filter(file => {
   const ext = path.extname(file).toLowerCase();
-  return ['.html', '.css', '.js', '.png', '.mp3', '.json'].includes(ext) && !['package.json', 'package-lock.json', 'capacitor.config.json'].includes(file) && file !== 'build.js' && file !== 'generate_native_icon.js';
+  // (1.6: play-*.html is the local sandbox, tools/make_sandbox.mjs: never shipped.)
+  return !file.startsWith('play-') && ['.html', '.css', '.js', '.png', '.mp3', '.json'].includes(ext) && !['package.json', 'package-lock.json', 'capacitor.config.json'].includes(file) && file !== 'build.js' && file !== 'generate_native_icon.js';
 });
 
 files.forEach(file => {

@@ -1,0 +1,40 @@
+# Merge Beasts 1.6: release notes and checklist
+
+## What's New (for the App Store)
+
+WORLD 9: THE XENO DOMINION
+Beat World 7 to open a new world of intelligent aliens, as hard as anything before it but won by thinking rather than hitting harder. Sprinters vault over your beasts to reach your coins, shielded troopers march on them in squads, snipers dig in at the back and blast away anything that comes close, mirror guards throw your blows back, drones learn to shrug off whichever element last hurt them, and puppeteers work drones that barely feel a blow until their master falls.
+
+TEN NEW BOSSES
+Every boss fights in its own way. Zorvax drops troopers in pods behind your line and walks a barrage across the field, Sylith takes control of your strongest beast and turns it on the rest, Xyl'Kara wraps a beast in a cocoon and floods the ground with acid that has one gap in it, and the Titan Walker locks missiles onto your beasts before it breaks apart to let its pilot climb out and fight on. At the end waits the Overmind, which fights four different ways as it weakens, with a thousand eyes that burn whatever they look at.
+
+WAVE BATTLES
+Half of World 9's levels are waves, won when every enemy has fallen, with the next wave arriving once the field is clear.
+
+WORLD 8'S GIANTS LEARN NEW TRICKS
+The giants of World 8 no longer borrow World 7's moves. Magmaton splits the ground with cracks of fire, Skarnox snaps its pincers shut across the field, Thunderhoof drives a lightning rod among your beasts that keeps striking whoever stands nearest, the Abomination spews bile that leaves pools of acid behind, and Nyxara's eclipse leaves your beasts unable to see past arm's length.
+
+COMET BEASTS, REBALANCED
+Each comet species now has a build that fits what it is, and the rarer the species, the stronger it is. Every species also grows through four life stages, Hatchling, Young, Adult and Ascended, each with a build of its own, and the battle picker shows the highest tier you have reached of each stage, so you choose between four of each species rather than twenty. A Tier 20 Ascended beast is always the strongest of its kind.
+
+THE STARBORN
+Three beasts you can only win in World 9. Zenith, the Star Lion, is the reward for clearing it. Astraea, the Star Serpent, is the reward for earning a star on every level. The Singularity Seraph, a Cosmic beast built around a black hole, is the reward for beating every level without a single comet beast. Each has a special of its own in battle and its own section in the Beastopedia.
+
+ALSO
+- Eight new achievements for World 9, with big rewards.
+- Two new kinds of damage: plasma, which burns even fire beasts, and psychic, which leaves beasts striking softer and slower.
+- The World 7 and World 8 giant-hunting achievements now show in the list.
+- In the battle picker, Cosmic beasts now sort as the rarest of all, and a new filter shows only your comet beasts.
+- The enemy guide's danger rating now goes up to six stars for the deadliest bosses.
+- Every solar system's meadow now earns essence all the time, whichever system you are in, so leaving the game in Low Gravity no longer stops Prime from growing towards its next prestige. Time away counts for all of them too, including when the phone has been asleep with the game open.
+
+## Before release
+
+- [x] Hardening pass for Worlds 8 and 9 with the new boss moves and comet stats (tools/harden.mjs, then tools/hardjs.mjs; commit 4aa0dab). The bot's best six wins about one game in ten on every level.
+- [x] The Singularity Seraph: at full strength the bot's best six without comet beasts (old beasts, Folded Legends, Zenith and Astraea) lost every game on all twenty World 9 levels; it needs the enemies at 55% to 89% of their strength (most levels about 77%) to win one game in ten. Sam decided on 29 Nov: in World 9 a six with no comet beasts faces the enemies at 75% (battle.js PURE_MUL), and the game does not say so.
+- [x] The level sheet shows a tick (or an open circle) for whether the level's star has counted towards a live event's star challenge (LIMITED.starState).
+- [ ] Sam: play World 9 on the phone (TestFlight), above all the busiest wave levels (Siege Line, Warpstorm) for frame rate.
+- [x] MARKETING_VERSION to 1.6 in ios/App/App.xcodeproj/project.pbxproj.
+- [x] Release checks (30 Nov): tools/native_check.mjs on a fresh install (same as 1.5.2: the plugin's own "reading 'exec'" error only, which needs the phone's bridge) and tools/upgrade16_check.mjs (a save made by live 1.5.2, left in Low Gravity eight hours, opened in 1.6 with the plugin: came up, all three systems paid for the time away, the old comet six moved up to the top of each stage).
+- [x] Merge update-1.6 into main for the Codemagic build (Sam: "1.6 push", 30 Nov).
+- [ ] App Store screenshots and preview video of World 9 and the Starborn, if wanted.

@@ -444,6 +444,7 @@ function saveGame() {
     cometShards: state.cometShards || 0,
     cometStats: state.cometStats || {},
     limited: state.limited || {},
+    starborn: state.starborn || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
     cometUnlocked: !!state.cometUnlocked,
@@ -531,6 +532,7 @@ function loadGame() {
     state.cometShards = saveData.cometShards || 0;
     state.cometStats = saveData.cometStats || {};
     state.limited = saveData.limited || {};
+    state.starborn = saveData.starborn || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
     state.cometUnlocked = !!saveData.cometUnlocked;
@@ -661,23 +663,13 @@ function loadGame() {
     // Offline progress
     const timePassedMs = Date.now() - state.lastSaved;
     const timePassedSec = Math.floor(timePassedMs / 1000);
-    
-    if (timePassedSec > 30) {
-      const baseCps = calculateTotalCps();
-      const offlineSec = Math.min(timePassedSec, 12 * 3600);
-      
-      let boostedSeconds = 0;
-      const boostTimeRemaining = Math.max(0, state.doubleEssenceEndTime - state.lastSaved);
-      if (boostTimeRemaining > 0) {
-        boostedSeconds = Math.min(offlineSec, Math.floor(boostTimeRemaining / 1000));
-      }
-      const unboostedSeconds = offlineSec - boostedSeconds;
-      const earned = baseCps * unboostedSeconds + (baseCps * boostedSeconds * 2);
 
-      if (earned > 0) {
-        state.essence += earned;
+    if (timePassedSec > 30) {
+      // (1.6: every solar system's meadow earns for the time away, not only the one you left open.)
+      const r = earnWhileAway(timePassedSec, state.lastSaved);
+      if (r.here > 0 || r.others.length) {
         setTimeout(() => {
-          showOfflineEarningsPopup(earned, offlineSec);
+          showOfflineEarningsPopup(r.here, r.away, r.others);
         }, 800);
       }
     }
@@ -1000,6 +992,11 @@ function calculateTotalCps() {
 
   const prestigeMult = 1.0 + state.prestigeLevel * 1.0;
 
+  return fieldCps * prestigeMult * sanctuaryIncomeMult();
+}
+
+/** The sanctuary's bonus to every meadow's income (its Earth, Cosmic, Void, Deity and Light beasts). */
+function sanctuaryIncomeMult() {
   let sanctuaryPassiveMult = 1.0;
   state.sanctuaryBeasts.forEach(beastId => {
     const template = BEAST_TEMPLATES[beastId];
@@ -1015,7 +1012,46 @@ function calculateTotalCps() {
     }
   });
 
-  return fieldCps * prestigeMult * sanctuaryPassiveMult;
+  return sanctuaryPassiveMult;
+}
+
+/**
+ * 1.6 (Sam, 30 Nov: left overnight in Low Gravity, his Prime meadow earned nothing towards its
+ * prestige): every solar system's meadow earns all the time, whichever one you are in, and in the
+ * Beast Hub too. A system you are not in earns from its saved field at its own prestige, just as it
+ * would on screen.
+ */
+function branchCps(br) {
+  if (!br || !Array.isArray(br.beastsOnField)) return 0;
+  let fieldCps = 0;
+  for (const b of br.beastsOnField) {
+    if (!b || b.infected) continue;
+    const template = BEAST_TEMPLATES[b.type];
+    if (template) fieldCps += template.baseCps * (b.evolved ? 3.0 : 1.0);
+  }
+  return fieldCps * (1.0 + (br.prestigeLevel || 0)) * sanctuaryIncomeMult();
+}
+/** What the system you are in earns a second (in the Beast Hub, its meadow's beasts still earn). */
+const hereCps = () => (state.inBeastHub ? branchCps(branchOf(state.currentSolarSystem)) : calculateTotalCps());
+/** The systems you are not in, with their saved branches. */
+const otherBranches = () => Object.entries(SYSTEM_BRANCH).filter(([sys, key]) => sys !== state.currentSolarSystem && state[key]).map(([sys, key]) => [sys, state[key]]);
+const SYSTEM_WHERE = { prime: 'in Prime', low_gravity: 'in Low Gravity', comet: 'on the Comet' };
+/**
+ * Time away (the app closed, or the phone asleep with the app open): every system earns for it, up to
+ * twelve hours, doubled for the part a 2x boost still had to run. Returns what each earned.
+ */
+function earnWhileAway(sec, since) {
+  const away = Math.min(sec, 12 * 3600);
+  const boosted = Math.min(away, Math.max(0, Math.floor((state.doubleEssenceEndTime - since) / 1000)));
+  const secs = away + boosted;
+  const here = hereCps() * secs;
+  state.essence += here;
+  const others = [];
+  for (const [sys, br] of otherBranches()) {
+    const got = branchCps(br) * secs;
+    if (got > 0) { br.essence = (br.essence || 0) + got; others.push([sys, got]); }
+  }
+  return { away, here, others };
 }
 
 // Calculate active clicker values
@@ -1086,7 +1122,8 @@ function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, dea
   }
   const oldSize = Math.round((baseSize + tierBonus) * rarityScale * evolvedScale * tierScale);
   // (1.5, Sam 24 Nov: low comet beasts were tiny; a comet beast's box is never under 96.)
-  const finalSize = Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize);
+  // (1.6, Sam 29 Nov: the Starborn stand a third bigger than other beasts.)
+  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : 1));
 
   container.style.width = `${finalSize}px`;
   container.style.height = `${finalSize}px`;
@@ -1979,6 +2016,7 @@ window.addEventListener('touchmove', (e) => {
 });
 
 // 1-second clock loop
+let lastTickAt = 0;
 function tickGameSeconds() {
   state.maxTimeSeen = Math.max(state.maxTimeSeen || 0, Date.now());
   if (typeof COMET !== 'undefined') {
@@ -1993,12 +2031,22 @@ function tickGameSeconds() {
     // The comet's achievements, every few seconds.
     if (typeof BATTLE !== 'undefined' && BATTLE.checkCometAch && !((state._cometAchAt || 0) > Date.now())) { state._cometAchAt = Date.now() + 4000; BATTLE.checkCometAch(); }
   }
-  let cps = state.inBeastHub ? 0 : calculateTotalCps();
-  if (isBoostActive() && !state.inBeastHub) {
+  // (1.6: back from the phone sleeping with the app open, when no second ticked: the time away earns.)
+  const tickNow = Date.now();
+  if (lastTickAt && tickNow - lastTickAt > 30000 && state.isTutorialCompleted) {
+    const r = earnWhileAway(Math.floor((tickNow - lastTickAt) / 1000) - 1, lastTickAt);
+    if (r.away >= 300 && (r.here > 0 || r.others.length)) showOfflineEarningsPopup(r.here, r.away, r.others);
+  }
+  lastTickAt = tickNow;
+  let cps = hereCps();
+  if (isBoostActive()) {
     cps *= 2;
   }
   cps *= rewardBoostMult();
   state.essence += cps;
+  // (1.6: the other systems' meadows earn too.)
+  const boostNow = (isBoostActive() ? 2 : 1) * rewardBoostMult();
+  for (const [, br] of otherBranches()) br.essence = (br.essence || 0) + branchCps(br) * boostNow;
 
   if (Math.floor(Date.now() / 1000) % 10 === 0) {
     saveGame();
@@ -3034,7 +3082,7 @@ function triggerDiscoveryModal(beastId) {
   const modal = document.getElementById('discovery-modal');
   // 1.4: a Relic says so.
   const title = modal.querySelector('.modal-title');
-  if (title) title.textContent = template.limited ? 'A limited beast joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : 'New Mutation Discovered!';
+  if (title) title.textContent = template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : 'New Mutation Discovered!';
   modal.classList.add('active');
 }
 
@@ -3792,6 +3840,8 @@ function renderBeastopedia() {
   if (relicTemplates.length) createSection('Relics', relicTemplates, relicTemplates.filter((b) => state.unlockedBeasts.includes(b.id)).length);
   // 1.5: limited-time beasts, in silver (limited.js).
   if (typeof LIMITED !== 'undefined') LIMITED.beastopedia(grid);
+  // 1.6: the Starborn, won in World 9 (starborn.js).
+  if (typeof STARBORN !== 'undefined') STARBORN.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at
   // the highest tier you have had; one not found yet is a shadow with only its rarity.
@@ -5264,7 +5314,8 @@ function askConfirm(title, text, yesLabel, onYes, colour = '#c8a8ff') {
   document.body.appendChild(overlay);
 }
 
-function showOfflineEarningsPopup(earned, offlineSec) {
+function showOfflineEarningsPopup(earned, offlineSec, others = []) {
+  const elsewhere = others.length ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">Your meadows in the other solar systems gathered essence too: ${others.map(([sys, got]) => `<b>+${formatNumber(got)}</b> ${SYSTEM_WHERE[sys] || sys}`).join(' and ')}.</div>` : '';
   const hours = Math.floor(offlineSec / 3600);
   const minutes = Math.floor((offlineSec % 3600) / 60);
   const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
@@ -5288,6 +5339,7 @@ function showOfflineEarningsPopup(earned, offlineSec) {
       <div style="font-family: var(--font-stats); font-size: 28px; font-weight: 800; color: #ffd43b; margin-bottom: 25px; text-shadow: 0 0 8px rgba(255, 212, 59, 0.4);">
         +${formatNumber(earned)} Essence
       </div>
+      ${elsewhere}
       <button class="modal-btn" style="width: 100%;" id="offline-close-btn">Collect Earnings</button>
     </div>
   `;
@@ -5541,7 +5593,7 @@ function trashBeast(beast) {
   const template = BEAST_TEMPLATES[beast.type];
   if (!template) return;
   // (1.5: a limited beast can never be won again, so it cannot go in the trash.)
-  if (template.limited) { showWarning('A limited beast', `${template.name} can never be won again, so it cannot go in the trash.`); return; }
+  if (template.limited) { showWarning(template.starborn ? 'A Starborn beast' : 'A limited beast', `${template.name} can never be won again, so it cannot go in the trash.`); return; }
 
   state.lastTrashedBeast = {
     type: beast.type,

@@ -16,7 +16,7 @@ const ctx = vm.createContext({ console, Math });
 ctx.window = ctx;
 const calibrate = process.argv.includes('--calibrate');
 ctx.state = { prestigeLevel: 0, upgrades: {} };
-for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const { BATTLE_DATA: D, BattleEngine: BE, BEAST_TEMPLATES: T } = vm.runInContext('({ BATTLE_DATA, BattleEngine, BEAST_TEMPLATES })', ctx);
 
 const args = process.argv.slice(2);
@@ -62,11 +62,18 @@ export function play(level, deck, opts = {}) {
   const lanes = [[0.3, 0.7, 0.5, 0.18, 0.82, 0.42, 0.58], [0.5, 0.25, 0.75, 0.4, 0.6], [0.2, 0.2, 0.8, 0.8, 0.5], [0.15, 0.85, 0.3, 0.7], [0.45, 0.55, 0.35, 0.65, 0.5]][opts.variant || 0];
   let lane = 0;
   const order = deck.map((c, i) => i).sort((a, c) => T[deck[c].id].tier - T[deck[a].id].tier);
+  // (1.6: with a seed the bot plays a little differently each game, as a person would: it places
+  // a beast up to a tenth of the field off its mark and sometimes waits a moment before the next.
+  // Worlds 8 and 9 hardly use the battle's own chance, so without this every "fresh" game with the
+  // same lane pattern was the same battle, and tuning to twelve games was tuning to five.)
+  const jit = opts.seed != null ? D.seeded((opts.seed * 2654435761) >>> 0) : null;
+  let waitTo = 0;
   while (!b.result && b.time < 400) {
     for (const i of order) {
-      if (!b.canDeploy(i)) continue;
+      if (!b.canDeploy(i) || b.time < waitTo) continue;
       const near = b.foes.filter((u) => u.y > 900).sort((a, c) => c.y - a.y)[0];
-      const x = near ? near.x / BE.ARENA.w : lanes[lane++ % lanes.length];
+      let x = near ? near.x / BE.ARENA.w : lanes[lane++ % lanes.length];
+      if (jit) { x = Math.min(0.95, Math.max(0.05, x + (jit() - 0.5) * 0.2)); waitTo = b.time + jit() * jit() * 1.5; }
       b.deploy(i, x);
     }
     b.step(0.05);
@@ -150,7 +157,8 @@ if (isMain && calibrate) {
         // (Sam, 23 Nov: really hard. From 95% of the most the bot beats to 110% by the last level;
         // the bot must still win one game in five.)
         // (World 8, Sam 24 Nov: a struggle even with comet beasts: from the most the bot beats to 115%.)
-        const lo = w.id >= 8 ? 1.0 : 0.95;
+        // (World 9, Sam 29 Nov: as hard as World 8 or harder: from 105%.)
+        const lo = w.id >= 9 ? 1.05 : w.id >= 8 ? 1.0 : 0.95;
         let p = most * (lo + (0.15 * (n - 1)) / (w.levels - 1)), eased = 0;
         while (!beats(lv, deck, p, 1, 5) && p > 2) { p *= 0.95; eased++; }
         const times = [0, 1, 2, 3, 4].map((variant) => play({ ...lv, points: p }, deck, { variant })).filter((r) => r.result === 'won').map((r) => r.time).sort((x, y) => x - y);

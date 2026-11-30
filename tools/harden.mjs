@@ -18,19 +18,21 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const only = Number(process.argv[2]) || 0;
 const pick = process.argv.includes('--levels') ? process.argv[process.argv.indexOf('--levels') + 1].split(',') : null;
 const GAMES = 12;
-const WANT = { 7: [2, 3], 8: [1, 2] }; // wins of twelve: at least, at most
-const CHECK = { 7: [3, 6], 8: [1, 4] }; // wins of the twenty-four checking games
+const WANT = { 7: [2, 3], 8: [1, 2], 9: [1, 2] }; // wins of twelve: at least, at most
+const CHECK = { 7: [3, 6], 8: [1, 4], 9: [1, 4] }; // wins of the twenty-four checking games
 const file = path.join(root, 'tools', 'calib', 'hard.json');
 const out = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-for (const w of [7, 8]) {
+for (const w of [7, 8, 9]) {
   if (only && w !== only) continue;
   const [lo, hi] = WANT[w], [clo, chi] = CHECK[w];
   for (let n = 1; n <= 20; n++) {
     const base = D.level(w, n);
     if (pick && !pick.includes(base.id)) continue;
-    const decks = w === 8 ? [refDeck(w, n), refDeck(w, n, 0, { noComet: true }), refDeck(w, n, 0, { allComet: true })] : [refDeck(w, n)];
-    const winsWith = (m, deck, games) => Array.from({ length: games }, (_, v) => v).filter((v) => play({ ...base, foeMul: m }, deck, { variant: v % 5 }).result === 'won').length;
-    const wins = (m, games = GAMES) => Math.max(...decks.map((d) => winsWith(m, d, games)));
+    const decks = w >= 8 ? [refDeck(w, n), refDeck(w, n, 0, { noComet: true }), refDeck(w, n, 0, { allComet: true })] : [refDeck(w, n)];
+    // (1.6: every game its own battle. Before, the seed came from the lane (variant), so twelve games
+    // were five battles over again and a level tuned to win one of them was lost on any other.)
+    const winsWith = (m, deck, games, seed0) => Array.from({ length: games }, (_, v) => v).filter((v) => play({ ...base, foeMul: m }, deck, { variant: v % 5, seed: seed0 + v }).result === 'won').length;
+    const wins = (m, games = GAMES, seed0 = 3000) => Math.max(...decks.map((d) => winsWith(m, d, games, seed0)));
     // Down from the start until the bot can win (it must be beatable), then up while it still wins too often.
     let m = out[base.id] || (w === 7 ? 1.1 : 1.0), k = wins(m), steps = 0;
     while (k < lo && m > 0.6 && steps++ < 20) { m /= 1.05; k = wins(m); }
@@ -49,11 +51,13 @@ for (const w of [7, 8]) {
       m = m2; k = k2;
     }
     // The check: twenty-four fresh games; nudged a little until they agree.
-    let c = wins(m, 24), nudges = 0;
-    while ((c > chi || c < clo) && nudges++ < 8) { m = c > chi ? m * 1.03 : m / 1.03; c = wins(m, 24); }
+    let c = wins(m, 24, 7000), nudges = 0;
+    while ((c > chi || c < clo) && nudges++ < 8) { m = c > chi ? m * 1.03 : m / 1.03; c = wins(m, 24, 7000); }
     out[base.id] = +m.toFixed(3);
+    // (Saved after every level, merged into the file as it is now, so runs on other levels at the same time keep theirs.)
+    const now = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    fs.writeFileSync(file, JSON.stringify({ ...now, [base.id]: out[base.id] }));
     console.log(`${base.id.padEnd(5)} ${base.name.padEnd(34)} x${m.toFixed(2)}  best deck wins ${c}/24`);
   }
 }
-fs.writeFileSync(file, JSON.stringify(out));
 console.log('wrote', file);

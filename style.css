@@ -3037,6 +3037,12 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .limited-section-head { margin: 15px 0 5px; padding: 10px 14px; background: linear-gradient(90deg, rgba(220,232,245,0.16), rgba(255,255,255,0.03)); border: 1px solid rgba(220,232,245,0.45); border-radius: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
 .limited-section-head > div { display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: "Outfit", sans-serif; }
 .limited-dot { width: 8px; height: 8px; border-radius: 50%; background: #e8eef6; box-shadow: 0 0 8px #ffffff; }
+/* 1.6: the Starborn, won in World 9: deep space, gold and violet. */
+.starborn-section-head { margin: 15px 0 5px; padding: 10px 14px; background: linear-gradient(90deg, rgba(122,90,255,0.22), rgba(255,210,58,0.06)); border: 1px solid rgba(190,160,255,0.55); border-radius: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+.starborn-section-head > div { display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: "Outfit", sans-serif; }
+.starborn-section-head .comet-count { font-size: 11px; color: var(--color-text-dim); background: rgba(255,255,255,0.07); padding: 2px 8px; border-radius: 20px; font-family: monospace; }
+.starborn-dot { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle, #ffffff, #ffd23a 50%, #b06aff); box-shadow: 0 0 8px #c8a0ff, 0 0 14px rgba(255,210,58,0.5); }
+.limited-card.starborn-card { border-color: rgba(190,160,255,0.65) !important; background: radial-gradient(circle at 50% 40%, rgba(122,90,255,0.2), rgba(255,210,58,0.03) 70%) !important; }
 .limited-card { border-color: rgba(220,232,245,0.6) !important; background: radial-gradient(circle at 50% 40%, rgba(220,232,245,0.16), rgba(255,255,255,0.02) 70%) !important; }
 .limited-card.limited-shadow .beastopedia-card-icon svg { filter: brightness(0) opacity(0.4); }
 .limited-badge { padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #8a96a8, #ffffff, #8a96a8); color: #1a2232; font: 800 7px "Outfit", sans-serif; letter-spacing: 1px; }

@@ -87,17 +87,17 @@
         { kind: 'scream', every: 10, first: 5, wind: 1.1, r: 430, spread: 0.7, dmg: 2, knock: 120, type: 'sonic', name: 'Shriek' },
         { kind: 'meteor', every: 9, first: 3, wind: 0.9, count: [3, 4, 5], r: 120, gap: 0.2, dmg: 1, linger: 6, lingerKind: 'voiddust', aim: 'beasts', range: 1000, type: 'void', pileSec: 0.3, name: 'Eclipse dust' },
         { kind: 'drain', every: 12, first: 9, wind: 0.9, count: [2, 3, 3], range: 650, dur: 3.5, dmg: 0.8, type: 'void', name: 'Soul drain' },
-        { kind: 'gust', every: 13, first: 15, wind: 1.0, r: 330, knock: 170, phase: 1, name: 'Wing gale' },
+        { kind: 'blind', every: 13, first: 15, wind: 1.0, r: 300, dur: 5, phase: 1, name: 'Eclipse' },
       ],
       phases: [{ at: 0.66, text: 'The eclipse deepens!', spawn: [['void_wisp', 3]] }, { at: 0.33, text: 'Nyxara blots out the sky!', haste: 0.75 }],
-      notes: 'Her shriek deafens your beasts: use specials before she screams. A stun breaks her drain.',
+      notes: 'Her shriek deafens your beasts: use specials before she screams. A stun breaks her drain. Under her eclipse your beasts see nothing beyond arm\'s length.',
     },
     magmaton: {
       top: 500, r: 150, speed: 40, reach: 90, hp: 1.45, atk: 1.1, multi: 3, area: 0.6, type: 'fire', weak: { WATER: 1.7 }, resist: { FIRE: 0.3, EARTH: 0.6 },
       moves: [
         { kind: 'meteor', every: 10, first: 5, wind: 1.2, count: [4, 5, 7], r: 95, gap: 0.22, dmg: 3, linger: 5, lingerKind: 'burn', aim: 'mixed', range: 1200, type: 'fire', pileSec: 0.8, name: 'Lava bombs' },
         { kind: 'shockwave', every: 11, first: 8, wind: 1.2, r: 430, dur: 0.9, dmg: 3, knock: 140, type: 'fire', name: 'Eruption' },
-        { kind: 'slam', every: 8, first: 3, wind: 1.0, r: 180, dmg: 3.5, knock: 110, type: 'fire', name: 'Magma fist' },
+        { kind: 'pyroclast', every: 8, first: 3, wind: 1.1, n: 6, len: 560, w: 70, dmg: 3.2, name: 'Pyroclast' },
         { kind: 'harden', every: 16, first: 12, wind: 0.8, dur: 6, phase: 1, name: 'Obsidian shell' },
         { kind: 'swarm', every: 13, first: 10, wind: 0.9, count: [2, 3, 4], peon: 'magma_blob', mul: 0.45, name: 'Magma blobs' },
       ],
@@ -120,17 +120,17 @@
         { kind: 'stampede', every: 13, first: 6, wind: 1.0, count: [1, 2, 3], len: 800, dmg: 3.5, knock: 130, type: 'crush', name: 'Stampede' },
         { kind: 'chain', every: 8, first: 4, wind: 0.9, count: [3, 4, 6], range: 700, jump: 260, dmg: 3, type: 'shock', name: 'Chain lightning' },
         { kind: 'shockwave', every: 10, first: 9, wind: 0.9, r: 340, dur: 0.6, dmg: 2.5, knock: 120, type: 'crush', name: 'Thunder stomp' },
-        { kind: 'roar', every: 14, first: 12, wind: 0.8, r: 260, stun: 1.2, phase: 1, name: 'Storm bellow' },
+        { kind: 'rod', every: 14, first: 12, wind: 0.9, r: 280, dur: 5, dmg: 1.6, phase: 1, name: 'Lightning rod' },
       ],
       phases: [{ at: 0.66, text: 'Thunderhoof\'s mane crackles!', haste: 0.85 }, { at: 0.33, text: 'The storm breaks!', haste: 0.75, speed: 1.25 }],
-      notes: 'Lightning jumps between beasts that stand close together.',
+      notes: 'Lightning jumps between beasts that stand close together, and its lightning rod keeps striking whoever is nearest: move away from it.',
     },
     siege_scorpion: {
       top: 470, r: 145, speed: 70, reach: 100, hp: 1.3, atk: 1.05, multi: 2, area: 0.4, type: 'acid', armour: { front: 0.45, side: 1.1, back: 1.5 }, weak: { WATER: 1.5, COSMIC: 1.3 }, resist: { EARTH: 0.5, FIRE: 0.6 },
       moves: [
         { kind: 'meteor', every: 11, first: 6, wind: 1.2, count: [3, 4, 6], r: 90, gap: 0.25, dmg: 3, linger: 4, lingerKind: 'acid', aim: 'pile', type: 'acid', pileSec: 0.7, name: 'Stinger mortar' },
         { kind: 'grab', every: 9, first: 3, wind: 0.8, count: [1, 2, 2], range: 260, r: 75, hold: 2.5, dmg: 3, type: 'crush', look: 'pincer', name: 'Pincer grab' },
-        { kind: 'tail', every: 5, first: 3, wind: 0.5, r: 250, dmg: 4.5, knock: 160, type: 'acid', name: 'Stinger lash' },
+        { kind: 'scissor', every: 6, first: 3, wind: 0.7, len: 440, dmg: 4, stun: 0.8, name: 'Pincer scissor' },
         { kind: 'burrow', every: 15, first: 14, wind: 1.0, travel: 1.2, r: 200, dmg: 4.5, knock: 140, range: 1000, type: 'crush', phase: 1, name: 'Sand dive' },
       ],
       phases: [{ at: 0.66, text: 'Skarnox digs in!', spawn: [['sand_scuttler', 4]] }, { at: 0.33, text: 'The siege engine rages!', haste: 0.75 }],
@@ -179,7 +179,7 @@
       top: 480, r: 150, speed: 55, reach: 85, hp: 1.5, atk: 1.05, multi: 3, area: 0.6, type: 'acid', weak: { FIRE: 1.6, DEITY: 1.3 }, resist: { EARTH: 0.5, VOID: 0.6 },
       moves: [
         { kind: 'grab', every: 8, first: 3, wind: 0.8, count: [2, 2, 3], range: 280, r: 75, hold: 2.5, dmg: 2.5, type: 'acid', look: 'arm', name: 'Grasping arms' },
-        { kind: 'slam', every: 7, first: 5, wind: 0.9, r: 200, dmg: 3.5, knock: 120, type: 'acid', name: 'Body slam' },
+        { kind: 'spew', every: 8, first: 5, wind: 0.9, r: 420, spread: 0.5, dmg: 2.6, knock: 120, name: 'Bile spew' },
         { kind: 'meteor', every: 11, first: 8, wind: 0.9, count: [3, 4, 4], r: 110, gap: 0.2, dmg: 1.2, linger: 6, lingerKind: 'acid', aim: 'beasts', range: 800, type: 'acid', pileSec: 0.4, name: 'Bile' },
       ],
       phases: [{ at: 0.66, text: 'The Abomination tears in two!', spawn: [['lesser_abomination', 1]] }, { at: 0.33, text: 'It tears again!', spawn: [['lesser_abomination', 1]], haste: 0.8 }],
@@ -188,7 +188,7 @@
     lesser_abomination: {
       top: 320, r: 100, speed: 70, reach: 70, hp: 0.45, atk: 0.7, multi: 2, area: 0.4, type: 'acid', weak: { FIRE: 1.6 }, resist: { EARTH: 0.5 },
       moves: [
-        { kind: 'slam', every: 8, first: 3, wind: 0.9, r: 160, dmg: 3, knock: 100, type: 'acid', name: 'Slam' },
+        { kind: 'spew', every: 8, first: 3, wind: 0.9, r: 300, spread: 0.45, dmg: 2.2, knock: 90, name: 'Bile' },
         { kind: 'grab', every: 10, first: 5, wind: 0.8, count: 1, range: 240, r: 70, hold: 2, dmg: 2, type: 'acid', look: 'arm', name: 'Grab' },
       ],
       phases: [],
@@ -521,6 +521,89 @@
     },
   };
 
+  // 1.6 (Sam, 29 Nov: some of World 8's giants used World 7's moves, slam, tail, roar and gust): their own.
+  Object.assign(MOVES, {
+    // Magmaton: cracks of fire bursting out from it in a star.
+    pyroclast: {
+      begin(K, b, u, m, i, c, cnt, all) {
+        if (!K.within(all, u.x, u.y, m.len || 560).length) { u.moveAt[i] = b.time + 1; return false; }
+        const n = m.n || 6, a0 = (b.time * 0.7) % ((Math.PI * 2) / n);
+        for (let k = 0; k < n; k++) c.zones.push(K.zone(b, { shape: 'line', x: u.x, y: u.y, a: a0 + (k * Math.PI * 2) / n, len: m.len || 560, w: m.w || 70, at: c.at, owner: u.uid, type: 'fire' }));
+        return true;
+      },
+      land(K, b, u, c) {
+        const m = c.move, hit = new Set();
+        for (const z of c.zones) {
+          for (const o of K.beasts(b)) if (K.inLine(o, z.x, z.y, z.a, z.len, z.w / 2 + o.r * 0.6)) hit.add(o);
+          if (K.inLine(K.YOUR_PILE, z.x, z.y, z.a, z.len, z.w / 2 + K.PILE_R * 0.6)) K.takePile(b, 1, u);
+          z.dead = true;
+          b.events.push({ type: 'mutant', kind: 'beam', unit: { x: z.x, y: z.y, r: 0 }, a: z.a, len: z.len, w: z.w, mtype: 'fire' });
+        }
+        K.blast(b, u, [...hit], u.light * m.dmg, 'fire');
+        c.hold = 0.5;
+      },
+    },
+    // Skarnox: both pincers snapping shut across the ground in front of it, pinching what they catch.
+    scissor: {
+      begin(K, b, u, m, i, c, cnt, all) {
+        const p = K.cluster(b, u, 120, (m.len || 440) + u.r);
+        if (!p) { u.moveAt[i] = b.time + 0.6; return false; }
+        const base = Math.atan2(p.y - u.y, p.x - u.x);
+        for (const sd of [-1, 1]) { const ox = u.x + Math.cos(base + (sd * Math.PI) / 2) * u.r * 0.9, oy = u.y + Math.sin(base + (sd * Math.PI) / 2) * u.r * 0.9; c.zones.push(K.zone(b, { shape: 'line', x: ox, y: oy, a: base - sd * 0.45, len: m.len || 440, w: 60, at: c.at, owner: u.uid, type: 'crush' })); }
+        return true;
+      },
+      land(K, b, u, c) {
+        const m = c.move, now = b.time, hit = new Set();
+        for (const z of c.zones) { for (const o of K.beasts(b)) if (K.inLine(o, z.x, z.y, z.a, z.len, z.w / 2 + o.r * 0.6)) hit.add(o); z.dead = true; b.events.push({ type: 'mutant', kind: 'beam', unit: { x: z.x, y: z.y, r: 0 }, a: z.a, len: z.len, w: 30, mtype: 'crush' }); }
+        K.blast(b, u, [...hit], u.light * m.dmg, 'crush', { stun: m.stun || 0.8 });
+        c.hold = 0.4;
+      },
+    },
+    // Thunderhoof: a rod of iron driven into the ground among your beasts; lightning keeps striking whoever is nearest it.
+    rod: {
+      begin(K, b, u, m, i, c) {
+        const p = K.cluster(b, u, 160, 1200);
+        if (!p) { u.moveAt[i] = b.time + 1; return false; }
+        c.zone = K.zone(b, { shape: 'ring', x: p.x, y: p.y, r: m.r || 280, at: c.at, owner: u.uid, type: 'shock', icon: '⚡' });
+        return true;
+      },
+      land(K, b, u, c) {
+        const m = c.move, now = b.time;
+        Object.assign(c.zone, { linger: true, kind: 'rod', until: now + (m.dur || 5), boltAt: now + 0.3, dmg: u.light * m.dmg });
+        c.hold = 0.4;
+      },
+    },
+    // The Abomination: a spew of bile in a cone, throwing beasts back and leaving pools of acid.
+    spew: {
+      begin(K, b, u, m, i, c) {
+        const p = K.cluster(b, u, 130, m.r || 420);
+        if (!p) { u.moveAt[i] = b.time + 0.8; return false; }
+        c.a = Math.atan2(p.y - u.y, p.x - u.x);
+        c.zone = K.zone(b, { shape: 'cone', x: u.x, y: u.y, r: m.r || 420, a: c.a, spread: m.spread || 0.5, at: c.at, owner: u.uid, type: 'acid', follow: true });
+        return true;
+      },
+      land(K, b, u, c) {
+        const m = c.move, now = b.time, R = m.r || 420, sp = m.spread || 0.5;
+        const hit = K.beasts(b).filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r <= R && K.angDiff(Math.atan2(o.y - u.y, o.x - u.x), c.a) < sp + 0.1);
+        K.blast(b, u, hit, u.light * m.dmg, 'acid', { knock: m.knock || 120 });
+        c.zone.dead = true;
+        for (let k = 0; k < 3; k++) { const d = R * (0.35 + k * 0.25), a = c.a + (k - 1) * sp * 0.5; K.zone(b, { shape: 'ring', x: K.clampX(u.x + Math.cos(a) * d, 40), y: u.y + Math.sin(a) * d, r: 80, at: now, owner: u.uid, type: 'acid', linger: true, kind: 'acid', until: now + 5, dps: u.light * m.dmg * 0.3 }); }
+        b.events.push({ type: 'mutant', kind: 'scream', unit: u, a: c.a, r: R, spread: sp, col: '#c8ff2a' });
+        c.hold = 0.5;
+      },
+    },
+    // Nyxara: an eclipse over your beasts: in its dark they see nothing further than arm's length.
+    blind: {
+      begin(K, b, u, m, i, c) {
+        const p = K.cluster(b, u, 200, 1300);
+        if (!p) { u.moveAt[i] = b.time + 1; return false; }
+        c.zone = K.zone(b, { shape: 'ring', x: p.x, y: p.y, r: m.r || 300, at: c.at, owner: u.uid, type: 'void', icon: '🌑' });
+        return true;
+      },
+      land(K, b, u, c) { Object.assign(c.zone, { linger: true, kind: 'dark', until: b.time + (c.move.dur || 5) }); b.events.push({ type: 'mutant', kind: 'text', unit: u, text: '🌑 Eclipse!', col: '#c8a0ff' }); c.hold = 0.4; },
+    },
+  });
+
   // ------------------------------------------------------------------ every step
   function step(K, b) {
     if (b.level.world < 8) return;
@@ -548,6 +631,16 @@
         const by = b.units.find((o) => o.uid === g.heldBy && o.state !== 'dying');
         if (by) b.hurt(g, by.light * 0.35, by, false, 'dot'); else { g.heldUntil = 0; g.stunUntil = Math.min(g.stunUntil, now); }
       }
+    }
+    // (1.6: a lightning rod strikes whoever is nearest it; an eclipse blinds the beasts under it.)
+    for (const z of b.zones) {
+      if (z.dead || now >= z.until) continue;
+      if (z.kind === 'rod' && now >= z.boltAt) {
+        z.boltAt = now + 0.6;
+        const o = nearest(K.within(K.beasts(b), z.x, z.y, z.r), z.x, z.y)[0];
+        if (o) { const owner = b.units.find((q) => q.uid === z.owner) || null; b.hurt(o, z.dmg || 40, owner, true, 'shock'); b.events.push({ type: 'mutant', kind: 'chain', unit: owner || o, pts: [{ x: z.x, y: z.y - 90 }, { x: o.x, y: o.y - o.r }] }); }
+      }
+      if (z.kind === 'dark') for (const o of K.within(K.beasts(b), z.x, z.y, z.r)) o.blindUntil = now + 0.4;
     }
     // Rifts pour out their enemies.
     const foes = b.units.filter((o) => o.side === 'foe' && o.state !== 'dying').length;
