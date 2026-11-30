@@ -35,12 +35,14 @@ const BATTLE = (() => {
     const b = B();
     if ((b.bestPrestige[id] || 0) < p) b.bestPrestige[id] = p;
   }
-  const prestigeOf = (id) => Math.min(15, B().bestPrestige[id] || 0);
+  // (1.6, Sam 30 Nov: a Starborn has no prestige; it is won by its own achievement.)
+  const prestigeOf = (id) => ((D.T(id) || {}).starborn ? 0 : Math.min(15, B().bestPrestige[id] || 0));
   /** Folded Legends you have won: they battle in every world, Prime and Low Gravity. */
   const legendsOwned = () => D.LEGEND_LIST.map((l) => l.id).filter((id) => B().legends[id]);
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
   // (World 7: every system's beasts.)
-  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id]), ...legendsOwned()]);
+  // (1.6, Sam 30 Nov: the Starborn, World 9's rewards, battle only in the Mutant Worlds, like comet beasts.)
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && (D.T(id) || {}).starborn)), ...legendsOwned()]);
   /**
    * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
    * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.

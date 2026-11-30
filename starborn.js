@@ -19,17 +19,17 @@ const STARBORN = (() => {
 
   const BEASTS = {
     zenith_lion: {
-      id: 'zenith_lion', name: 'Zenith, the Star Lion', tier: 20, rarity: 'DARK_MATTER', element: 'LIGHT', ability: 'solarflare', baseCps: 2e22, motion: 'walk', stats: { atk: 13, hp: 12, spd: 5, rng: 4 },
+      id: 'zenith_lion', name: 'Zenith, the Star Lion', tier: 20, rarity: 'DARK_MATTER', element: 'LIGHT', ability: 'solarflare', baseCps: 2e22, motion: 'walk', stats: { atk: 30, hp: 26, spd: 10, rng: 6 },
       how: 'Clear every level of World 9, the Xeno Dominion.',
       lore: 'When the Overmind fell, its throne ship burned like a second sun, and something walked out of the fire with a mane of solar flame. It wears the Dominion\'s gold as armour now, and where it roars the dark burns away.',
     },
     astraea_serpent: {
-      id: 'astraea_serpent', name: 'Astraea, the Star Serpent', tier: 20, rarity: 'DARK_MATTER', element: 'COSMIC', ability: 'constellation', baseCps: 2e22, motion: 'swim', stats: { atk: 10, hp: 7, spd: 5, rng: 12 },
+      id: 'astraea_serpent', name: 'Astraea, the Star Serpent', tier: 20, rarity: 'DARK_MATTER', element: 'COSMIC', ability: 'constellation', baseCps: 2e22, motion: 'swim', stats: { atk: 26, hp: 20, spd: 10, rng: 20 },
       how: 'Earn a star on every level of World 9.',
       lore: 'A dragon drawn in the night sky by every star you earned, one line at a time. She swims through the air the way light swims through space, and the enemies she touches are tied into her constellation.',
     },
     singularity_seraph: {
-      id: 'singularity_seraph', name: 'The Singularity Seraph', tier: 20, rarity: 'COSMIC', element: 'VOID', ability: 'eventhorizon', baseCps: 5e22, motion: 'float', stats: { atk: 14, hp: 10, spd: 4, rng: 7 },
+      id: 'singularity_seraph', name: 'The Singularity Seraph', tier: 20, rarity: 'COSMIC', element: 'VOID', ability: 'eventhorizon', baseCps: 5e22, motion: 'float', stats: { atk: 32, hp: 27, spd: 9, rng: 14 },
       how: 'Win every level of World 9 without a single comet beast in your six.',
       lore: 'An angel built around a black hole, six wings of nebula and a mask that has never shown a face. It answers only those who beat the Dominion with the beasts of their own worlds. Light bends round it, and so does everything else.',
     },

@@ -3911,6 +3911,44 @@ function showBeastDetailsModal(beastId) {
   document.getElementById('details-modal').classList.add('active');
 }
 
+/**
+ * 1.6 (Sam, 30 Nov): a comet beast's page shows its four life stages, each at the highest tier you
+ * have of it (or the top of the stage, if you have not grown one yet), with its battle stats.
+ */
+function updateCometStages(template) {
+  let tabs = document.getElementById('details-stage-tabs');
+  let stats = document.getElementById('details-beast-stats');
+  const info = document.getElementById('details-beast-info');
+  if (!tabs) {
+    tabs = document.createElement('div');
+    tabs.id = 'details-stage-tabs';
+    tabs.className = 'details-stage-tabs';
+    const row = document.querySelector('#details-modal .details-toggle-container');
+    if (row) row.after(tabs);
+  }
+  if (!stats && info) { stats = document.createElement('div'); stats.id = 'details-beast-stats'; stats.className = 'details-beast-stats'; info.after(stats); }
+  const comet = template.comet && template.comet.species && typeof COMET !== 'undefined';
+  tabs.style.display = comet ? '' : 'none';
+  if (stats) stats.style.display = comet ? '' : 'none';
+  if (!comet) return;
+  const sp = template.comet.species;
+  const stages = [1, 2, 3, 4].map((st) => {
+    let own = 0;
+    for (let t = st * 5; t > (st - 1) * 5; t--) if (state.unlockedBeasts.includes(COMET.idOf(sp, t))) { own = t; break; }
+    return { st, tier: own || st * 5, own: !!own };
+  });
+  tabs.innerHTML = stages.map((s) => `<button class="details-tab-btn stage-tab ${s.st === template.comet.stage ? 'active' : ''} ${s.own ? '' : 'not-grown'}" data-tier="${s.tier}">${COMET.STAGE_WORD[s.st]}<small>T${s.tier}</small></button>`).join('');
+  tabs.querySelectorAll('.stage-tab').forEach((b) => b.addEventListener('click', () => {
+    detailsBeastId = COMET.idOf(sp, Number(b.dataset.tier));
+    updateDetailsModalContent();
+    if (audio) audio.playClick();
+  }));
+  if (stats) {
+    const here = stages.find((x) => x.st === template.comet.stage);
+    stats.innerHTML = `<div class="details-stage-note">${here && here.own ? `Its battle stats are for Tier ${template.tier}, the highest you have of this stage.` : `Not grown yet, so its battle stats are for Tier ${template.tier}, the top of this stage.`}</div>`;
+  }
+}
+
 function updateDetailsModalContent() {
   const template = BEAST_TEMPLATES[detailsBeastId];
   if (!template) return;
@@ -3973,6 +4011,7 @@ function updateDetailsModalContent() {
     }
   }
   document.getElementById('details-beast-svg-container').innerHTML = getBeastSVG(detailsBeastId, detailsStateEvolved, false);
+  updateCometStages(template);
 
   // Possible mutations/evolutions display
   let evosHtml = '';

@@ -1158,6 +1158,14 @@ body {
   border-color: #ffd700 !important;
   color: #ffd700 !important;
 }
+/* 1.6: a comet beast's four life stages, and its battle stats */
+.details-stage-tabs { display: flex; gap: 6px; margin-bottom: 10px; justify-content: center; flex-wrap: wrap; }
+.details-stage-tabs .stage-tab { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.04); border: 1px solid var(--border-glass); border-radius: 8px; color: var(--color-text); padding: 4px 9px; font-size: 11px; cursor: pointer; font-family: var(--font-game); }
+.details-stage-tabs .stage-tab small { font-size: 9px; opacity: 0.75; }
+.details-stage-tabs .stage-tab.not-grown { opacity: 0.55; border-style: dashed; }
+.details-beast-stats { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 2px 0 8px; }
+.details-beast-stats .bt-stats { justify-content: center; }
+.details-stage-note { font-size: 11px; color: var(--color-text-dim); text-align: center; }
 
 /* TROPHY SANCTUARY TAB STYLES */
 .sanctuary-intro {

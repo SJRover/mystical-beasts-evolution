@@ -188,7 +188,8 @@ const BATTLE_DATA = (() => {
     if (!t) return null;
     if (t.comet && t.comet.species) return cometStats(t, prestige);
     // (1.6: a Starborn beast's stats are its own, shaped by what it is, with a point for each prestige.)
-    if (t.starborn && t.stats) { const s = { ...t.stats }; for (let k = 1; k <= Math.min(prestige, 15); k++) s[STATS[Math.floor(seeded(hash(id + '|prestige|' + k))() * 4)]]++; return s; }
+    // (Sam, 30 Nov: no prestige, and the three strongest beasts in the game, the Seraph above all.)
+    if (t.starborn && t.stats) return { ...t.stats };
     const s = share(Math.max(0, t.tier - 1), order(id), { atk: 1, hp: 1, spd: 1, rng: 1 });
     // (1.5: a comet beast has four points more than any other of its tier, a Cosmic one seven more.)
     const bonus = (RARITY_BONUS[t.rarity] || (t.rarity === 'COSMIC' ? 7 : 0)) + (t.comet ? 4 : 0) + (t.limited ? (t.starborn ? 5 : 8) : 0);

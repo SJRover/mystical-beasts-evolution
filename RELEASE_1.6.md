@@ -15,10 +15,10 @@ WORLD 8'S GIANTS LEARN NEW TRICKS
 The giants of World 8 no longer borrow World 7's moves. Magmaton splits the ground with cracks of fire, Skarnox snaps its pincers shut across the field, Thunderhoof drives a lightning rod among your beasts that keeps striking whoever stands nearest, the Abomination spews bile that leaves pools of acid behind, and Nyxara's eclipse leaves your beasts unable to see past arm's length.
 
 COMET BEASTS, REBALANCED
-Each comet species now has a build that fits what it is, and the rarer the species, the stronger it is. Every species also grows through four life stages, Hatchling, Young, Adult and Ascended, each with a build of its own, and the battle picker shows the highest tier you have reached of each stage, so you choose between four of each species rather than twenty. A Tier 20 Ascended beast is always the strongest of its kind.
+Each comet species now has a build that fits what it is, and the rarer the species, the stronger it is. Every species also grows through four life stages, Hatchling, Young, Adult and Ascended, each with a build of its own, and the battle picker shows the highest tier you have reached of each stage, so you choose between four of each species rather than twenty. A Tier 20 Ascended beast is always the strongest of its kind, and in the Beastopedia you can look at each of a comet beast's four stages with its battle stats.
 
 THE STARBORN
-Three beasts you can only win in World 9. Zenith, the Star Lion, is the reward for clearing it. Astraea, the Star Serpent, is the reward for earning a star on every level. The Singularity Seraph, a Cosmic beast built around a black hole, is the reward for beating every level without a single comet beast. Each has a special of its own in battle and its own section in the Beastopedia.
+Three beasts you can only win in World 9, and the three strongest in the game. They battle in the Mutant Worlds, World 7 onwards. Zenith, the Star Lion, is the reward for clearing World 9. Astraea, the Star Serpent, is the reward for earning a star on every level. The Singularity Seraph, a Cosmic beast built around a black hole, is the reward for beating every level without a single comet beast. Each has a special of its own in battle and its own section in the Beastopedia.
 
 ALSO
 - Eight new achievements for World 9, with big rewards.
