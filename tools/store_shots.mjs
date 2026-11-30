@@ -16,18 +16,21 @@ const SIZES = {
 // `--giants`: the 1.5 set (World 7 and 8 giants, the comet), iPhone and iPad, into "App Store 1.5/".
 const BATTLE_SET = process.argv.includes('--battle');
 const GIANT_SET = process.argv.includes('--giants');
-const SCENES = GIANT_SET ? ['w8eater', 'w7boss', 'comet', 'w8duo', 'cometbattle'] : BATTLE_SET ? ['battle', 'specials', 'boss', 'worlds', 'legends'] : ['field', 'merge', 'premium', 'biomes', 'zoom', 'spin', 'beastopedia'];
+// `--xeno`: the 1.6 set (World 9, the Starborn, comet life stages), iPhone and iPad, into "App Store 1.6/".
+const XENO_SET = process.argv.includes('--xeno');
+const SCENES = XENO_SET ? ['x9overmind', 'x9walker', 'starborn', 'x9waves', 'cometstages'] : GIANT_SET ? ['w8eater', 'w7boss', 'comet', 'w8duo', 'cometbattle'] : BATTLE_SET ? ['battle', 'specials', 'boss', 'worlds', 'legends'] : ['field', 'merge', 'premium', 'biomes', 'zoom', 'spin', 'beastopedia'];
 const pick = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 // (`--only=comet,w7boss`: just those scenes, keeping their numbers.)
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
-const sizes = pick.length ? pick : BATTLE_SET || GIANT_SET ? ['iphone', 'ipad'] : Object.keys(SIZES);
-const root = new URL(GIANT_SET ? '../App Store 1.5/' : BATTLE_SET ? '../App Store 1.4/' : '../App Store 1.3/', import.meta.url);
+const sizes = pick.length ? pick : BATTLE_SET || GIANT_SET || XENO_SET ? ['iphone', 'ipad'] : Object.keys(SIZES);
+const root = new URL(XENO_SET ? '../App Store 1.6/' : GIANT_SET ? '../App Store 1.5/' : BATTLE_SET ? '../App Store 1.4/' : '../App Store 1.3/', import.meta.url);
 
 for (const key of sizes) {
   const S = SIZES[key];
   const out = new URL(`${S.dir}/`, root);
   mkdirSync(out, { recursive: true });
-  const t = await openTab({ width: S.width, height: S.height, scale: S.scale, mobile: true });
+  // (Headless: a covered window slows the game's animation to a tenth of real time, so battles barely moved.)
+  const t = await openTab({ width: S.width, height: S.height, scale: S.scale, mobile: true, headless: true });
   await t.send('Page.navigate', { url: 'http://localhost:5410/' });
   await t.sleep(1500);
   await t.evaluate(`localStorage.clear(); 1`);
