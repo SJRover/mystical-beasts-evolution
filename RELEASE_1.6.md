@@ -26,6 +26,7 @@ ALSO
 - The World 7 and World 8 giant-hunting achievements now show in the list.
 - In the battle picker, Cosmic beasts now sort as the rarest of all, and a new filter shows only your comet beasts.
 - The enemy guide's danger rating now goes up to six stars for the deadliest bosses.
+- Every solar system's meadow now earns essence all the time, whichever system you are in, so leaving the game in Low Gravity no longer stops Prime from growing towards its next prestige. Time away counts for all of them too, including when the phone has been asleep with the game open.
 
 ## Before release
 
