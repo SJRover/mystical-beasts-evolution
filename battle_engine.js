@@ -142,7 +142,9 @@ const BattleEngine = (() => {
       const friends = this.units.filter((o) => o.side === u.side && o.state !== 'dying');
       const near = (list, R, x = u.x, y = u.y) => list.filter((o) => Math.hypot(o.x - x, o.y - y) - o.r <= R);
       const reach = { blast: 190, freeze: 200, gust: 230, quake: 210, gravity: 220, starfall: 450, volley: u.reach * 1.6 + 120, leap: 480, dash: 520, stagger: u.reach + 140, anchor: 700, blizzard: 260, solarflare: 300, constellation: 650, eventhorizon: 700 }[c.ability];
-      if (reach && !near(foes, reach).length) { this.events.push({ type: 'special-miss', unit: u }); return false; }
+      // (1.6.2: Anchor reaches a boss anywhere on the field, so it never misses while one is there.)
+      const bosses = c.ability === 'anchor' ? this.units.filter((o) => o.side !== u.side && o.boss && o.state !== 'dying' && o.hp > 0) : [];
+      if (reach && !bosses.length && !near(foes, reach).length) { this.events.push({ type: 'special-miss', unit: u }); return false; }
       // (Dispel needs a boss winding up a move within 800, or an enemy near it with a shield or a war cry.)
       const winding = foes.filter((f) => f.cast && f.cast.stage === 'wind' && Math.hypot(f.x - u.x, f.y - u.y) - f.r <= 800);
       if (c.ability === 'dispel' && !winding.length && !near(foes, 300).some((f) => f.buffUntil > this.time || f.shieldUntil > this.time || f.mirrorShield > this.time || f.hardenUntil > this.time)) { this.events.push({ type: 'special-miss', unit: u }); return false; }
@@ -177,8 +179,14 @@ const BattleEngine = (() => {
           break;
         }
         case 'anchor': {
-          const o = foes.filter((f) => f.boss && Math.hypot(f.x - u.x, f.y - u.y) - f.r <= 700)[0] || nearest(foes, 700, 1)[0];
-          if (o) { o.anchorUntil = now + 6; o.slowUntil = Math.max(o.slowUntil, now + 6); hit.push(o); }
+          // 1.6.2: a boss anywhere on the field, the one winding a move up first, else the nearest; with no
+          // boss, the nearest enemy within 700. A giant's wind-up stops, and it starts nothing for six seconds.
+          const dist = (o) => Math.hypot(o.x - u.x, o.y - u.y);
+          const o = bosses.filter((f) => f.cast && f.cast.stage === 'wind').sort((a, b) => dist(a) - dist(b))[0] || bosses.sort((a, b) => dist(a) - dist(b))[0] || nearest(foes, 700, 1)[0];
+          if (o) {
+            o.anchorUntil = now + 6; o.slowUntil = Math.max(o.slowUntil, now + 6); hit.push(o);
+            if (o.mutant && typeof MUTANTS !== 'undefined' && MUTANTS.anchor) MUTANTS.anchor(this, o);
+          }
           break;
         }
         case 'dispel':

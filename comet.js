@@ -55,7 +55,7 @@
   };
   const SPECIALS = {
     stagger: ['Stagger', 'A huge blow that knocks even a giant back up the field.'],
-    anchor: ['Anchor', 'It holds a boss for six seconds, so that it cannot start a big attack.'],
+    anchor: ['Anchor', 'It holds a boss anywhere on the field for six seconds: the attack it was winding up stops, and it cannot start another.'],
     dispel: ['Dispel', 'It cancels an attack that a boss is winding up.'],
     ward: ['Ward', 'It shields the beasts around it against the next big blow.'],
     sunder: ['Sunder', 'For ten seconds its blows go straight through armour.'],
@@ -121,9 +121,10 @@
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
     const p = Math.min(PRESTIGE_MAX, state.prestigeLevel || 0);
-    // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13.)
-    const low = minTier || (premium ? 3 : 1) + Math.floor(p / 4);
-    const top = minTier ? minTier + 3 : Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6));
+    // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13. 1.6.2: World 7's
+    // chest crate at Tier 5; minTier only ever raises an egg, so at a high prestige it can hatch higher.)
+    const low = Math.max(minTier, (premium ? 3 : 1) + Math.floor(p / 4));
+    const top = Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
     // Skewed low, less so with each prestige: a high tier is rare even with every upgrade.
     const skew = Math.max(premium ? 1 : 1.2, (premium ? 1.6 : 2.2) - 0.1 * p);
     const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), skew) * (top - low + 1))));

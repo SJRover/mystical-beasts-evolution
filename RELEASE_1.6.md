@@ -71,3 +71,14 @@ ALSO
 - The comet's egg countdown keeps running while you are away, and the eggs that fell are waiting when you come back.
 - The comet egg in the shop is the right size again on iPhone.
 - Updated for iOS 27.
+
+## 1.6.2 (started 1 Dec 2026, on update-1.6)
+
+Sam's notes after 1.6.1 went to App Review.
+
+- World 7's chest gave The Singularity Dragon at Tier 20, one of the best beasts in the game, for a star on every level, which the "Untouchable" achievement already rewards. The chest is now a premium crate in the spawner bar (battle_data.js, World 7's chest.premium). Opened in Prime or Low Gravity it is an ordinary premium crate, and opened on the comet it hatches a comet beast of Tier 5 or higher: Tier 5 to 8 at comet prestige 0, and up to Tier 12 at prestige 10. COMET.hatch's minTier now only ever raises an egg, so a bought Ultimate Crate still hatches at Tier 10 to 13. The dragon now comes only from the comet, hatched from an egg and fused up. Saves that already opened the chest keep their dragon.
+- Anchor did not work against the giants of Worlds 7 to 9. It reached only 700 from the beast that used it, and those bosses stand at the top of the field, so it usually held the nearest minion instead (in a simulation, an anchored Gorrak still started a move within the six seconds every time). A boss that was already winding a move up also let it go anyway. Anchor now reaches a boss anywhere on the field, the one winding a move up first and otherwise the nearest, stops the move it was winding up as a stun would, and keeps it from starting another for six seconds (mutants.js anchor). A chain runs from the beast to the boss, "Anchored!" shows over it, and an anchor hangs over it while it is held. A leap already in the air still lands, as it does against Stagger and stuns. In a simulation of Worlds 7, 8 and 9 no held boss started a move, and a wind-up stopped every time except Gorrak's leaps once airborne; a live World 7 battle held Rime the Frost Giant from 1,280 away.
+
+What's New lines for 1.6.2 (draft):
+- World 7's chest is now a premium crate that hatches a comet beast of Tier 5 or higher on the comet. The Singularity Dragon is now earned on the comet itself.
+- Anchor now works on bosses anywhere on the field. It stops the attack the boss was winding up and holds it for six seconds.

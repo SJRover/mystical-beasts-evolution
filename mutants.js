@@ -387,6 +387,11 @@ const MUTANTS = (() => {
     if (o.cast && o.cast.stage === 'wind' && !o.cast.noStop) interrupt(b, o);
     b.events.push({ type: 'mutant', kind: 'text', unit: o, text: 'Staggered!', col: '#c8a8ff' });
   }
+  /** 1.6.2: Anchor holds a giant: the move it is winding up stops (as a stun would stop it), and it starts none while held. */
+  function anchor(b, o) {
+    if (o.cast && !o.airborne && ((o.cast.stage === 'wind' && !o.cast.noStop) || o.cast.channel)) interrupt(b, o);
+    b.events.push({ type: 'mutant', kind: 'text', unit: o, text: 'Anchored!', col: '#c8a8ff' });
+  }
   function dispel(b, o) {
     if (o.cast) interrupt(b, o);
     b.events.push({ type: 'mutant', kind: 'text', unit: o, text: 'Dispelled!', col: '#c8a8ff' });
@@ -1011,7 +1016,7 @@ const MUTANTS = (() => {
   }
   const levelCount = (world) => (LEVELS_BY[world] || []).length;
 
-  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, extend, EXT, K, onSpawn, links };
+  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, anchor, extend, EXT, K, onSpawn, links };
 })();
 
 if (typeof module !== 'undefined') module.exports = MUTANTS;

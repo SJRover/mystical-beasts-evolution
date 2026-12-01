@@ -383,7 +383,7 @@ const BATTLE_DATA = (() => {
     blizzard: { name: 'Blizzard', icon: '🌨', text: 'A storm of snow round it: the enemies near it are hurt and frozen for three seconds.' },
     // 1.5: the comet beasts' specials, from Tier 10 (comet.js says which has which).
     stagger: { name: 'Stagger', icon: '💫', text: 'A huge blow that knocks even a giant back up the field and stops the move it was winding up.' },
-    anchor: { name: 'Anchor', icon: '⚓', text: 'Holds a boss for six seconds, slowed, so that it cannot start a big attack.' },
+    anchor: { name: 'Anchor', icon: '⚓', text: 'Holds a boss anywhere on the field for six seconds: the attack it was winding up stops, it cannot start another, and it moves slowly.' },
     dispel: { name: 'Dispel', icon: '✨', text: 'Cancels an attack a boss is winding up, and strips the shields and war cries from enemies near it.' },
     ward: { name: 'Ward', icon: '🔰', text: 'Shields the beasts around it: the next big blow on each, within ten seconds, does a tenth of its damage.' },
     sunder: { name: 'Sunder', icon: '🗡', text: 'For ten seconds its blows go straight through armour, shields and resistances, and the first is heavy.' },
@@ -685,7 +685,10 @@ const BATTLE_DATA = (() => {
     { id: 5, system: 'low_gravity', name: 'Ring Pirates', theme: 'rings', levels: 40, base: 25, gain: 0.7, chest: { rarity: 'GODLY', tier: 12 } },
     { id: 6, system: 'low_gravity', name: 'Eclipse Court', theme: 'eclipse', levels: 40, base: 48, gain: 0.75, chest: { rarity: 'GODLY', tier: 15 } },
     // 1.5: World 7, the Universal Mutants (mutants.js): beasts of every system, twenty boss fights.
-    { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
+    // 1.6.2 (Sam, 1 Dec): its chest was The Singularity Dragon at Tier 20, far too easy a way to one of
+    // the best beasts there is (and the "Untouchable" achievement already rewards every star here). It is
+    // now a premium crate that, opened on the comet, hatches at Tier 5 or higher; the dragon is fused.
+    { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 5 } } },
     // 1.5 (Sam, 24 Nov): World 8, opened by beating World 7; a struggle even for comet beasts.
     { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } },
     // 1.6 (Sam, 29 Nov): World 9, opened by beating World 8: intelligent aliens (xeno.js), as hard or

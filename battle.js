@@ -19,7 +19,8 @@ const BATTLE = (() => {
     const b = state.battle;
     for (const k of ['best', 'stars', 'seen', 'bosses', 'chests', 'ach', 'bestPrestige', 'kills', 'legends', 'played']) b[k] = b[k] || {};
     b.decks = b.decks || { prime: [], low_gravity: [] };
-    // Premium crates won in battle and not opened yet: the highest tier each can hold.
+    // Premium crates won in battle and not opened yet: the highest tier each can hold (1.6.2: or
+    // { cap, cometMin }, World 7's chest crate, which hatches at cometMin or higher on the comet).
     b.crates = b.crates || [];
     return b;
   }
@@ -450,7 +451,7 @@ const BATTLE = (() => {
         </button>`;
       }
       sh.body.innerHTML = `
-        <div class="bt-chest ${b.chests[w.id] ? 'done' : ''}"><svg class="bt-chest-icon" viewBox="0 0 48 42"><path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b8762a" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="18" width="40" height="20" rx="2" fill="#8a5420" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="16" width="40" height="5" fill="#ffd43b" stroke="#8a5a00" stroke-width="1.5"/><rect x="11" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="32" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="19" y="17" width="10" height="11" rx="2" fill="#ffe680" stroke="#8a5a00" stroke-width="1.5"/><circle cx="24" cy="21.5" r="1.8" fill="#3a2400"/><path d="M14 4 Q24 -3 34 4" fill="none" stroke="#fff6c8" stroke-width="1.5" opacity="0.6"/></svg><div><b>World chest</b><span>${w.chest.comet ? `Earn every star in this world for ${BEAST_TEMPLATES[w.chest.comet].name}, a Tier 20 Cosmic comet beast.` : `Earn every star in this world for a ${RARITIES[w.chest.rarity].name} or better, Tier ${w.chest.tier} or higher.`}</span></div><em>${chest}</em></div>
+        <div class="bt-chest ${b.chests[w.id] ? 'done' : ''}"><svg class="bt-chest-icon" viewBox="0 0 48 42"><path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b8762a" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="18" width="40" height="20" rx="2" fill="#8a5420" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="16" width="40" height="5" fill="#ffd43b" stroke="#8a5a00" stroke-width="1.5"/><rect x="11" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="32" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="19" y="17" width="10" height="11" rx="2" fill="#ffe680" stroke="#8a5a00" stroke-width="1.5"/><circle cx="24" cy="21.5" r="1.8" fill="#3a2400"/><path d="M14 4 Q24 -3 34 4" fill="none" stroke="#fff6c8" stroke-width="1.5" opacity="0.6"/></svg><div><b>World chest</b><span>${w.chest.premium ? `Earn every star in this world for a premium crate. Opened on the comet, it hatches a comet beast of Tier ${w.chest.premium.cometMin} or higher.` : w.chest.comet ? `Earn every star in this world for ${BEAST_TEMPLATES[w.chest.comet].name}, a Tier 20 Cosmic comet beast.` : `Earn every star in this world for a ${RARITIES[w.chest.rarity].name} or better, Tier ${w.chest.tier} or higher.`}</span></div><em>${chest}</em></div>
         <div class="bt-levels">${tiles}</div>`;
       fillStills(sh.body);
       sh.body.querySelectorAll('.bt-level').forEach((btn) => btn.addEventListener('click', () => {
@@ -1084,6 +1085,7 @@ const BATTLE = (() => {
     if (a === 'eventhorizon' && ev.from) { const c = ev.from; ring(c.x, c.y, 260, '#b06aff'); ring(c.x, c.y, 140, '#2a0a4a'); ring(c.x, c.y, 60, '#ffd8a0'); burst(c.x, c.y, '#b06aff', 40, 360, 'wisp'); burst(c.x, c.y, '#ffffff', 20, 200, 'star'); run.shake = Math.max(run.shake, 16); }
     if (a === 'leap' && ev.from) { burst(ev.from.x, ev.from.y, '#d8c8a8', 10, 120, 'smoke'); ring(u.x, u.y, 140, col); burst(u.x, u.y, '#d8c8a8', 16, 200, 'smoke'); }
     if (a === 'dash') burst(u.x, u.y, '#ffffff', 14, 160, 'smoke');
+    if (a === 'anchor') for (const o of ev.targets) { (run.chains = run.chains || []).push({ pts: [{ x: u.x, y: u.y - u.r }, { x: o.x, y: o.y - o.r }], until: run.battle.time + 1.2, col: '200,168,255' }); burst(o.x, o.y - o.r, '#c8a8ff', 14, 160, 'spark'); }
   }
   /** A big call-out over the field; one near another still showing goes above it. */
   function bigText(x, y, s, col, life = 1.6) {
@@ -1134,7 +1136,8 @@ const BATTLE = (() => {
     }
     if (u.shieldUntil > now) { ctx.globalAlpha = 0.28 + 0.08 * Math.sin(t * 6); ctx.fillStyle = '#9ad8ff'; ctx.beginPath(); ctx.ellipse(x, y - R * 1.2, R * 1.5, R * 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 0.8; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = Math.max(1.5, 2.5 * z); ctx.stroke(); ctx.globalAlpha = 1; }
     if (u.buffUntil > now) { ctx.globalAlpha = 0.35; ctx.drawImage(ENEMY_ART.glowSprite('#ff6a5a'), x - R * 1.5, y - R * 2.6, R * 3, R * 3); ctx.globalAlpha = 1; }
-    if (u.slowUntil > now) { ctx.globalAlpha = 0.6; ctx.drawImage(ENEMY_ART.glowSprite('#7ab8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#bfe8ff'; ctx.font = `800 ${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('❄', x - R * 0.9, y - R * 2.3); ctx.globalAlpha = 1; }
+    if (u.anchorUntil > now) { ctx.globalAlpha = 0.5; ctx.drawImage(ENEMY_ART.glowSprite('#c8a8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#e8d8ff'; ctx.font = `800 ${Math.max(12, 18 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('⚓', x - R * 0.9, y - R * 2.3 + Math.sin(t * 3) * 2); ctx.globalAlpha = 1; }
+    else if (u.slowUntil > now) { ctx.globalAlpha = 0.6; ctx.drawImage(ENEMY_ART.glowSprite('#7ab8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#bfe8ff'; ctx.font = `800 ${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('❄', x - R * 0.9, y - R * 2.3); ctx.globalAlpha = 1; }
     if (u.trait === 'aura') { ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 3); ctx.strokeStyle = '#8ad8ff'; ctx.lineWidth = Math.max(1, 2 * z); ctx.beginPath(); ctx.ellipse(x, y, 180 * z, 180 * z * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
     // World 7: burning (flames licking up) and poisoned (green bubbles).
     if (u.burnUntil > now) { for (let i = 0; i < 3; i++) { const fx = x + (i - 1) * R * 0.5, k = (t * 3 + i * 0.37) % 1; ctx.globalAlpha = 0.85 * (1 - k); ctx.fillStyle = i % 2 ? '#ffb43a' : '#ff6a1a'; ctx.beginPath(); ctx.ellipse(fx, y - R * (0.6 + k * 1.4), R * 0.16 * (1 - k * 0.5), R * 0.3 * (1 - k * 0.4), 0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
@@ -2825,7 +2828,13 @@ const BATTLE = (() => {
     if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
-    if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
+    if (rw.chest && rw.chest.chest.premium) {
+      // (1.6.2: World 7's, a premium crate in the spawner bar that hatches high on the comet.)
+      const p = rw.chest.chest.premium;
+      B().crates.push({ cap: p.cap, cometMin: p.cometMin });
+      if (typeof updatePremiumCratesDisplay === 'function') updatePremiumCratesDisplay();
+      notes.push(`World chest: a premium crate, in your spawner bar. Opened on the comet, it hatches a comet beast of Tier ${p.cometMin} or higher`);
+    } else if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
       const id = rw.chest.chest.comet;
       deliverCometBeast(id);
       notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), yours to battle with`);

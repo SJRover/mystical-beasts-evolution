@@ -5062,8 +5062,11 @@ function updatePremiumCratesDisplay() {
 }
 
 // Spawns a physical Premium Crate on the field
-/** A premium crate falls. `bought`: an Ultimate Crate from the shop (1.5.2: those hold Tier 10 or more). */
-function spawnPremiumCrateOnField(maxTier = 20, bought = false) {
+/**
+ * A premium crate falls. `bought`: an Ultimate Crate from the shop (1.5.2: those hold Tier 10 or more).
+ * `cometMin` (1.6.2, World 7's chest): opened on the comet, it hatches at that tier or higher.
+ */
+function spawnPremiumCrateOnField(maxTier = 20, bought = false, cometMin = 0) {
   const playground = document.getElementById('beast-playground');
   
   const instanceId = 'premium-crate-' + Math.random().toString(36).substr(2, 9);
@@ -5084,6 +5087,7 @@ function spawnPremiumCrateOnField(maxTier = 20, bought = false) {
   container.setAttribute('data-land-y', landY);
   container.setAttribute('data-max-tier', maxTier);
   if (bought) { container.setAttribute('data-bought', '1'); container.classList.add('ultimate'); }
+  if (cometMin) container.setAttribute('data-comet-min', cometMin);
 
   // (1.5: on the comet it falls as a golden premium egg.)
   if ((state.currentSolarSystem || 'prime') === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') { container.classList.add('comet-egg', 'premium-egg'); container.innerHTML = COMET.eggSvg(true, bought); }
@@ -5130,6 +5134,7 @@ function openPremiumCrate(crateId, x, y) {
   if (!dom) return;
   const maxTier = Number(dom.getAttribute('data-max-tier')) || 20;
   const bought = dom.getAttribute('data-bought') === '1';
+  const cometMin = Number(dom.getAttribute('data-comet-min')) || 0;
   const r = dom.getBoundingClientRect();
   const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
   dom.remove();
@@ -5137,7 +5142,7 @@ function openPremiumCrate(crateId, x, y) {
   const currentSys = state.currentSolarSystem || 'prime';
   // 1.5: on the comet a premium crate hatches as a premium egg (Ultra Rare or better).
   if (currentSys === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') {
-    const id = COMET.hatch(true, bought ? 10 : 0);
+    const id = COMET.hatch(true, bought ? 10 : cometMin);
     noteCometGrown(id);
     const land = () => {
       spawnBeastOnField(id, x, y, false, false);
@@ -5226,7 +5231,7 @@ function setupSpawnerListeners() {
       // (1.5.2: this button opens the crates won in battle; the Ultimate Crates have their own.)
       const drop = () => {
         const won = battleCrates();
-        if (won.length) spawnPremiumCrateOnField(won.shift());
+        if (won.length) { const c = won.shift(); if (c && typeof c === 'object') spawnPremiumCrateOnField(c.cap || 20, false, c.cometMin || 0); else spawnPremiumCrateOnField(c); }
         updatePremiumCratesDisplay();
         saveGame();
       };
