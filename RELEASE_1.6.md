@@ -45,3 +45,29 @@ ALSO
 App Review rejected 1.5.2 build 35 under guideline 2.1(a): it crashed on launch on an iPad Air 11-inch (M3) running iPadOS 27.2.1. That build was the first made with Xcode 27.2 (Codemagic's `latest` since 29 Nov), and Apple's documentation says that "beginning in iOS 27, iPadOS 27, Mac Catalyst 27, tvOS 27, and visionOS 27, apps built with the latest SDK must adopt the scene-based life cycle or they fail to launch". This Capacitor 6 app has no UIApplicationSceneManifest, so it cannot launch on iOS 27 when built with Xcode 27, while it ran on phones still on iOS 26. 1.6 builds 1 to 3 were made the same way. Build 4 onwards is made with Xcode 26.6, as every approved build before it was, and a Codemagic step now refuses to build with Xcode 27 or later until the app adopts scenes.
 
 - [ ] Before April 2027, when uploads must be built with the iOS 27 SDK: adopt the UIScene life cycle (Capacitor 8.5's SceneDelegate and Info.plist scene manifest, which means upgrading from Capacitor 6), test on an iOS 27 device, then move Codemagic back to `xcode: latest`.
+
+### UIScene adoption (branch `uiscene`, version 1.6.1, 1 Dec 2026)
+
+Capacitor goes from 6 to 8.6.3 (`@capacitor/core`, `@capacitor/ios` and `@capacitor/cli`; the config had nothing that 7 or 8 removed, the iOS target was already 15 and the Podfile already matches the 8.x template). Capacitor's own UIScene migration step (`migrateToUIScene` from the 8.6.3 CLI) wrote `SceneDelegate.swift` from the shipped template, added `configurationForConnecting` to `AppDelegate.swift` (its AVAudioSession playback setup is untouched) and registered the file in the App target. Two of its edits were corrected by hand: the new file's Xcode entry now matches AppDelegate's exactly (the tool wrote `explicitFileType = undefined`), and the scene manifest has no `UISceneStoryboardFile`, as Capacitor's 8.5 guide advises when the SceneDelegate makes the window itself, so no second, hidden game view is created. `npm audit` went from 9 known vulnerabilities to none. Codemagic builds this branch with Xcode 27.2. Checked on Windows: `npx cap sync ios` (the purchase plugin is found and wrapped for iOS 15), tools/native_check.mjs and tools/upgrade16_check.mjs. Not yet checked: that it compiles on Codemagic and launches on an iOS 27 device, and that a sandbox purchase still works.
+
+## Comet fixes after TestFlight (1 Dec 2026)
+
+Sam's playtest of the TestFlight build found four things on the comet. They are fixed on update-1.6 and ship in 1.6.1 with the UIScene work (Sam: '1.6.1 push', 1 Dec).
+
+- A comet beast won before the comet opened (an achievement or a World chest) was put on the comet's meadow, earned there before the comet could even be reached, and was waiting on the first visit, so the first prestiges were almost instant; since the comet's prestige kept its beasts, it never left. Reward comet beasts now join your collection (battles and the Beastopedia) and never the meadow (game.js deliverCometBeast). A save whose comet has never been visited starts it fresh, and a comet not yet open earns nothing in the background (otherBranches).
+- The comet's egg countdown ran only while the app was open. Time away now counts: the eggs that would have fallen wait in the egg bank, up to as many as could have been waiting had the app stayed open (five on the meadow with automatic drops on, five in the queue, none if the meadow was full), and the Welcome Back popup says how many (cometEggsWhileAway).
+- The shop's comet egg had no size of its own, and on iPhone it grew over the card's text (style.css .comet-egg-card). Its button now shows only the price, and the shards you hold sit under the description.
+- Sam's design change: the comet's prestige clears its meadow and cocoons, like any other prestige (unopened eggs go back to the bank, a golden premium egg stays), and gives back eggs that hatch higher (at prestige 10 with every Egg Quality level, Tier 3 to 10 and about Tier 6 on average, against Tier 1 to 4 and about Tier 2 at prestige 0) and more cocoons at once (a fifth at prestige 10, the highest). The comet's upgrades cost shards (about 20,000 for all of them, COMET_SHARD_PRICES) and stay through its prestige. The prestige targets were retuned with a model of an active player starting each run from one hatchling (prestige 1 in about an hour, 5 in about thirty, 8 in about 165, 10 in about 430 hours), and a comet beast battles at your comet prestige, as all of them did when the meadow kept them.
+
+## What's New in 1.6.1 (for the App Store)
+
+(If 1.6 never went live, use the 1.6 text at the top instead, with the comet section and the lines under ALSO here added to it.)
+
+THE INTERSTELLAR COMET, REWORKED
+Ascending the comet now clears its meadow like any other prestige, and pays you back for it. After each prestige its eggs hatch at higher tiers, and more cocoons can grow at once, up to five at the comet's highest prestige. The comet's upgrades now cost comet shards, and they stay when it ascends.
+
+ALSO
+- Comet beasts won in battle or by achievements join your collection to battle with, rather than landing on the comet's meadow.
+- The comet's egg countdown keeps running while you are away, and the eggs that fell are waiting when you come back.
+- The comet egg in the shop is the right size again on iPhone.
+- Updated for iOS 27.

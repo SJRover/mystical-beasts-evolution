@@ -9,11 +9,11 @@ workflows:
       groups:
         - apple_signing
       node: lts
-      # Xcode 26, not latest (27.2): Apple, "beginning in iOS 27 ... apps built with the latest SDK
-      # must adopt the scene-based life cycle or they fail to launch". This Capacitor 6 app has no
-      # UIScene manifest, so 1.5.2 build 35 (Xcode 27.2) crashed on launch in review on iPadOS 27.2.1
-      # (1 Dec 2026). Move to Xcode 27 only after adopting scenes (Capacitor 8.5, before April 2027).
-      xcode: 26.6
+      # Xcode 27.2 (branch uiscene, 1 Dec 2026): the app now adopts the UIScene life cycle (Capacitor
+      # 8.6, SceneDelegate.swift and a scene manifest in Info.plist), which Apple requires of apps built
+      # with the iOS 27 SDK from iOS 27 on ("or they fail to launch"; 1.5.2 crashed in review for
+      # lacking it). The first script step still refuses Xcode 27+ if the scene manifest goes missing.
+      xcode: 27.2
       cocoapods: default
     triggering:
       events:

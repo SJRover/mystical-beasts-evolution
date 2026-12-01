@@ -9,7 +9,9 @@
  *   (from the Shard Incubators in Prime and Low Gravity at prestige 15) buy more.
  * - Fusion, not merging: two comet beasts of one tier wrap themselves in a cocoon and come out a
  *   tier up, as the rarer of the two, after a wait that grows each tier; only a few cocoons at once.
- * - The comet earns its own essence and has its own prestige (0 to 10), which keeps its beasts.
+ * - The comet earns its own essence and has its own prestige (0 to 10). Since 1.6 (Sam, 1 Dec) a
+ *   prestige clears the comet's meadow and cocoons like any other; what it gives back is eggs that
+ *   hatch higher, more cocoons at once, and more essence. Its shop's upgrades cost shards and stay.
  */
 (() => {
   // ------------------------------------------------------------------ the Cosmic rarity
@@ -74,8 +76,11 @@
   // ------------------------------------------------------------------ the comet's own numbers
   const PRESTIGE_MAX = 10;
   // (Tuned with a model of an active player, 24 Nov, for slow and hard progress: prestige 1 in about
-  // an hour, 3 in about seven, 5 in about a day and a bit, 8 in about two hundred hours of play.)
-  const PRESTIGE_TARGETS = [2e10, 2e12, 1e14, 5e15, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+  // an hour, 3 in about seven, 5 in about a day and a bit, 8 in about two hundred hours of play.
+  // Retuned 1 Dec for a prestige that clears the meadow, at much the same pace: each run starts from
+  // one hatchling, prestige 1 in about an hour, 3 in about eight, 5 in about thirty, 8 in about 165
+  // and 10 in about 430 hours, the shop's upgrades bought with shards along the way.)
+  const PRESTIGE_TARGETS = [2e10, 1e12, 1e13, 1e15, 2e16, 2e17, 1e19, 1e20, 2.5e20, 1e21];
   const BIOMES = ['Comet Crust', 'Ice Geyser Fields', 'Tail of Light', 'Crystal Hollows', 'Dust Storm Plains', 'Aurora Glacier', 'Chrono Craters', 'Nebula Wake', 'Stardust Sea', 'Heart of the Comet', 'The Origin'];
   /** Egg hatch odds by rarity (Sam: eggs, with a low chance of the rarest). */
   const EGG_ODDS = [['SUPER_RARE', 55], ['ULTRA_RARE', 27], ['LEGENDARY', 12], ['GODLY', 5], ['DARK_MATTER', 0.8], ['COSMIC', 0.2]];
@@ -104,16 +109,24 @@
 
   /**
    * A hatched beast: a species by the odds, at a low tier (higher with Egg Quality and prestige).
-   * A premium egg (premium crates are bought) is Ultra Rare or better and hatches at Tier 3 to 10.
+   * A premium egg (premium crates are bought) is Ultra Rare or better and hatches at Tier 3 to 12.
+   *
+   * 1.6 (Sam, 1 Dec): the comet's prestige clears its meadow, and pays for it in eggs. Each prestige
+   * raises the highest tier an egg can hatch at and makes the high ones likelier, and every fourth
+   * lifts the lowest (Tier 2 from prestige 4, Tier 3 from prestige 8). At prestige 10 with every Egg
+   * Quality level, an egg hatches at Tier 3 to 10, about Tier 6 on average, where at prestige 0 it is
+   * Tier 1 to 4, about Tier 2.
    */
   function hatch(premium = false, minTier = 0) {
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
+    const p = Math.min(PRESTIGE_MAX, state.prestigeLevel || 0);
     // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13.)
-    const low = minTier || (premium ? 3 : 1);
-    const top = minTier ? minTier + 3 : Math.min(premium ? 10 : 8, (premium ? 5 : 1) + q + Math.floor((state.prestigeLevel || 0) / 2));
-    // Skewed low: a high tier is rare even with every upgrade.
-    const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), premium ? 1.6 : 2.2) * (top - low + 1))));
+    const low = minTier || (premium ? 3 : 1) + Math.floor(p / 4);
+    const top = minTier ? minTier + 3 : Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6));
+    // Skewed low, less so with each prestige: a high tier is rare even with every upgrade.
+    const skew = Math.max(premium ? 1 : 1.2, (premium ? 1.6 : 2.2) - 0.1 * p);
+    const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), skew) * (top - low + 1))));
     return ofRarity(rarity, tier);
   }
   /** The daily spin on the comet: the rarity the wheel landed on (Super Rare at least), a third of its tier. */
@@ -127,8 +140,9 @@
   // ------------------------------------------------------------------ fusion
   /** How long a cocoon takes to a tier (seconds): 20 s a tier, less with Fusion Speed. */
   const fusionTime = (toTier) => Math.round(20 * toTier * Math.pow(0.85, (state.upgrades && state.upgrades.fusionSpeed) || 0));
-  /** Cocoons growing at once: two, a third at comet prestige 3, a fourth at 6. */
-  const cocoonSlots = () => 2 + ((state.prestigeLevel || 0) >= 3 ? 1 : 0) + ((state.prestigeLevel || 0) >= 6 ? 1 : 0);
+  /** Cocoons growing at once: two, a third at comet prestige 3, a fourth at 6, a fifth at 10, the highest (Sam, 1 Dec). */
+  const cocoonSlotsAt = (p) => 2 + (p >= 3 ? 1 : 0) + (p >= 6 ? 1 : 0) + (p >= 10 ? 1 : 0);
+  const cocoonSlots = () => cocoonSlotsAt(state.prestigeLevel || 0);
   const isComet = (id) => !!(BEAST_TEMPLATES[id] && BEAST_TEMPLATES[id].comet);
   /** The beast two comet beasts fuse into, or null with the reason. */
   function fusionOf(a, b) {
@@ -283,6 +297,6 @@
     ACH,
     canvasFor, svg, eggSvg, cocoonSvg, shardSvg,
     SPECIES, BY_ID, RARITY_ORDER, STAGE_WORD, PASSIVES, SPECIALS, PRESTIGE_MAX, PRESTIGE_TARGETS, BIOMES, EGG_ODDS, SHARDS_PER_EGG,
-    stageOf, idOf, unlocked, inComet, hatch, spinPrize, premiumOdds, fusionTime, cocoonSlots, isComet, fusionOf, shardsFor, shardTime,
+    stageOf, idOf, unlocked, inComet, hatch, spinPrize, premiumOdds, fusionTime, cocoonSlots, cocoonSlotsAt, isComet, fusionOf, shardsFor, shardTime,
   } });
 })();

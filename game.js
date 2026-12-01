@@ -177,6 +177,32 @@ const UPGRADE_CONFIGS = {
 const COMET_DROPPED_UPGRADES = ['luckCharms', 'activeClicks', 'crateAutoOpener', 'doubleMergeChance'];
 const upgradeOffered = (id) => (state.currentSolarSystem === 'comet' ? !COMET_DROPPED_UPGRADES.includes(id) && id !== 'shardFeeder' : id !== 'fusionSpeed' && (id !== 'shardFeeder' || state.prestigeLevel >= PRESTIGE_MAX));
 const COMET_UPGRADE_WORDS = { crateSpeed: ['Egg Speed', 'Comet eggs fall sooner.'], crateQuality: ['Egg Quality', 'Eggs can hatch a tier higher (each level).'] };
+/**
+ * 1.6 (Sam, 1 Dec): the comet's upgrades cost comet shards, its own currency, and so they stay through
+ * the comet's prestige (which clears its essence and meadow). The price of each level, from level 0.
+ * (About 20,000 shards for all of them: a day or two of Shard Incubators.)
+ */
+const COMET_SHARD_PRICES = {
+  meadowCapacity: [250, 450, 800, 1500, 2500],
+  crateSpeed: [150, 250, 400, 700, 1200, 2000],
+  crateQuality: [400, 1000, 2500],
+  autoCollector: [100, 200, 500],
+  essenceMagnet: [60, 150, 300],
+  fusionSpeed: [300, 550, 1000, 1750, 3000],
+};
+const shardPriced = (id) => state.currentSolarSystem === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined' && !!COMET_SHARD_PRICES[id];
+/** What an upgrade's next level costs here, and in what (shards on the comet, essence elsewhere). */
+function upgradeCost(id, lvl) {
+  if (shardPriced(id)) return COMET_SHARD_PRICES[id][Math.min(lvl, COMET_SHARD_PRICES[id].length - 1)];
+  const c = UPGRADE_CONFIGS[id];
+  return Math.round(c.baseCost * Math.pow(c.costMultiplier, lvl));
+}
+/** Whether a shop button's price can be paid now (a data-shards button is paid in comet shards). */
+function canAffordBtn(btn) {
+  const cost = parseFloat(btn.getAttribute('data-cost'));
+  if (!(cost >= 0)) return true;
+  return (btn.hasAttribute('data-shards') ? state.cometShards || 0 : state.essence) >= cost;
+}
 
 // Biome settings
 const BIOME_CONFIGS = [
@@ -605,6 +631,9 @@ function loadGame() {
     }
     // (The comet's own prestige stops at 10.)
     if (state.cometSystem && typeof COMET !== 'undefined' && (state.cometSystem.prestigeLevel || 0) > COMET.PRESTIGE_MAX) state.cometSystem.prestigeLevel = COMET.PRESTIGE_MAX;
+    // (1.6, Sam 1 Dec: comet beasts won before the comet opened were put on its meadow, and it opened
+    // with its first prestiges all but done. A comet you have never been to starts fresh.)
+    if (state.cometSystem && !state.cometIntroSeen && state.currentSolarSystem !== 'comet' && !((state.cometSystem.prestigeLevel || 0) > 0) && !(state.cometCocoons || []).length) state.cometSystem = null;
     if (cappedPrestige) setTimeout(() => showWarning('Prestige 15', 'Prestige now stops at 15 in each solar system, the sixteenth biome. Your prestige above 15 has come down to 15, and nothing else has changed.'), 2500);
 
     // Load active variables
@@ -669,7 +698,7 @@ function loadGame() {
       const r = earnWhileAway(timePassedSec, state.lastSaved);
       if (r.here > 0 || r.others.length) {
         setTimeout(() => {
-          showOfflineEarningsPopup(r.here, r.away, r.others);
+          showOfflineEarningsPopup(r.here, r.away, r.others, r.eggs);
         }, 800);
       }
     }
@@ -1034,13 +1063,14 @@ function branchCps(br) {
 /** What the system you are in earns a second (in the Beast Hub, its meadow's beasts still earn). */
 const hereCps = () => (state.inBeastHub ? branchCps(branchOf(state.currentSolarSystem)) : calculateTotalCps());
 /** The systems you are not in, with their saved branches. */
-const otherBranches = () => Object.entries(SYSTEM_BRANCH).filter(([sys, key]) => sys !== state.currentSolarSystem && state[key]).map(([sys, key]) => [sys, state[key]]);
+const otherBranches = () => Object.entries(SYSTEM_BRANCH).filter(([sys, key]) => sys !== state.currentSolarSystem && state[key] && (sys !== 'comet' || state.cometUnlocked)).map(([sys, key]) => [sys, state[key]]);
 const SYSTEM_WHERE = { prime: 'in Prime', low_gravity: 'in Low Gravity', comet: 'on the Comet' };
 /**
  * Time away (the app closed, or the phone asleep with the app open): every system earns for it, up to
  * twelve hours, doubled for the part a 2x boost still had to run. Returns what each earned.
  */
 function earnWhileAway(sec, since) {
+  const eggs = cometEggsWhileAway(sec);
   const away = Math.min(sec, 12 * 3600);
   const boosted = Math.min(away, Math.max(0, Math.floor((state.doubleEssenceEndTime - since) / 1000)));
   const secs = away + boosted;
@@ -1051,7 +1081,26 @@ function earnWhileAway(sec, since) {
     const got = branchCps(br) * secs;
     if (got > 0) { br.essence = (br.essence || 0) + got; others.push([sys, got]); }
   }
-  return { away, here, others };
+  return { away, here, others, eggs };
+}
+/**
+ * 1.6 (Sam, 1 Dec): on the comet, the egg countdown keeps running while you are away (the app closed,
+ * or the phone asleep). The eggs that would have fallen wait in the comet's egg bank and fall as room
+ * allows: as many as would have been waiting had the app stayed open, up to five on the meadow with
+ * automatic drops on and five more in the delivery queue, none if the meadow was full.
+ */
+function cometEggsWhileAway(sec) {
+  if (typeof COMET === 'undefined' || !COMET.inComet() || !(sec > 0)) return 0;
+  const cool = Math.max(1, Math.round(getCrateCooldown()));
+  let fell = sec >= crateTimer ? 1 + Math.floor((sec - crateTimer) / cool) : 0;
+  crateTimer = fell ? cool - ((sec - crateTimer) % cool) : crateTimer - sec;
+  const meadow = UPGRADE_CONFIGS.meadowCapacity.getValue(state.upgrades.meadowCapacity) - state.beastsOnField.length - cratesOnField();
+  if (meadow <= 0) return 0;
+  const onField = state.autoCrateDrops ? Math.max(0, Math.min(meadow, MAX_FIELD_CRATES - cratesOnField())) : 0;
+  const queued = meadow > onField ? Math.max(0, 5 - crateQueue) : 0;
+  fell = Math.min(fell, onField + queued);
+  if (fell > 0) state.cometEggBank = (state.cometEggBank || 0) + fell;
+  return fell;
 }
 
 // Calculate active clicker values
@@ -2035,7 +2084,7 @@ function tickGameSeconds() {
   const tickNow = Date.now();
   if (lastTickAt && tickNow - lastTickAt > 30000 && state.isTutorialCompleted) {
     const r = earnWhileAway(Math.floor((tickNow - lastTickAt) / 1000) - 1, lastTickAt);
-    if (r.away >= 300 && (r.here > 0 || r.others.length)) showOfflineEarningsPopup(r.here, r.away, r.others);
+    if (r.away >= 300 && (r.here > 0 || r.others.length)) showOfflineEarningsPopup(r.here, r.away, r.others, r.eggs);
   }
   lastTickAt = tickNow;
   let cps = hereCps();
@@ -2094,8 +2143,7 @@ function tickGameSeconds() {
   // Re-enable/disable buy buttons
   const buyButtons = document.querySelectorAll('.shop-buy-btn');
   buyButtons.forEach(btn => {
-    const cost = parseFloat(btn.getAttribute('data-cost'));
-    btn.disabled = state.essence < cost;
+    btn.disabled = !canAffordBtn(btn);
   });
 }
 
@@ -3450,15 +3498,16 @@ function renderShop() {
   const currentSys = state.currentSolarSystem || 'prime';
 
   // 1.5: the comet sells no beasts, only eggs, and only for shards (Sam, 24 Nov: eggs for essence
-  // came too easily and made shards pointless; essence buys the comet's upgrades and prestige).
+  // came too easily and made shards pointless; essence buys the comet's prestige, and since 1.6 its
+  // upgrades cost shards too).
   if (currentSys === 'comet' && typeof COMET !== 'undefined') {
     for (const [label, price, can, buy] of [
-      [`${COMET.shardSvg()} ${COMET.SHARDS_PER_EGG} (you have ${formatNumber(state.cometShards || 0)})`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
+      [`${COMET.shardSvg()} ${COMET.SHARDS_PER_EGG}`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
     ]) {
       const card = document.createElement('div');
       card.className = 'shop-card comet-egg-card';
-      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${COMET.eggSvg()}</div><div class="shop-card-info"><div class="shop-card-name">Comet Egg</div><div class="shop-card-desc">Hatches a comet beast: Super Rare to, very rarely, Cosmic.</div></div><button class="shop-buy-btn" ${can ? '' : 'disabled'}>${label}</button>`;
-      onTap(card.querySelector('button'), () => { if (!can) return; buy(); spawnCrateOnField(); if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
+      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${COMET.eggSvg()}</div><div class="shop-card-info"><div class="shop-card-name">Comet Egg</div><div class="shop-card-desc">Hatches a comet beast: Super Rare to, very rarely, Cosmic.</div><div class="shop-card-meta">${COMET.shardSvg()} You have ${formatNumber(state.cometShards || 0)} shards</div></div><button class="shop-buy-btn" data-cost="${price}" data-shards="1" ${can ? '' : 'disabled'}>${label}</button>`;
+      onTap(card.querySelector('button'), () => { if ((state.cometShards || 0) < price) return; buy(); spawnCrateOnField(); if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
       beastList.appendChild(card);
     }
   }
@@ -3576,8 +3625,7 @@ function buyBeastFromShop(beastId, cost) {
     });
 
     document.querySelectorAll('.shop-buy-btn[data-upgrade]').forEach(b => {
-      const bCost = parseFloat(b.getAttribute('data-cost'));
-      b.disabled = state.essence < bCost;
+      b.disabled = !canAffordBtn(b);
     });
 
     document.querySelectorAll('.shop-buy-btn[data-buy-inc]').forEach(b => {
@@ -3652,13 +3700,23 @@ function renderUpgrades() {
     upgradesList.appendChild(card);
   }
 
+  // 1.6: on the comet, the shards you hold, since its upgrades cost them.
+  if (state.currentSolarSystem === 'comet' && typeof COMET !== 'undefined') {
+    const wallet = document.createElement('div');
+    wallet.className = 'comet-shard-wallet';
+    wallet.innerHTML = `${COMET.shardSvg()}<span>You have <b>${formatNumber(state.cometShards || 0)}</b> comet shards. The comet's upgrades cost shards, and they stay when the comet ascends.</span>`;
+    upgradesList.appendChild(wallet);
+  }
+
   // Add normal upgrades
   Object.entries(UPGRADE_CONFIGS).filter(([id]) => upgradeOffered(id)).forEach(([upgradeId, config0]) => {
     const words = state.currentSolarSystem === 'comet' && COMET_UPGRADE_WORDS[upgradeId];
     const config = words ? { ...config0, name: words[0], desc: words[1] } : config0;
     const currentLvl = state.upgrades[upgradeId] || 0;
     const isMax = currentLvl >= config.maxLevel;
-    const cost = Math.round(config.baseCost * Math.pow(config.costMultiplier, currentLvl));
+    const shards = shardPriced(upgradeId);
+    const cost = upgradeCost(upgradeId, currentLvl);
+    const money = shards ? COMET.shardSvg() : '<svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#ffa800"><polygon points="12,2 22,8.5 22,15.5 12,22 2,15.5 2,8.5"/></svg>';
     
     const card = document.createElement('div');
     card.className = 'shop-card';
@@ -3669,12 +3727,12 @@ function renderUpgrades() {
         <div class="shop-card-desc" style="font-size:11px">${config.desc}</div>
         ${!isMax ? `
         <div class="shop-card-meta">
-          <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#ffa800"><polygon points="12,2 22,8.5 22,15.5 12,22 2,15.5 2,8.5"/></svg>
-          Upgrade: ${formatNumber(cost)}
+          ${money}
+          Upgrade: ${formatNumber(cost)}${shards ? ' shards' : ''}
         </div>` : '<div class="shop-card-meta" style="color:#4ebc5b">Maximum Level Reached</div>'}
       </div>
       ${!isMax ? `
-      <button class="shop-buy-btn" data-upgrade="${upgradeId}" data-cost="${cost}" ${state.essence < cost ? 'disabled' : ''}>
+      <button class="shop-buy-btn" data-upgrade="${upgradeId}" data-cost="${cost}" ${shards ? 'data-shards="1"' : ''} ${(shards ? state.cometShards || 0 : state.essence) < cost ? 'disabled' : ''}>
         Level Up
       </button>` : ''}
     `;
@@ -3706,16 +3764,20 @@ function renderUpgrades() {
         else if (incSlot === '1') buyIncubatorBetaFromPedestal();
         else if (incSlot === '2') buyIncubatorGammaFromPedestal();
       } else {
-        buyUpgrade(upgradeId, cost);
+        buyUpgrade(upgradeId);
       }
     };
   });
 }
 
-function buyUpgrade(upgradeId, cost) {
+function buyUpgrade(upgradeId) {
   const config = UPGRADE_CONFIGS[upgradeId];
-  if (!config || state.essence < cost) return;
-  state.essence -= cost;
+  if (!config || (state.upgrades[upgradeId] || 0) >= config.maxLevel) return;
+  // (1.6: the price is worked out here, in shards on the comet, rather than read off the button.)
+  const shards = shardPriced(upgradeId);
+  const cost = upgradeCost(upgradeId, state.upgrades[upgradeId] || 0);
+  if ((shards ? state.cometShards || 0 : state.essence) < cost) return;
+  if (shards) state.cometShards -= cost; else state.essence -= cost;
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] || 0) + 1;
   if (audio) audio.playUnlock('COMMON');
   // 1.4: the card is updated where it is, so tap after tap all land on the same button (Sam: there
@@ -3723,17 +3785,19 @@ function buyUpgrade(upgradeId, cost) {
   const lvl = state.upgrades[upgradeId];
   const btn = document.querySelector(`.shop-buy-btn[data-upgrade="${upgradeId}"]`);
   if (btn && lvl < config.maxLevel) {
-    const next = Math.round(config.baseCost * Math.pow(config.costMultiplier, lvl));
+    const next = upgradeCost(upgradeId, lvl);
     btn.setAttribute('data-cost', next);
     const card = btn.closest('.shop-card');
     const name = card && card.querySelector('.shop-card-name');
     if (name) name.textContent = `${config.name} (Lvl ${lvl})`;
     const meta = card && card.querySelector('.shop-card-meta');
-    if (meta && meta.lastChild) meta.lastChild.textContent = ` Upgrade: ${formatNumber(next)} `;
+    if (meta && meta.lastChild) meta.lastChild.textContent = ` Upgrade: ${formatNumber(next)}${shards ? ' shards' : ''} `;
+    const wallet = document.querySelector('.comet-shard-wallet b');
+    if (wallet) wallet.textContent = formatNumber(state.cometShards || 0);
   } else {
     renderUpgrades();
   }
-  document.querySelectorAll('.shop-buy-btn[data-cost]').forEach((b) => { b.disabled = state.essence < parseFloat(b.getAttribute('data-cost')); });
+  document.querySelectorAll('.shop-buy-btn[data-cost]').forEach((b) => { b.disabled = !canAffordBtn(b); });
   updateHUD();
   clearTimeout(buyUpgrade.saveT);
   buyUpgrade.saveT = setTimeout(saveGame, 400);
@@ -4472,27 +4536,44 @@ function warpToSolarSystem(systemId) {
 let selectedSanctuaryIds = [];
 
 function openPrestigeSelectorModal() {
-  // The comet's prestige keeps its beasts (they take too long to grow to lose): essence and upgrades start again.
+  // 1.6 (Sam, 1 Dec): the comet's prestige clears its meadow and cocoons and starts its essence again,
+  // like any other; its upgrades (bought with shards) stay, and its eggs hatch higher after it.
   if (state.currentSolarSystem === 'comet') {
     if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
-    askConfirm(`Comet prestige ${state.prestigeLevel + 1}`, `Ascend the comet? Its essence and upgrades start again, and your comet beasts and cocoons stay.`, 'Ascend', cometAscend);
+    const next = state.prestigeLevel + 1;
+    const more = COMET.cocoonSlotsAt(next) > COMET.cocoonSlotsAt(next - 1) ? `, and ${COMET.cocoonSlotsAt(next)} cocoons can grow at once` : '';
+    askConfirm(`Comet prestige ${next}`, `Ascend the comet? Its essence starts again, and the comet beasts on its meadow and in its cocoons are gone; it starts again with one hatchling. Every comet beast you have found stays yours for battles and in the Beastopedia, and the shop's upgrades and your shards stay too. After it, comet eggs hatch at higher tiers${more}.`, 'Ascend', cometAscend);
     return;
   }
   openPrestigeSelectorModal2();
 }
 /** The comet's prestige, once agreed. */
 function cometAscend() {
-  {
-    if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
-    state.prestigeLevel++;
-    state.essence = 0;
-    for (const k of Object.keys(state.upgrades)) state.upgrades[k] = 0;
-    if (audio) audio.playPrestige();
-    applyBiomeBg(state.prestigeLevel);
-    saveGame(); renderShop(); updateHUD();
-    spawnToastNotification('☄ The comet ascends', `Comet prestige ${state.prestigeLevel}: ${COMET.BIOMES[Math.min(state.prestigeLevel, COMET.BIOMES.length - 1)]}. Production x${state.prestigeLevel + 1}, eggs hatch higher.`, getBeastSVG('nebula_jelly_5'));
-    return;
-  }
+  // (As in any prestige, from the Beast Hub it goes back to the meadow first, so that it is the
+  // meadow that is cleared and not the hub's showcase.)
+  if (state.inBeastHub) toggleBeastHub(false);
+  if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
+  const slotsBefore = COMET.cocoonSlots();
+  state.prestigeLevel++;
+  state.essence = 0;
+  // The meadow and its cocoons start again. Eggs still lying unopened go back to fall again (a golden
+  // premium egg stays where it is, to be opened); the upgrades, bought with shards, stay.
+  const eggs = document.querySelectorAll('#beast-playground .crate-container:not(.premium-egg)');
+  state.cometEggBank = (state.cometEggBank || 0) + eggs.length;
+  eggs.forEach((c) => c.remove());
+  state.beastsOnField.forEach((b) => { if (b.dom) b.dom.remove(); });
+  state.beastsOnField = [];
+  state.cometCocoons = [];
+  document.querySelectorAll('.comet-cocoon, .essence-crystal').forEach((c) => c.remove());
+  if (particles) particles.clear();
+  state.lastTrashedBeast = null;
+  updateTrashBinUI();
+  spawnBeastOnField(startBeastFor('comet'), 40, 50, false, false);
+  if (audio) audio.playPrestige();
+  applyBiomeBg(state.prestigeLevel);
+  saveGame(); renderShop(); updateHUD();
+  const slots = COMET.cocoonSlots();
+  spawnToastNotification('☄ The comet ascends', `Comet prestige ${state.prestigeLevel}: ${COMET.BIOMES[Math.min(state.prestigeLevel, COMET.BIOMES.length - 1)]}. Production x${state.prestigeLevel + 1}, and eggs hatch at higher tiers${slots > slotsBefore ? `, and ${slots} cocoons can grow at once` : ''}.`, getBeastSVG('nebula_jelly_5'));
 }
 function openPrestigeSelectorModal2() {
   const grid = document.getElementById('prestige-selector-grid');
@@ -5150,9 +5231,9 @@ function setupSpawnerListeners() {
         saveGame();
       };
       // Ready to ascend: a word first, in the game's own popup (1.5, Sam 24 Nov: the browser's confirm
-      // box never showed in the Windows app, so no egg fell). Not on the comet, whose prestige keeps
-      // the meadow, nor at the top prestige, where there is no ascending.
-      if (state.essence >= getPrestigeTarget() && (state.currentSolarSystem || 'prime') !== 'comet' && !(typeof atPrestigeMax === 'function' && atPrestigeMax())) {
+      // box never showed in the Windows app, so no egg fell). Not at the top prestige, where there is
+      // no ascending. (1.6: the comet too, now that its prestige clears its meadow.)
+      if (state.essence >= getPrestigeTarget() && !(typeof atPrestigeMax === 'function' && atPrestigeMax())) {
         askConfirm('Ready to ascend', 'Your biome is at 100%. Ascending resets your meadow, so a beast from this crate would be lost when you ascend. Open it anyway?', 'Open it', drop);
         return;
       }
@@ -5177,7 +5258,7 @@ function setupSpawnerListeners() {
         updatePremiumCratesDisplay();
         saveGame();
       };
-      if (state.essence >= getPrestigeTarget() && (state.currentSolarSystem || 'prime') !== 'comet' && !(typeof atPrestigeMax === 'function' && atPrestigeMax())) {
+      if (state.essence >= getPrestigeTarget() && !(typeof atPrestigeMax === 'function' && atPrestigeMax())) {
         askConfirm('Ready to ascend', 'Your biome is at 100%. Ascending resets your meadow, so a beast from this crate would be lost when you ascend. Open it anyway?', 'Open it', drop);
         return;
       }
@@ -5323,9 +5404,9 @@ function cometIntro() {
       <div class="modal-title" style="color: #c8a8ff; font-size: 24px;">☄ The Interstellar Comet</div>
       <div class="comet-intro-egg">${COMET.eggSvg()}</div>
       <div class="modal-desc" style="font-size: 14px; line-height: 1.45; text-align: left; margin-bottom: 16px;">
-        <p>The rarest beasts in the universe live here. They hatch from comet eggs, which fall slowly; you can also buy them in the shop, with essence or with comet shards.</p>
+        <p>The rarest beasts in the universe live here. They hatch from comet eggs, which fall slowly; you can also buy them in the shop with comet shards, which buy the comet's upgrades too.</p>
         <p>Two comet beasts of the same tier fuse into one a tier higher, as the rarer of the two. They wrap themselves in a glowing cocoon for a while first, and only a few cocoons can grow at once.</p>
-        <p>The comet has its own essence and prestige. Its prestige keeps your comet beasts and makes eggs hatch higher.</p>
+        <p>The comet has its own essence and prestige. Ascending clears its meadow, but every comet beast you have found stays yours for battles, and after each prestige eggs hatch at higher tiers and more cocoons can grow.</p>
         <p>At prestige 15, Prime and Low Gravity each have a Shard Incubator that turns spare beasts into shards. Comet beasts battle in Worlds 7 and 8.</p>
       </div>
       <button class="modal-btn" style="width: 100%;">Let's go</button>
@@ -5353,8 +5434,9 @@ function askConfirm(title, text, yesLabel, onYes, colour = '#c8a8ff') {
   document.body.appendChild(overlay);
 }
 
-function showOfflineEarningsPopup(earned, offlineSec, others = []) {
-  const elsewhere = others.length ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">Your meadows in the other solar systems gathered essence too: ${others.map(([sys, got]) => `<b>+${formatNumber(got)}</b> ${SYSTEM_WHERE[sys] || sys}`).join(' and ')}.</div>` : '';
+function showOfflineEarningsPopup(earned, offlineSec, others = [], eggs = 0) {
+  const elsewhere = (others.length ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">Your meadows in the other solar systems gathered essence too: ${others.map(([sys, got]) => `<b>+${formatNumber(got)}</b> ${SYSTEM_WHERE[sys] || sys}`).join(' and ')}.</div>` : '')
+    + (eggs > 0 ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">The comet's egg countdown kept going, and <b>${eggs} comet egg${eggs > 1 ? 's' : ''}</b> fell while you were away. ${eggs > 1 ? 'They land' : 'It lands'} on the meadow as there is room.</div>` : '');
   const hours = Math.floor(offlineSec / 3600);
   const minutes = Math.floor((offlineSec % 3600) / 60);
   const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
@@ -5397,14 +5479,12 @@ function showOfflineEarningsPopup(earned, offlineSec, others = []) {
 // ---------------------------------------------------------------- 1.5: the comet's eggs and cocoons
 /** An egg cracks open: a comet beast by the egg's odds (comet.js). */
 /** 1.5: a comet beast won elsewhere (World 7's chest): on the comet's meadow now, or waiting there. */
+/**
+ * A comet beast won in battle or by an achievement. 1.6 (Sam, 1 Dec): it joins your collection, to
+ * battle with and in the Beastopedia, and no longer lands on the comet's meadow, where a high-tier one
+ * won before the comet opened was waiting on its first visit and made its prestige almost instant.
+ */
 function deliverCometBeast(id) {
-  if (state.currentSolarSystem === 'comet' && !state.inBeastHub) {
-    const p = typeof WORLD !== 'undefined' && WORLD.viewPct ? WORLD.viewPct(45, 50) : { x: 45, y: 50 };
-    spawnBeastOnField(id, p.x, p.y, false, false);
-  } else {
-    if (!state.cometSystem) state.cometSystem = freshBranch('comet');
-    state.cometSystem.beastsOnField.push({ type: id, x: 30 + Math.random() * 40, y: 35 + Math.random() * 30, evolved: false, infected: false, deathTimer: 45.0 });
-  }
   checkDiscovery(id);
   saveGame();
 }
@@ -5520,7 +5600,7 @@ function tickShardIncubators() {
   autoFeedShards();
   drawShardIncubator();
   if (!paid) return;
-  if (told) spawnToastNotification('Comet shards', `+${formatNumber(paid)} comet shards (you have ${formatNumber(state.cometShards)}). They buy comet eggs in the comet's shop.`, COMET.shardSvg(40));
+  if (told) spawnToastNotification('Comet shards', `+${formatNumber(paid)} comet shards (you have ${formatNumber(state.cometShards)}). They buy comet eggs and upgrades in the comet's shop.`, COMET.shardSvg(40));
   saveGame();
 }
 
