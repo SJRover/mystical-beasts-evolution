@@ -2959,6 +2959,12 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 #meadow-bg.comet { background: linear-gradient(to bottom, #04060e 0%, #262c3c 60%, #04060e 100%); }
 .crate-container.comet-egg { filter: drop-shadow(0 0 10px rgba(200,168,255,0.7)); }
 .crate-container.comet-egg svg { width: 100%; height: 100%; }
+/* (1.6, Sam 1 Dec: the shop's comet egg had no size of its own, and on iPhone it grew over the card's text.) */
+.comet-egg-card .shop-card-icon { flex: 0 0 auto; overflow: visible; }
+.comet-egg-card .shop-card-icon svg { width: 100%; height: 100%; display: block; }
+.comet-shard-wallet { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.35; color: var(--color-text-dim); background: rgba(138, 92, 255, 0.12); border: 1px solid rgba(200, 168, 255, 0.28); }
+.comet-shard-wallet .shard-icon { flex: 0 0 auto; width: 18px; height: 18px; }
+.comet-shard-wallet b { color: #e8dcff; }
 .comet-cocoon { position: absolute; width: 64px; height: 64px; transform: translate(-50%, -80%); pointer-events: none; z-index: 4; animation: cocoon-breathe 2.4s ease-in-out infinite; }
 .comet-cocoon .cocoon-svg { width: 100%; height: 100%; filter: drop-shadow(0 0 12px rgba(200,168,255,0.8)); }
 .comet-cocoon .cocoon-ring { position: absolute; left: 50%; bottom: -14px; width: 46px; height: 10px; transform: translateX(-50%); border-radius: 6px; background: conic-gradient(#c8a8ff var(--k, 0deg), rgba(255,255,255,0.15) 0); }

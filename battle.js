@@ -36,7 +36,15 @@ const BATTLE = (() => {
     if ((b.bestPrestige[id] || 0) < p) b.bestPrestige[id] = p;
   }
   // (1.6, Sam 30 Nov: a Starborn has no prestige; it is won by its own achievement.)
-  const prestigeOf = (id) => ((D.T(id) || {}).starborn ? 0 : Math.min(15, B().bestPrestige[id] || 0));
+  // (1.6, Sam 1 Dec: the comet's prestige now clears its meadow, and comet beasts won as rewards never
+  // live there, so a comet beast battles at your comet prestige, as all of them did when the meadow
+  // kept them, or at the prestige it lived on the meadow at, if that was higher.)
+  const prestigeOf = (id) => {
+    const t = D.T(id) || {};
+    if (t.starborn) return 0;
+    const own = B().bestPrestige[id] || 0;
+    return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : own);
+  };
   /** Folded Legends you have won: they battle in every world, Prime and Low Gravity. */
   const legendsOwned = () => D.LEGEND_LIST.map((l) => l.id).filter((id) => B().legends[id]);
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
@@ -2814,13 +2822,13 @@ const BATTLE = (() => {
     // (1.6: a Starborn beast, won only by World 9's hardest feats: starborn.js.)
     if (rw.starborn && typeof STARBORN !== 'undefined') { STARBORN.grant(rw.starborn); notes.push(`${BEAST_TEMPLATES[rw.starborn].name} joins you`); }
     if (rw.eggs) { state.cometEggBank = (state.cometEggBank || 0) + rw.eggs; notes.push(`+${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''} (${typeof COMET !== 'undefined' && COMET.inComet() ? 'falling now' : 'waiting on the comet'})`); }
-    if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you on the comet`); }
+    if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
     if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
       const id = rw.chest.chest.comet;
       deliverCometBeast(id);
-      notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), waiting on the comet`);
+      notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), yours to battle with`);
     } else if (rw.chest) {
       const w = rw.chest;
       const pool = Object.keys(BEAST_TEMPLATES).filter((id) => D.canBattle(id) && D.systemOf(id) === w.system && BEAST_TEMPLATES[id].tier >= w.chest.tier && RANK.indexOf(BEAST_TEMPLATES[id].rarity) >= RANK.indexOf(w.chest.rarity));
