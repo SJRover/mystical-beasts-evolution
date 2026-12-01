@@ -39,3 +39,9 @@ ALSO
 - [x] Merge update-1.6 into main for the Codemagic build (Sam: "1.6 push", 30 Nov).
 - [x] App Store screenshots: five each for iPhone 1206x2622 and iPad 2064x2752 in the git-ignored 'App Store 1.6/' (node tools/store_shots.mjs --xeno).
 - [x] New app icon (Sam chose option 6 of tools/icon16.js on 30 Nov: Sparky facing the World-Eater), in icon.png, assets/icon.png and the iOS AppIcon; 1.6 build 2.
+
+## App Review: 1.5.2 crashed on launch (1 Dec 2026)
+
+App Review rejected 1.5.2 build 35 under guideline 2.1(a): it crashed on launch on an iPad Air 11-inch (M3) running iPadOS 27.2.1. That build was the first made with Xcode 27.2 (Codemagic's `latest` since 29 Nov), and Apple's documentation says that "beginning in iOS 27, iPadOS 27, Mac Catalyst 27, tvOS 27, and visionOS 27, apps built with the latest SDK must adopt the scene-based life cycle or they fail to launch". This Capacitor 6 app has no UIApplicationSceneManifest, so it cannot launch on iOS 27 when built with Xcode 27, while it ran on phones still on iOS 26. 1.6 builds 1 to 3 were made the same way. Build 4 onwards is made with Xcode 26.6, as every approved build before it was, and a Codemagic step now refuses to build with Xcode 27 or later until the app adopts scenes.
+
+- [ ] Before April 2027, when uploads must be built with the iOS 27 SDK: adopt the UIScene life cycle (Capacitor 8.5's SceneDelegate and Info.plist scene manifest, which means upgrading from Capacitor 6), test on an iOS 27 device, then move Codemagic back to `xcode: latest`.
