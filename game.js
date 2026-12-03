@@ -471,6 +471,7 @@ function saveGame() {
     cometStats: state.cometStats || {},
     limited: state.limited || {},
     starborn: state.starborn || {},
+    titans: state.titans || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
     // 1.7: Tier 10 eggs waiting, and what lies unopened on the meadow now (put back on load).
@@ -562,6 +563,7 @@ function loadGame() {
     state.cometStats = saveData.cometStats || {};
     state.limited = saveData.limited || {};
     state.starborn = saveData.starborn || {};
+    state.titans = saveData.titans || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
     state.cometEggBank10 = saveData.cometEggBank10 || 0;
@@ -1178,7 +1180,9 @@ function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, dea
   const oldSize = Math.round((baseSize + tierBonus) * rarityScale * evolvedScale * tierScale);
   // (1.5, Sam 24 Nov: low comet beasts were tiny; a comet beast's box is never under 96.)
   // (1.6, Sam 29 Nov: the Starborn stand a third bigger than other beasts.)
-  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : 1));
+  // (1.7: a giant's box a fifth bigger, and its picture fills more of it than a comet beast's does, so it
+  // stands well over any other beast without covering the whole meadow.)
+  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, template.giant ? 130 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : template.giant ? 1.2 : 1));
 
   container.style.width = `${finalSize}px`;
   container.style.height = `${finalSize}px`;
@@ -3569,6 +3573,12 @@ function renderShop() {
     }
   }
 
+  // 1.7 (Sam, 3 Dec): Rumblebelly, the Godly giant, for 100,000 shards, as soon as the comet is found.
+  if (typeof GIANTS !== 'undefined') {
+    const gc = GIANTS.shopCard(() => { if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
+    if (gc) beastList.insertBefore(gc, beastList.firstChild);
+  }
+
   const purchaseableTemplates = Object.values(BEAST_TEMPLATES).filter(b => {
     const bSys = b.system || 'prime';
     return b.tier <= maxAllowedTier && 
@@ -3963,6 +3973,8 @@ function renderBeastopedia() {
   if (typeof LIMITED !== 'undefined') LIMITED.beastopedia(grid);
   // 1.6: the Starborn, won in World 9 (starborn.js).
   if (typeof STARBORN !== 'undefined') STARBORN.beastopedia(grid);
+  // 1.7: the Giants (giants.js), after the comet's section (battle.js moves both to the bottom).
+  if (typeof GIANTS !== 'undefined') GIANTS.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at
   // the highest tier you have had; one not found yet is a shadow with only its rarity.
@@ -4078,8 +4090,8 @@ function updateDetailsModalContent() {
 
   const evoBtn = document.getElementById('details-toggle-evolved');
   // (1.5: comet beasts grow by stages rather than evolving, so they have no evolved form.)
-  evoBtn.style.display = template.comet || template.limited ? 'none' : '';
-  document.getElementById('details-toggle-base').style.display = template.comet || template.limited ? 'none' : '';
+  evoBtn.style.display = template.comet || template.limited || template.giant ? 'none' : '';
+  document.getElementById('details-toggle-base').style.display = template.comet || template.limited || template.giant ? 'none' : '';
   if (isEvoUnlocked) {
     evoBtn.innerText = 'Evolved Form';
     evoBtn.disabled = false;
@@ -4129,6 +4141,15 @@ function updateDetailsModalContent() {
         + `<b>${pa[0]}</b> (always): ${pa[1]} `
         + `<b>${spc[0]}</b> (${template.tier >= 10 ? 'its special' : 'its special from Tier 10'}): ${spc[1]} `
         + (template.tier < 20 ? `Two comet beasts of one tier fuse in a cocoon into the next tier.` : '');
+    }
+    // 1.7: a giant's stage (or that it is a titan), and what it does in battle.
+    if (template.giant && typeof GIANTS !== 'undefined') {
+      const g = template.giant, pas = GIANTS.passiveHtml(detailsBeastId);
+      evoLine.style.display = '';
+      evoLine.innerHTML = (g.titan ? `<b>Titan</b>, a Godly giant that never merges. ` : `<b>${GIANTS.STAGE_WORD[g.stage]}</b>, stage ${g.stage} of 4. `)
+        + `Giants battle in World 7 and beyond. They are slow and huge, cost more mana than any other beast and take longer to recharge. `
+        + (pas ? `${pas} ` : '')
+        + (!g.titan && template.tier < 20 ? `Two giants of one tier fuse in a cocoon into the next tier.` : '');
     }
   }
   document.getElementById('details-beast-svg-container').innerHTML = getBeastSVG(detailsBeastId, detailsStateEvolved, false);

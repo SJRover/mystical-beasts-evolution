@@ -965,6 +965,7 @@ if (typeof getBeastSVG === 'function') {
     // (1.5: a comet beast is drawn from its own artwork, comet.js.)
     const t = typeof BEAST_TEMPLATES !== 'undefined' && BEAST_TEMPLATES[beastId];
     if (t && t.comet && typeof COMET !== 'undefined') return COMET.svg(beastId);
+    if (t && t.giant && typeof GIANTS !== 'undefined') return GIANTS.svg(beastId);
     if (t && t.limited && typeof LIMITED !== 'undefined') return LIMITED.svg(beastId);
     return ART.inline(beastId, evolved, infected);
   };

@@ -26,7 +26,7 @@ const BATTLE = (() => {
   }
   function sysPrestige(sys) {
     if (sys === state.currentSolarSystem) return state.prestigeLevel || 0;
-    const branch = sys === 'prime' ? state.primeSystem : sys === 'comet' ? state.cometSystem : state.lowGravitySystem;
+    const branch = sys === 'prime' ? state.primeSystem : sys === 'comet' ? state.cometSystem : sys === 'giants' ? state.giantsSystem : state.lowGravitySystem;
     return (branch && branch.prestigeLevel) || 0;
   }
   /** A beast has been on your field at this prestige: its battle version is at least that. */
@@ -42,21 +42,22 @@ const BATTLE = (() => {
   // kept them, or at the prestige it lived on the meadow at, if that was higher.)
   const prestigeOf = (id) => {
     const t = D.T(id) || {};
-    if (t.starborn) return 0;
+    if (t.starborn || t.titan) return 0;
     const own = B().bestPrestige[id] || 0;
-    return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : own);
+    return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : t.giant ? Math.max(own, sysPrestige('giants')) : own);
   };
   /** Folded Legends you have won: they battle in every world, Prime and Low Gravity. */
   const legendsOwned = () => D.LEGEND_LIST.map((l) => l.id).filter((id) => B().legends[id]);
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
   // (World 7: every system's beasts.)
   // (1.6, Sam 30 Nov: the Starborn, World 9's rewards, battle only in the Mutant Worlds, like comet beasts.)
-  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && (D.T(id) || {}).starborn)), ...legendsOwned()]);
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || (D.T(id) || {}).giant))), ...legendsOwned()]);
   /**
    * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
    * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.
    */
-  const stageKey = (id) => { const c = (D.T(id) || {}).comet; return c && c.species ? `${c.species}|${c.stage}` : null; };
+  // (1.7: a giant species the same way, by its four stages.)
+  const stageKey = (id) => { const c = (D.T(id) || {}).comet || (D.T(id) || {}).giant; return c && c.species ? `${c.species}|${c.stage}` : null; };
   function stageTops(ids) {
     const top = {};
     for (const id of ids) { const k = stageKey(id); if (k && (!top[k] || D.T(top[k]).tier < D.T(id).tier)) top[k] = id; }
@@ -166,7 +167,7 @@ const BATTLE = (() => {
   // Snowman's; marked evolved or not. A low comet beast in a special slot broke the deck screen.)
   const specialOwned = (id) => { const t = BEAST_TEMPLATES[id] || {}; return t.comet || t.limited ? !!D.abilityOf(id) : evolvedOwned(id); };
   /** How a beast or enemy fights, as a little label. */
-  const KIND = { single: ['⚔️', 'Single'], area: ['💥', 'Area'], ranged: ['🎯', 'Ranged'] };
+  const KIND = { single: ['⚔️', 'Single'], area: ['💥', 'Area'], ranged: ['🎯', 'Ranged'], giant: ['🗿', 'Giant'] };
   const kindChip = (k) => `<span class="bt-kindchip ${k}">${KIND[k][0]} ${KIND[k][1]}</span>`;
   function rarityColour(id) { const t = D.T(id); return (RARITIES[t.rarity] || {}).color || '#fff'; }
   function statChips(s) {
@@ -1549,7 +1550,8 @@ const BATTLE = (() => {
     for (const ev of list) {
       const u = ev.unit;
       switch (ev.type) {
-        case 'deploy': sfx('deploy'); burst(u.x, u.y, colourOf(u), 14, 160, 'spark'); ring(u.x, u.y, u.r * 1.8, colourOf(u)); break;
+        case 'deploy': sfx('deploy'); burst(u.x, u.y, colourOf(u), 14, 160, 'spark'); ring(u.x, u.y, u.r * 1.8, colourOf(u)); if (u.giant) { run.shake = Math.max(run.shake, 10); ring(u.x, u.y, u.r * 2.8, '#ffe9a0'); burst(u.x, u.y, '#c8b8a0', 16, 200, 'smoke'); } break;
+        case 'giant': giantFx(ev); break;
         case 'spawn':
           sfx('spawn');
           if (D.ENEMIES[u.kind].look.shadow) burst(u.x, u.y - 10, '#6a5a8a', 8, 90, 'smoke'); else burst(u.x, u.y, '#c8b8a0', 8, 80, 'smoke');
@@ -1680,7 +1682,7 @@ const BATTLE = (() => {
   function tickFx(dt, real) {
     for (const p of run.fx) {
       p.life -= dt;
-      if (p.kind === 'ring' || p.kind === 'text' || p.kind === 'slash' || p.kind === 'claw') { if (p.vy) p.y += p.vy * dt; continue; }
+      if (p.kind === 'ring' || p.kind === 'text' || p.kind === 'slash' || p.kind === 'claw' || p.kind === 'garc') { if (p.vy) p.y += p.vy * dt; continue; }
       p.x += p.vx * dt; p.y += p.vy * dt;
       const drag = p.kind === 'smoke' || p.kind === 'wisp' ? 2.2 : 3.2;
       p.vx -= p.vx * drag * dt; p.vy -= p.vy * drag * dt;
@@ -2261,7 +2263,7 @@ const BATTLE = (() => {
     const [px, py] = at(Math.max(0, k - 0.06));
     const ang = Math.atan2(y - py, x - px);
     const big = s.heavy ? 1.6 : 1;
-    const R = Math.max(3, 7 * z * big);
+    const R = Math.max(3, 7 * z * big * (s.size || 1));
     const glowAt = (gx, gy, r, col, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(ENEMY_ART.glowSprite(col), gx - r, gy - r, r * 2, r * 2); ctx.globalAlpha = 1; };
     const trail = (col, n, r0) => { for (let i = 1; i <= n; i++) { const [tx, ty] = at(Math.max(0, k - i * 0.05)); ctx.globalAlpha = 0.5 * (1 - i / (n + 1)); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, r0 * (1 - i / (n + 2)), 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; };
     ctx.save();
@@ -2287,8 +2289,8 @@ const BATTLE = (() => {
         const [x0, y0] = [sx(s.x), sy(s.y)], [x1, y1] = [sx(s.tx), sy(s.ty)];
         const col = s.style === 'beam' ? '#fff2b0' : s.col;
         ctx.lineCap = 'round';
-        ctx.globalAlpha = a * 0.45; ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, 16 * z * big); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, 4 * z * big); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.globalAlpha = a * 0.45; ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, 16 * z * big * (s.size || 1)); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, 4 * z * big * (s.size || 1)); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         glowAt(x1, y1, R * 3, col, a);
         break;
       }
@@ -2367,7 +2369,110 @@ const BATTLE = (() => {
    * quick ones and hoppers pounce at the enemy, tough ones lean back and ram, fliers swoop, and
    * swimmers roll into it. Ranged beasts rise as their shot gathers and kick back as it goes.
    */
+  /**
+   * 1.7: how each giant's moves look in flight (giants.js says what they do): its colour, and for a
+   * shot its style, size and arc.
+   */
+  const GIANT_LOOK = {
+    rumblebelly: { col: '#ff8a5c', light: { style: 'rock', size: 2.6, arc: 0.3 } },
+    mournroot: { col: '#b8ff6a' }, bogwader: { col: '#9ae8ff' }, pallid_saint: { col: '#ffd86a' }, lampwight: { col: '#7affd8' },
+    cinderhusk: { col: '#ff9a4a', light: { style: 'fireball', size: 1.6, col: '#ffb040' }, heavy: { style: 'fireball', size: 2.6, col: '#ff6a2a' } },
+    briarbone: { col: '#ff5a7a' }, stormstilt: { col: '#ffe84a', light: { style: 'holy', size: 1.4, arc: 0.02, col: '#ffe84a' } },
+    geode_crawler: { col: '#c8a0ff' }, sunhollow: { col: '#ffd02a', light: { style: 'fireball', size: 1.3, arc: 0.12, col: '#ffe08a' } },
+    drumgut: { col: '#d07aff' }, moonmaw: { col: '#8a5aff' }, rimewraith: { col: '#7ae8ff', light: { style: 'star', size: 2.2, arc: 0.18, col: '#e0f8ff' } },
+    cairn_colossus: { col: '#ffc04a' }, starweaver: { col: '#8a7aff', light: { style: 'holy', size: 1.3, arc: 0.04, col: '#ffffff' } }, prismarch: { col: '#ff9ad8' },
+  };
+  const giantKey = (u) => { const g = (D.T(u.kind) || {}).giant || {}; return g.titan ? u.kind : g.species; };
+  /** The ground under a heavy move as it winds up, in gold: where it will land. */
+  function giantWarn(ctx, u, c, z, t) {
+    const m = c.m, k = Math.min(1, c.k / c.wind), col = (GIANT_LOOK[giantKey(u)] || {}).col || '#ffe9a0';
+    const X = sx(u.x), Y = sy(u.y), dir = Math.atan2(c.y - u.y, c.x - u.x);
+    ctx.save();
+    const path = (s) => {
+      ctx.beginPath();
+      if (m.kind === 'ring' || m.kind === 'heal') ctx.arc(X, Y, Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      else if (m.kind === 'slam' || m.kind === 'lob' || m.kind === 'meteor') ctx.arc(sx(c.x), sy(c.y), Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      else if (m.kind === 'sweep' || m.kind === 'cone') { ctx.moveTo(X, Y); ctx.arc(X, Y, Math.max(1, (u.r + m.reach) * z * s), dir - m.arc / 2, dir + m.arc / 2); ctx.closePath(); }
+      else if (m.kind === 'beam') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z, ca = Math.cos(dir), sa = Math.sin(dir); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); }
+    };
+    if (['melee', 'throw', 'barrage', 'gulp'].includes(m.kind)) { ctx.restore(); return; }
+    ctx.globalAlpha = 0.16 + 0.14 * k; ctx.fillStyle = m.kind === 'heal' ? '#9affb0' : col; path(1); ctx.fill();
+    ctx.globalAlpha = 0.3 + 0.25 * k; path(k); ctx.fill();
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * (8 + k * 12)); ctx.strokeStyle = m.kind === 'heal' ? '#d8ffe0' : '#fff2c0'; ctx.lineWidth = Math.max(1.5, 3 * z);
+    ctx.setLineDash([10 * z, 7 * z]); path(1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+  /** A giant, drawn every frame (giants_art.js): walking, winding a move up and striking, aimed at its target. */
+  function drawGiant(ctx, u, t) {
+    const T0 = D.T(u.kind), z = run.cam.zoom, g = T0.giant;
+    const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
+    const c = u.giant && u.giant.cast;
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0 };
+    if (c) {
+      const wind = c.k < c.wind;
+      pose.move = c.m.key; pose.ph = wind ? 'wind' : 'rec'; pose.k = wind ? c.k / c.wind : Math.min(1, (c.k - c.wind) / c.rec);
+      pose.aim = { x: (c.x - u.x) * z, y: (c.y - u.y) * z };
+      if (wind && c.m.key !== 'light') giantWarn(ctx, u, c, z, t);
+    } else if (u.target && u.target.state !== 'dying') pose.aim = { x: (u.target.x - u.x) * z, y: (u.target.y - u.y) * z };
+    let alpha = 1, scl = 1;
+    if (u.state === 'dying') { const d = Math.min(1, u.dyingT / BE.DYING); alpha = 1 - d; scl = 1 - d * 0.25; }
+    const size = (u.r * 2.4 * z * GIANT_ART.battleK(st)) / GIANT_ART.stageK(st);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx(u.x), sy(u.y)); ctx.scale(scl, scl);
+    GIANT_ART.draw(ctx, sp, st, pose, size);
+    if (u._hurt > 0) { const S = u.r * 2.4 * z; ctx.globalAlpha = alpha * u._hurt * 0.4; ctx.drawImage(ENEMY_ART.glowSprite('#ffffff'), -S * 0.45, -S * 0.85, S * 0.9, S * 0.8); }
+    // Shell up: a shimmering dome over it.
+    if (u.shellUntil > run.battle.time) { const S = u.r * z; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 8); ctx.strokeStyle = '#bfffe8'; ctx.lineWidth = Math.max(2, 5 * z); ctx.beginPath(); ctx.ellipse(0, -S * 0.9, S * 1.3, S * 1.2, 0, Math.PI, Math.PI * 2); ctx.stroke(); ctx.globalAlpha *= 0.4; ctx.fillStyle = '#bfffe8'; ctx.fill(); }
+    ctx.restore();
+  }
+  /** A giant's moves on the screen: shots, slams, rings, sweeps and beams. */
+  function giantFx(ev) {
+    const u = ev.unit, m = ev.move;
+    const look = GIANT_LOOK[giantKey(u)] || {}, col = look.col || colourOf(u);
+    switch (ev.stage) {
+      case 'shot': {
+        const L = look[m.key] || {};
+        const from = { x: u.x, y: u.y - u.r * 1.7 };
+        if (ev.to) {
+          const o = ev.to, d = Math.hypot(o.x - from.x, o.y - from.y);
+          run.shots.push({ x: from.x, y: from.y, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: ev.dur, arc: (L.arc != null ? L.arc : 0.15) * d, wobble: 0, style: L.style || 'rock', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: Math.random() * 6, size: L.size || 1.6 });
+        } else if (m.kind === 'meteor') {
+          run.shots.push({ x: ev.x + 160, y: ev.y - 1100, tx: ev.x, ty: ev.y, t: 0, dur: ev.dur, arc: 0, wobble: 0, style: 'fireball', col: '#ffe08a', heavy: true, side: 'you', seed: 0, size: 3.4 });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, col: '#ffe08a', col2: '#fff2c0' });
+        } else {
+          run.shots.push({ x: from.x, y: from.y, tx: ev.x, ty: ev.y, t: 0, dur: ev.dur, arc: 280, wobble: 0, style: L.style || 'bubble', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: 0, size: L.size || 1.8 });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, col, col2: '#fff2c0' });
+        }
+        burst(from.x, from.y, L.col || col, m.key === 'light' ? 5 : 10, 120, 'spark');
+        break;
+      }
+      case 'strike': {
+        const heavy = m.key !== 'light';
+        switch (m.kind) {
+          case 'ring': ring(u.x, u.y, m.r * 1.15, col); ring(u.x, u.y, m.r * 0.7, '#ffffff'); burst(u.x, u.y, col, 20, 260, 'spark'); burst(u.x, u.y, '#c8b8a0', 10, 140, 'smoke'); break;
+          case 'slam': ring(ev.x, ev.y, m.r * 1.2, '#ffe9a0'); ring(ev.x, ev.y, m.r * 0.7, col); burst(ev.x, ev.y, '#a87a48', 18, 260, 'chip'); burst(ev.x, ev.y, '#c8b8a0', 14, 160, 'smoke'); break;
+          case 'sweep': case 'cone': run.fx.push({ kind: 'garc', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.4, max: 0.4, col: m.kind === 'cone' ? '#ffffff' : col, rainbow: giantKey(u) === 'prismarch' }); break;
+          case 'beam': run.shots.push({ x: u.x, y: u.y - u.r * 1.8, tx: ev.x, ty: ev.y, t: 0, dur: 0.5, arc: 0, wobble: 0, style: 'beam', col: '#fff2b0', heavy: true, side: 'you', seed: 0, size: 3 }); burst(ev.x, ev.y, '#ffe04a', 16, 240, 'star'); break;
+          case 'heal': ring(u.x, u.y, m.r, '#9affb0'); for (const o of ev.targets || []) burst(o.x, o.y - o.r, '#9affb0', 5, 90, 'star'); break;
+          case 'melee': case 'gulp': if (heavy && ev.targets && ev.targets[0]) ring(ev.targets[0].x, ev.targets[0].y, ev.targets[0].r * 2, col); break;
+          default: break;
+        }
+        if (heavy && m.kind !== 'throw' && m.kind !== 'barrage' && m.kind !== 'lob' && m.kind !== 'meteor') {
+          bigText(u.x, u.y - u.r * 2.6, `${m.name}!`, col, 1);
+          run.shake = Math.max(run.shake, m.kind === 'slam' || m.kind === 'ring' ? 12 : 6);
+          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
+        }
+        break;
+      }
+      case 'gulped': bigText(u.x, u.y - u.r * 2.6, 'Gulp!', '#b08aff', 1.2); if (ev.target) burst(ev.target.x, ev.target.y - ev.target.r, '#8a5aff', 14, 160, 'wisp'); break;
+      case 'shell': bigText(u.x, u.y - u.r * 2.6, 'Shell up!', '#bfffe8', 1.1); ring(u.x, u.y, u.r * 1.8, '#bfffe8'); break;
+      default: break;
+    }
+  }
+
   function drawBeast(ctx, u, t) {
+    if ((D.T(u.kind) || {}).giant && typeof GIANT_ART !== 'undefined') { drawGiant(ctx, u, t); return; }
     const sk = evolvedOwned(u.kind) ? u.kind + '*' : u.kind;
     const img = run.sprites[sk];
     if (!img) return;
@@ -2595,11 +2700,20 @@ const BATTLE = (() => {
       if (p.kind === 'ring') {
         ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1.5, 5 * z * a);
         ctx.beginPath(); ctx.ellipse(sx(p.x), sy(p.y), p.r * z * (1 - a * 0.7), p.r * z * (1 - a * 0.7) * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (p.kind === 'garc') {
+        // (1.7: a giant's sweep or cone: an arc of light swept out in front of it, fading.)
+        const X = sx(p.x), Y = sy(p.y), R = p.r * z * (1.05 - a * 0.25);
+        ctx.globalAlpha = a * 0.5; ctx.fillStyle = p.col;
+        if (p.rainbow) { const gr = ctx.createRadialGradient(X, Y, R * 0.2, X, Y, R); ['#ff5a5a', '#ffe04a', '#6ae06a', '#5ab0ff', '#b07aff'].forEach((c, i) => gr.addColorStop(0.2 + i * 0.2, c)); ctx.fillStyle = gr; }
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 6 * z * a);
+        ctx.beginPath(); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.stroke();
+        ctx.globalAlpha = 1;
       } else if (p.kind === 'marker') {
         const k = 1 - a, X = sx(p.x), Y = sy(p.y), R = p.r * z;
-        ctx.globalAlpha = 0.18 + 0.32 * k; ctx.fillStyle = '#ff3c3c';
+        ctx.globalAlpha = 0.18 + 0.32 * k; ctx.fillStyle = p.col || '#ff3c3c';
         ctx.beginPath(); ctx.ellipse(X, Y, R * k, R * k * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.65 + 0.3 * Math.sin(k * 30); ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = Math.max(1.5, 3 * z);
+        ctx.globalAlpha = 0.65 + 0.3 * Math.sin(k * 30); ctx.strokeStyle = p.col2 || '#ff5c5c'; ctx.lineWidth = Math.max(1.5, 3 * z);
         ctx.setLineDash([8 * z, 6 * z]); ctx.beginPath(); ctx.ellipse(X, Y, R, R * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       } else if (p.kind === 'text') {
@@ -3318,7 +3432,7 @@ const BATTLE = (() => {
             if (!id || !D.canBattle(id)) { box.innerHTML = ''; }
             else {
               const p = prestigeOf(id);
-              box.innerHTML = `<div class="bt-details-title">Battle${p ? ` · Prestige ${p}` : ''} · <b class="bt-mana-cost">💧 ${D.costOf(id)} mana</b> · recharges in ${D.cooldownOf(id)}s</div><div class="bt-stats">${statChips(D.beastStats(id, p))}${kindChip(D.attackKind(id, p))}</div>`;
+              box.innerHTML = `<div class="bt-details-title">Battle${p ? ` · Prestige ${p}` : ''} · <b class="bt-mana-cost">💧 ${D.costOf(id)} mana</b> · recharges in ${D.cooldownOf(id)}s</div><div class="bt-stats">${statChips(D.beastStats(id, p))}${kindChip(D.attackKind(id, p))}</div>${(D.T(id) || {}).giant && typeof GIANTS !== 'undefined' ? GIANTS.movesHtml(id, p) : ''}`;
             }
           }
         } catch (e) { console.error(e); }

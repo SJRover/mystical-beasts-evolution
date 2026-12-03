@@ -186,6 +186,8 @@ const BATTLE_DATA = (() => {
     if (LEGENDS[id]) return { ...LEGENDS[id].stats };
     const t = BEAST_TEMPLATES[id];
     if (!t) return null;
+    // (1.7: a giant's stats come from giants.js: ATK the mean of its hits, its moves on clocks of their own.)
+    if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.stats(id, prestige);
     if (t.comet && t.comet.species) return cometStats(t, prestige);
     // (1.6: a Starborn beast's stats are its own, shaped by what it is, with a point for each prestige.)
     // (Sam, 30 Nov: no prestige, and the three strongest beasts in the game, the Seraph above all.)
@@ -224,11 +226,12 @@ const BATTLE_DATA = (() => {
   }
   /** A beast's solar system ('any' for a legend, which battles in every world). */
   // (1.5: comet beasts are the comet's, and battle only in World 7.)
-  const systemOf = (id) => (LEGENDS[id] || (BEAST_TEMPLATES[id] || {}).relic ? 'any' : (BEAST_TEMPLATES[id] || {}).system === 'low_gravity' ? 'low_gravity' : (BEAST_TEMPLATES[id] || {}).system === 'comet' ? 'comet' : 'prime');
+  const systemOf = (id) => (LEGENDS[id] || (BEAST_TEMPLATES[id] || {}).relic ? 'any' : (BEAST_TEMPLATES[id] || {}).system === 'low_gravity' ? 'low_gravity' : (BEAST_TEMPLATES[id] || {}).system === 'comet' ? 'comet' : (BEAST_TEMPLATES[id] || {}).system === 'giants' ? 'giants' : 'prime');
   /** A beast's card rests this long after it is played: its tier in seconds. */
   // (1.5: a comet beast's card rests a quarter longer, to balance its strength, Sam 24 Nov.)
   const COMET_REST = 1.25;
-  const cooldownOf = (id) => { const t = T(id) || { tier: 1 }; return t.comet ? Math.round(t.tier * COMET_REST) : t.tier; };
+  // (1.7, Sam 3 Dec: a giant rests longer than any other beast, giants.js.)
+  const cooldownOf = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.cooldownOf(id); return t.comet ? Math.round(t.tier * COMET_REST) : t.tier; };
 
   /**
    * Mana (Sam, 18 Nov, like Clash Royale's elixir and Battle Cats' wallet, so the strongest cards
@@ -244,11 +247,12 @@ const BATTLE_DATA = (() => {
   // (1.5: a comet beast costs a fifth more mana, as well as resting longer, Sam 24 Nov.)
   const COMET_MANA = 1.2;
   const cometCost = (tier) => Math.round(costOfTier(tier) * COMET_MANA);
-  const costOf = (id) => { const t = T(id) || { tier: 1 }; return t.comet ? cometCost(t.tier) : costOfTier(t.tier); };
+  // (1.7, Sam 3 Dec: and costs more mana than any other.)
+  const costOf = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.costOf(id); return t.comet ? cometCost(t.tier) : costOfTier(t.tier); };
   /** A beast's stats synced down to a tier and rarity (Sync down), at prestige 0. */
   function syncStats(id, cap) {
     const t = BEAST_TEMPLATES[id];
-    if (!t) return beastStats(id, 0);
+    if (!t || t.giant) return beastStats(id, 0);
     const tier = cap.tier ? Math.min(cap.tier, t.tier) : t.tier;
     const rarity = cap.rarity && RANKS.indexOf(t.rarity) > RANKS.indexOf(cap.rarity) ? cap.rarity : t.rarity;
     const s = share(Math.max(0, tier - 1), order(id), { atk: 1, hp: 1, spd: 1, rng: 1 });
@@ -273,6 +277,7 @@ const BATTLE_DATA = (() => {
   const AREA_COMET = new Set(['onyx_wyrm', 'quasar_phoenix', 'mind_leviathan', 'singularity_dragon', 'ouroboros']);
   const areaBeast = (id) => { const t = T(id) || {}; return AREA_LOOK.test(id) || (t.system === 'low_gravity' && AREA_BODY.has((t.svgParams || {}).body)) || !!(t.comet && AREA_COMET.has(t.comet.species)); };
   function attackKind(id, prestige = 0) {
+    if ((T(id) || {}).giant) return 'giant';
     if (areaBeast(id)) return 'area';
     const s = beastStats(id, prestige);
     if (34 + 20 * Math.max(0, s.rng - 1) >= 74) return 'ranged';
@@ -395,7 +400,8 @@ const BATTLE_DATA = (() => {
   function abilityOf(id) {
     const t = T(id);
     if (!t) return null;
-    if (t.limited) return t.ability || null;
+    // (1.7: a giant's moves are its abilities; it has no special to tap.)
+    if (t.giant || t.limited) return t.ability || null;
     // (1.5: a comet beast has its own special from Tier 10, and none before.)
     if (t.comet) return t.tier >= 10 && typeof COMET !== 'undefined' ? COMET.BY_ID[t.comet.species].special : null;
     const s = beastStats(id, 0);
@@ -413,7 +419,8 @@ const BATTLE_DATA = (() => {
    * the middle, a Tier 20 about 60 (a Tier 1 was 20 and hard to see: Sam, 17 Nov).
    */
   // (1.5: comet beasts are half as big again as any other beast of their tier, Sam 24 Nov.)
-  const beastRadius = (id) => { const t = T(id) || { tier: 1 }, r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : t.starborn ? Math.round(r * 1.3) : r; };
+  // (1.7: a giant is bigger than all of them, 92 to 115, giants.js.)
+  const beastRadius = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.radiusOf(id); const r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : t.starborn ? Math.round(r * 1.3) : r; };
 
   // ------------------------------------------------------------------ enemies
   /**

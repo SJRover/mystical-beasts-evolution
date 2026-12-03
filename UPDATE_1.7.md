@@ -48,7 +48,11 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
   front, cone, chain). Damage is in attack points (1 point = 3 damage, as for every beast). Its A stat
   on cards is the mean damage of a hit over a minute of fighting.
 - **Size:** a giant's radius in battle is 92 to 115 (the biggest beast now is 90), drawn bigger still;
-  on the meadow a giant's box is never under 130 px.
+  on the meadow a giant's box is never under 130 px, and a fifth bigger than its tier's (at first
+  45% bigger, which at Tier 20 covered most of the meadow).
+- **Cost and rest (Sam, 3 Dec):** giants cost more mana and rest longer than any beast: 21 to 30 mana and
+  27 to 40 s by tier (a titan 30 and 40; the most before was 20 and 25). Giants battle in Worlds 7 up.
+- **Stats (Sam, 3 Dec):** a giant's stats are whole numbers, each rounded to the nearest.
 - **Trials (6): yes.** Three Trials at a time, each a level from Worlds 1 to 9 with a twist (Tier 8 and
   under only, no specials, one element only, three beasts, beat it in 60 s, no comet beasts...). A won
   Trial is a Trial mark and a new Trial comes. Marks unlock achievements; two titans come from them.
@@ -59,25 +63,32 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
   out its own enemies on its own clock. Stars in **vermilion and gold**. Danger marks are oni masks.
 - **World 10's unlock:** 250 stars (there are 300 in Worlds 1 to 9).
 
-## Giants roster (designs are ours; colourful, round, huge, stubby limbs, big friendly faces)
+## Giants roster (designs are ours; gaunt and scary, colourful, each a body type of its own)
 
-| Giant | Rarity | Element | Role | Light | Heavy |
-|---|---|---|---|---|---|
-| Mossback | Super Rare | Earth | wall (taunts) | belly bump, melee | flower burst ring |
-| Puddlefoot | Super Rare | Water | stomper | slap, melee | splash stomp ring |
-| Kettlebelly | Super Rare | Fire | lobber | tea splash lob | boiling geyser |
-| Gumdrop Behemoth | Ultra Rare | Light | brawler, mends itself | lick, melee | sugar slam area |
-| Lantern Lummox | Ultra Rare | Light | healer | lantern swing | glow that mends beasts |
-| Thornback | Ultra Rare | Earth | brawler (thorns) | punch | thorn sweep, front arc |
-| Cloudbelly | Legendary | Wind | sniper | gust bolt, far | thunderclap ring (stuns) |
-| Crystal Crabbus | Legendary | Cosmic | tank (stoneskin) | claw snip | pincer crush |
-| Sunflower Titan | Godly | Light | artillery | seed barrage (3 targets) | solar beam, a line |
-| Thunder Tum | Godly | Wind | drummer | fist | drum boom (hastes beasts) |
-| Moonmaw | Dark Matter | Void | devourer | bite | gulp (swallows a small foe) |
-| Galaxy Yeti | Dark Matter | Cosmic | brawler | snowball throw | avalanche slam |
-| The World Turtle | Cosmic | Earth | the ultimate wall | snap | shell quake ring (slows) |
-| Starweaver | Cosmic | Cosmic | extreme range | star needle | meteor on the farthest foe |
-| Kaleidodon | Cosmic | Deity | rainbow mammoth | tusk sweep | prism trumpet cone |
+Sam, 3 Dec, on the first round-and-cute drawings: "they all look like reskins, too cartoon like", he
+wanted them scary like Battle Cats' Nekolugas, with phases. Then on the redraw: "better, some can be
+thicker with different shape and size". So they are redrawn on one rig whose four stages are four
+postures (Little curled up hugging its knees, Young squatting on its knuckles, Grown stooped, Colossal
+towering), unfolding to strike and sinking back; and each species has a body type and size of its own.
+Every design is original: none has a cat's head or copies a Battle Cats or Clash Royale character.
+
+| Giant | Rarity | Element | Body | Role | Light | Heavy |
+|---|---|---|---|---|---|---|
+| Mournroot | Super Rare | Earth | hulking dead tree, mask, antlers | wall (taunts) | Root cudgel | Grave bloom ring |
+| Bog Wader | Super Rare | Water | gaunt, heron legs, weed over its face | stomper | Sodden slap | Flood stomp ring |
+| Cinderhusk | Super Rare | Fire | charcoal, furnace ribs, fire hair | lobber | Ember lob | Magma geyser |
+| Pallid Saint | Ultra Rare | Light | tall porcelain doll, gold kintsugi, blade halo | brawler, Gilded mend | Hook claw | Judgement slam |
+| Lampwight | Ultra Rare | Light | thin, lantern head, ragged cloak | healer | Lantern swing | Ghostlight |
+| Briarbone | Ultra Rare | Earth | bones, brambles and roses | brawler (thorns) | Thorn jab | Bramble lash |
+| Stormstilt | Legendary | Wind | stilt legs, thundercloud head | sniper | Lightning flick | Thunderclap ring |
+| Geode Crawler | Legendary | Cosmic | heavy, on all fours, crystals, six eyes | tank (stoneskin) | Shard snip | Geode crush |
+| Sunhollow | Godly | Light | broad, a hole of sunlight for a face | artillery | Sunspot barrage | Noonday ray |
+| Drumgut | Godly | Wind | pot-bellied war drum, stitched grin | drummer | Knuckle beat | War drum ring |
+| Moonmaw | Dark Matter | Void | lean, crescent maw for a head | devourer | Crescent bite | Devour |
+| Rimewraith | Dark Matter | Cosmic | yeti-bulky, fur hood, ram's horns | brawler | Comet hurl | Avalanche slam |
+| Cairn Colossus | Cosmic | Earth | the biggest, a mountain on its back | the ultimate wall, Stone sleep | Stone fist | Earthquake ring |
+| Starweaver | Cosmic | Cosmic | six thin arms, veil, one great eye | extreme range | Star needle | Falling star |
+| Prismarch | Cosmic | Deity | heroic, a prism for a face | rainbow wall | Prism sweep | Rainbow ray cone |
 | **Rumblebelly** (shop) | Godly | Earth | Sam's: rock every 3 s, long-arm slam every 10 s | rock toss | long-arm slam |
 | Daidara (W10) | Cosmic | Deity | titan | | |
 | Kintoki (Trials) | Legendary | Earth | | | |
@@ -86,7 +97,7 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
 
 ## Order of work and status
 
-- [ ] 1. Egg bank for bought eggs; the Tier 10 egg.
+- [x] 1. Egg bank for bought eggs; the Tier 10 egg.
 - [ ] 2. Giants: data (giants.js), battle moves (battle_engine.js), art and animation (giants_art.js),
       Beastopedia section and stats, the shop titan for 100,000 shards.
 - [ ] 3. The Land of the Giants: the comet's machinery generalised to "egg worlds" (game.js, field.js).
@@ -96,3 +107,21 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
 - [ ] 6. play-1.6.html, release notes, checks.
 
 ## Log
+
+- **3 Dec, step 1 done (1ec44f9).** Root cause: a bought egg went to the meadow, past the meadow's
+  5-crate limit into the 5-slot queue, and past that it was simply dropped after the shards had gone.
+  Now every bought egg goes into the egg bank (state.cometEggBank, and state.cometEggBank10 for the
+  Tier 10 egg) and dropBankedEggs() lets one fall whenever the meadow has room. The same audit found
+  eggs and crates lost in three more places, all fixed by unopenedOnField() and putBackUnopened():
+  warping to another world, entering the Beast Hub, and closing the app (the save keeps a fieldStash).
+  Ultimate Crates go back to the Ultimate count and battle crates to the battle queue. Tested
+  headless: 15 egg taps and 2 Tier 10 taps spent exactly 11,800 shards and all 17 eggs hatched (two
+  at Tier 10); warp, hub and reload all gave everything back; no errors.
+- **3 Dec, step 2 under way.** giants.js (the fifteen species, Rumblebelly, moves, stats, shop card,
+  Beastopedia section), battle_engine.js (giantTick: wind-up, strike, recovery for each move kind),
+  battle.js (giant drawing, ground warnings for heavy moves, each move's effects), giants_art.js. Sam
+  saw the first drawings and asked for scary, then for thicker and more varied, and both are done (see
+  the roster). Tested headless: a World 7 battle with six giants (heavy moves telegraphed, Rumblebelly's
+  long-arm slam landing, no errors); buying Rumblebelly (123,456 shards to 23,456 through the confirm,
+  on the meadow, kept over a reload); the Beastopedia's giant section (16 cards, unknown ones dark).
+  Sunhollow's heavy was renamed Noonday ray, as Solar flare is already a boss move and a special.

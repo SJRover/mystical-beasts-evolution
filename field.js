@@ -34,7 +34,7 @@ const FIELD = (() => {
     if (!motions.has(type)) {
       const t = BEAST_TEMPLATES[type];
       // (1.5: a comet beast moves the way its species does: walking, flying, floating or swimming.)
-      let m = t && t.limited ? 'walk' : t && t.comet && typeof COMET !== 'undefined' ? (COMET.BY_ID[t.comet.species] || {}).motion || 'walk' : ART.motion(type);
+      let m = t && (t.limited || t.giant) ? 'walk' : t && t.comet && typeof COMET !== 'undefined' ? (COMET.BY_ID[t.comet.species] || {}).motion || 'walk' : ART.motion(type);
       if (t && t.system === 'low_gravity' && m === 'walk') m = 'float';
       motions.set(type, m);
     }
@@ -71,16 +71,18 @@ const FIELD = (() => {
     const px = size * 1.25 * DPR() * 1.35; // room to zoom in before it softens
     // 1.5: a comet beast is drawn live from its artwork (comet_art.js), so it moves: legs, wings,
     // tails, its colours shifting, a Cosmic one's stars circling (animate() below redraws it).
-    if (t && ((t.comet && typeof COMET_ART !== 'undefined') || (t.limited && typeof LIMITED !== 'undefined')) && !infected) {
+    if (t && ((t.comet && typeof COMET_ART !== 'undefined') || (t.giant && typeof GIANT_ART !== 'undefined') || (t.limited && typeof LIMITED !== 'undefined')) && !infected) {
       const cv = document.createElement('canvas');
       cv.className = 'beast-img comet-live';
       // (Sam, 24 Nov: the comet was much laggier than the other worlds. Its canvases are now drawn at
       // the size shown, no bigger than 300, eight times a second at most, off screen not at all,
       // and no more than a few in one frame: see animate().)
-      const n = Math.min(300, Math.round(size * 1.25 * DPR()));
+      const n = Math.min(t.giant ? 440 : 300, Math.round(size * 1.25 * DPR())); // (a giant is big enough to need more)
       cv.width = cv.height = n;
       sprite.appendChild(cv);
-      container._comet = { cv, g: cv.getContext('2d'), px: n, species: t.comet ? t.comet.species : null, stage: t.comet ? t.comet.stage : 0, limited: t.limited ? id : null, glow: t.limited ? 'rgba(220,232,245,0.7)' : (RARITIES[t.rarity] || {}).glow || 'rgba(255,255,255,0.5)', next: Math.random() / 10, vis: true };
+      // (1.7: a giant is drawn from giants_art.js; a titan glows gold, not the limited beasts' silver.)
+      const giant = t.giant && typeof GIANT_ART !== 'undefined' ? { sp: t.giant.titan ? id : t.giant.species, st: t.giant.titan ? 4 : t.giant.stage } : null;
+      container._comet = { cv, g: cv.getContext('2d'), px: n, species: t.comet ? t.comet.species : null, stage: t.comet ? t.comet.stage : 0, giant, limited: t.limited && !giant ? id : null, glow: t.titan ? 'rgba(255,214,120,0.75)' : t.limited ? 'rgba(220,232,245,0.7)' : (RARITIES[t.rarity] || {}).glow || 'rgba(255,255,255,0.5)', next: Math.random() / 10, vis: true };
       watchComet(cv, container._comet);
       drawComet(container._comet, Math.random() * 10, 0);
       const auraNow2 = ART.cached('aura', id, evolved, infected, px * 1.2);
@@ -152,7 +154,8 @@ const FIELD = (() => {
     gr.addColorStop(0, c.glow); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalAlpha = 0.45; g.fillStyle = gr; g.fillRect(0, 0, px, px); g.globalAlpha = 1;
     g.translate(px / 2, px * 0.9);
-    if (c.limited) LIMITED.draw(g, c.limited, { t, walk }, px * 0.62);
+    if (c.giant) GIANT_ART.draw(g, c.giant.sp, c.giant.st, { t, walk }, px * 0.7 * GIANT_ART.fit(c.giant.st));
+    else if (c.limited) LIMITED.draw(g, c.limited, { t, walk }, px * 0.62);
     else COMET_ART.draw(g, c.species, c.stage, { t, walk }, px * 0.6 * (COMET_ART.grow ? COMET_ART.grow(c.stage, 1) : 1));
   }
 

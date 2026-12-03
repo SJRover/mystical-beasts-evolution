@@ -3061,6 +3061,27 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .limited-card.limited-shadow .beastopedia-card-icon svg { filter: brightness(0) opacity(0.4); }
 .limited-badge { padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #8a96a8, #ffffff, #8a96a8); color: #1a2232; font: 800 7px "Outfit", sans-serif; letter-spacing: 1px; }
 .limited-how { font: 600 7px/1.2 "Outfit", sans-serif; color: #c8d2de; text-align: center; margin-top: 2px; }
+/* 1.7: the Giants: warm coral into teal, like their colours; Rumblebelly's card in the shop. */
+.giant-section-head { margin: 15px 0 5px; padding: 10px 14px; background: linear-gradient(90deg, rgba(255,138,92,0.2), rgba(90,216,200,0.08)); border: 1px solid rgba(255,170,120,0.5); border-radius: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+.giant-section-head > div { display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: "Outfit", sans-serif; }
+.giant-section-head .comet-count { font-size: 11px; color: var(--color-text-dim); background: rgba(255,255,255,0.07); padding: 2px 8px; border-radius: 20px; font-family: monospace; }
+.giant-dot { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle, #fff2c0, #ff8a5c 55%, #5ad8c8); box-shadow: 0 0 8px #ff8a5c, 0 0 14px rgba(90,216,200,0.5); }
+.giant-card { border-color: rgba(255,170,120,0.45) !important; background: radial-gradient(circle at 50% 40%, rgba(255,138,92,0.12), rgba(90,216,200,0.03) 70%) !important; }
+.giant-card .comet-shadow svg { filter: brightness(0) opacity(0.35); }
+.giant-card .comet-card-tier { color: #ffb08a; }
+.giant-shop-card { border-color: rgba(255,170,120,0.6); background: linear-gradient(135deg, rgba(255,138,92,0.16), rgba(90,216,200,0.08)); }
+.giant-shop-card .shop-card-icon { flex: 0 0 auto; width: 60px; height: 60px; overflow: visible; }
+.giant-shop-card .shop-card-icon svg { width: 100%; height: 100%; display: block; }
+.giant-tag { display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #ff8a5c, #ffd08a, #5ad8c8); color: #2a1a12; font: 800 8px "Outfit", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.giant-moves { display: grid; gap: 4px; margin-top: 6px; }
+.giant-move { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 9px; background: rgba(255,255,255,0.05); font: 700 11px "Outfit", sans-serif; color: #f2e8e0; }
+.giant-move.heavy { background: rgba(255,138,92,0.12); }
+.giant-move.third { background: rgba(90,216,200,0.12); }
+.gm-key { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #ffb08a; }
+.giant-move.third .gm-key { color: #8ae8d8; }
+.gm-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-dmg { color: #ffd08a; white-space: nowrap; }
+.gm-every { color: #bfe0ff; white-space: nowrap; }
 .limited-reward { display: flex; gap: 10px; align-items: center; padding: 10px; margin: 4px 0 8px; border-radius: 14px; background: rgba(220,232,245,0.08); border: 1px solid rgba(220,232,245,0.3); }
 .limited-reward .limited-pic { width: 70px; height: 70px; flex: none; }
 .limited-reward .limited-pic svg { width: 100%; height: 100%; }
