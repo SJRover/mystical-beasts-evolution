@@ -473,6 +473,9 @@ function saveGame() {
     starborn: state.starborn || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
+    // 1.7: Tier 10 eggs waiting, and what lies unopened on the meadow now (put back on load).
+    cometEggBank10: state.cometEggBank10 || 0,
+    fieldStash: state.inBeastHub ? null : unopenedOnField(true),
     cometUnlocked: !!state.cometUnlocked,
     shardIncubator: state.shardIncubator || null,
     shardFeedAt: state.shardFeedAt || 0,
@@ -561,6 +564,7 @@ function loadGame() {
     state.starborn = saveData.starborn || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
+    state.cometEggBank10 = saveData.cometEggBank10 || 0;
     state.cometUnlocked = !!saveData.cometUnlocked;
     state.shardIncubator = saveData.shardIncubator && typeof saveData.shardIncubator === 'object' ? saveData.shardIncubator : null;
     state.shardFeedAt = saveData.shardFeedAt || 0;
@@ -585,6 +589,8 @@ function loadGame() {
     state.maxTimeSeen = saveData.maxTimeSeen || 0;
     state.isTutorialCompleted = typeof saveData.isTutorialCompleted !== 'undefined' ? saveData.isTutorialCompleted : false;
     state.battle = saveData.battle || null;
+    // (1.7: eggs and crates that lay unopened on the meadow at the last save, put back where they came from.)
+    putBackUnopened(saveData.fieldStash);
 
     // Map Prime System
     if (saveData.primeSystem) {
@@ -1274,7 +1280,7 @@ function fieldHasRoom() {
   return state.beastsOnField.length + cratesOnField() < maxCap;
 }
 
-function spawnCrateOnField() {
+function spawnCrateOnField(opts = {}) {
   // 1.3: never more than MAX_FIELD_CRATES on the field, whatever asks; any extra waits in the queue.
   if (cratesOnField() >= MAX_FIELD_CRATES) {
     if (crateQueue < 5) crateQueue++;
@@ -1304,6 +1310,7 @@ function spawnCrateOnField() {
   const cometEgg = typeof COMET !== 'undefined' && COMET.inComet();
   if (cometEgg) container.classList.add('comet-egg');
   container.innerHTML = cometEgg ? COMET.eggSvg() : ART.crate(false); // 1.3; 1.5 an egg on the comet
+  if (cometEgg && opts.tier10) { container.dataset.tier10 = '1'; container.classList.add('egg-10'); container.innerHTML = COMET.egg10Svg(); }
 
   playground.appendChild(container);
 
@@ -1390,11 +1397,12 @@ function openCrate(crateId, x, y) {
 
   const dom = document.getElementById(crateId);
   if (!dom) return;
+  const tier10 = dom.dataset.tier10 === '1';
 
   dom.remove();
 
   // 1.5: on the comet, an egg hatches a comet beast (no shadow breeds, no plague).
-  if (typeof COMET !== 'undefined' && COMET.inComet()) { hatchCometEgg(x, y); return; }
+  if (typeof COMET !== 'undefined' && COMET.inComet()) { hatchCometEgg(x, y, tier10 ? 10 : 0); return; }
 
   // Shadow enemy spawn check (Biome 6+)
   if (state.prestigeLevel >= 5) {
@@ -2065,6 +2073,46 @@ window.addEventListener('touchmove', (e) => {
 });
 
 // 1-second clock loop
+/**
+ * Comet eggs won elsewhere, bought, or put back fall on the comet's meadow, one at a time, as room
+ * allows. (Sam, 24 Nov: with automatic drops off they wait in the delivery queue instead, to be dropped
+ * with the crate button like any other.) 1.7: a Tier 10 egg first, and only ever onto the meadow.
+ */
+function dropBankedEggs() {
+  if (typeof COMET === 'undefined' || !COMET.inComet() || state.inBeastHub) return;
+  if (state.cometEggBank10 > 0 && cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state.cometEggBank10--; spawnCrateOnField({ tier10: true }); return; }
+  if (!(state.cometEggBank > 0)) return;
+  if (state.autoCrateDrops) { if (cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state.cometEggBank--; spawnCrateOnField(); } }
+  else if (crateQueue < 5) { state.cometEggBank--; crateQueue++; updateCrateQueueBadge(); }
+}
+
+/**
+ * 1.7: what lies unopened on the meadow goes back where it came from instead of being lost: comet eggs
+ * to the egg bank, a crate won in battle to the battle queue, an Ultimate Crate to your count. Warping
+ * to another world and opening the Beast Hub used to delete them, bought ones included, and so did
+ * closing the app. With `queue`, an egg world's delivery queue goes back to the bank too.
+ */
+function unopenedOnField(queue = false) {
+  const out = { eggs: 0, eggs10: 0, battle: [], ultimate: 0 };
+  const eggWorld = state.currentSolarSystem === 'comet';
+  document.querySelectorAll('#beast-playground .crate-container').forEach((c) => {
+    if (c.id.startsWith('premium-crate-')) {
+      if (c.getAttribute('data-bought') === '1') out.ultimate++;
+      else { const cap = Number(c.getAttribute('data-max-tier')) || 20, min = Number(c.getAttribute('data-comet-min')) || 0; out.battle.push(min ? { cap, cometMin: min } : cap); }
+    } else if (eggWorld) { if (c.dataset.tier10 === '1') out.eggs10++; else out.eggs++; }
+  });
+  if (queue && eggWorld) out.eggs += crateQueue;
+  return out;
+}
+function putBackUnopened(o) {
+  if (!o) return;
+  state.cometEggBank = (state.cometEggBank || 0) + (o.eggs || 0);
+  state.cometEggBank10 = (state.cometEggBank10 || 0) + (o.eggs10 || 0);
+  if (o.battle && o.battle.length) { state.battle = state.battle || {}; state.battle.crates = state.battle.crates || []; state.battle.crates.unshift(...o.battle); }
+  state.premiumCratesCount = (state.premiumCratesCount || 0) + (o.ultimate || 0);
+  if (typeof updatePremiumCratesDisplay === 'function') updatePremiumCratesDisplay();
+}
+
 let lastTickAt = 0;
 function tickGameSeconds() {
   state.maxTimeSeen = Math.max(state.maxTimeSeen || 0, Date.now());
@@ -2073,10 +2121,7 @@ function tickGameSeconds() {
     // Comet eggs won elsewhere fall on the comet's meadow, as room allows.
     // (Sam, 24 Nov: with automatic drops off they still fell; now they wait in the delivery queue
     // instead, to be dropped with the crate button like any other.)
-    if (state.cometEggBank > 0 && COMET.inComet() && !state.inBeastHub) {
-      if (state.autoCrateDrops) { if (cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state.cometEggBank--; spawnCrateOnField(); } }
-      else if (crateQueue < 5) { state.cometEggBank--; crateQueue++; updateCrateQueueBadge(); }
-    }
+    dropBankedEggs();
     // The comet's achievements, every few seconds.
     if (typeof BATTLE !== 'undefined' && BATTLE.checkCometAch && !((state._cometAchAt || 0) > Date.now())) { state._cometAchAt = Date.now() + 4000; BATTLE.checkCometAch(); }
   }
@@ -3500,14 +3545,26 @@ function renderShop() {
   // 1.5: the comet sells no beasts, only eggs, and only for shards (Sam, 24 Nov: eggs for essence
   // came too easily and made shards pointless; essence buys the comet's prestige, and since 1.6 its
   // upgrades cost shards too).
+  // 1.7 (Sam, 3 Dec: tapped again and again, the egg button took the shards but past the field's
+  // limit no egg came): a bought egg goes into the comet's egg bank and falls as soon as there is room,
+  // so none is lost and there is no limit. And a Tier 10 egg, for 5,000 shards.
   if (currentSys === 'comet' && typeof COMET !== 'undefined') {
-    for (const [label, price, can, buy] of [
-      [`${COMET.shardSvg()} ${COMET.SHARDS_PER_EGG}`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
+    const waiting = (n) => (n > 0 ? ` · <b>${n}</b> waiting to fall` : '');
+    for (const [name, desc, icon, price, bank] of [
+      ['Comet Egg', 'Hatches a comet beast: Super Rare to, very rarely, Cosmic.', COMET.eggSvg(), COMET.SHARDS_PER_EGG, 'cometEggBank'],
+      ['Tier 10 Comet Egg', 'Hatches a Tier 10 comet beast, as rare as any comet egg\'s.', COMET.egg10Svg(), COMET.SHARDS_PER_EGG10, 'cometEggBank10'],
     ]) {
       const card = document.createElement('div');
       card.className = 'shop-card comet-egg-card';
-      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${COMET.eggSvg()}</div><div class="shop-card-info"><div class="shop-card-name">Comet Egg</div><div class="shop-card-desc">Hatches a comet beast: Super Rare to, very rarely, Cosmic.</div><div class="shop-card-meta">${COMET.shardSvg()} You have ${formatNumber(state.cometShards || 0)} shards</div></div><button class="shop-buy-btn" data-cost="${price}" data-shards="1" ${can ? '' : 'disabled'}>${label}</button>`;
-      onTap(card.querySelector('button'), () => { if ((state.cometShards || 0) < price) return; buy(); spawnCrateOnField(); if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
+      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${icon}</div><div class="shop-card-info"><div class="shop-card-name">${name}</div><div class="shop-card-desc">${desc}</div><div class="shop-card-meta">${COMET.shardSvg()}<span>You have ${formatNumber(state.cometShards || 0)} shards${waiting(state[bank] || 0)}</span></div></div><button class="shop-buy-btn" data-cost="${price}" data-shards="1" ${(state.cometShards || 0) >= price ? '' : 'disabled'}>${COMET.shardSvg()} ${formatNumber(price)}</button>`;
+      onTap(card.querySelector('button'), () => {
+        if ((state.cometShards || 0) < price) return;
+        state.cometShards -= price;
+        state[bank] = (state[bank] || 0) + 1;
+        dropBankedEggs();
+        if (audio) audio.playClick();
+        saveGame(); renderShop(); updateHUD();
+      });
       beastList.appendChild(card);
     }
   }
@@ -4444,6 +4501,10 @@ function warpToSolarSystem(systemId) {
 
   if (audio) audio.playClick();
 
+  // (1.7: nothing unopened is lost by warping: eggs back to the bank, crates back to their queues.)
+  putBackUnopened(unopenedOnField(true));
+  if (state.currentSolarSystem === 'comet') crateQueue = 0;
+
   // 1. Serialize active environment progress to state.[primeSystem|lowGravitySystem]
   const savedBeasts = state.beastsOnField.map(b => ({
     type: b.type,
@@ -4559,7 +4620,9 @@ function cometAscend() {
   // The meadow and its cocoons start again. Eggs still lying unopened go back to fall again (a golden
   // premium egg stays where it is, to be opened); the upgrades, bought with shards, stay.
   const eggs = document.querySelectorAll('#beast-playground .crate-container:not(.premium-egg)');
-  state.cometEggBank = (state.cometEggBank || 0) + eggs.length;
+  const tens = [...eggs].filter((c) => c.dataset.tier10 === '1').length;
+  state.cometEggBank = (state.cometEggBank || 0) + eggs.length - tens;
+  state.cometEggBank10 = (state.cometEggBank10 || 0) + tens;
   eggs.forEach((c) => c.remove());
   state.beastsOnField.forEach((b) => { if (b.dom) b.dom.remove(); });
   state.beastsOnField = [];
@@ -5503,8 +5566,8 @@ function rarityHtml(rarity) {
   const n = (RARITIES[rarity] || {}).name || rarity;
   return rarity === 'COSMIC' ? `<span class="rarity-shine cosmic-shine">${n}</span>` : rarity === 'LIMITED' ? `<span class="rarity-shine limited-shine">${n}</span>` : n;
 }
-function hatchCometEgg(x, y) {
-  const id = COMET.hatch();
+function hatchCometEgg(x, y, tier = 0) {
+  const id = tier ? COMET.hatchAt(tier) : COMET.hatch();
   const t = BEAST_TEMPLATES[id];
   noteCometGrown(id);
   spawnBeastOnField(id, x, y, false, false);
@@ -5966,6 +6029,9 @@ function toggleBeastHub(enter) {
   
   if (audio) audio.playClick();
   
+  // (1.7: unopened eggs and crates on the meadow go back to their bank or queue, not lost.)
+  if (enter) putBackUnopened(unopenedOnField());
+
   // Save current state first
   saveGame();
   
