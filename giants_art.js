@@ -14,7 +14,8 @@
  * Drawn facing you, feet at (0, 0), about 100 tall when Colossal and standing. pose: t (time), walk
  * (distance walked), move ('light', 'heavy', 'third'), ph ('wind' or 'rec', the recovery after the
  * blow), k (0 to 1 through that phase), aim (in pixels, x right and y down; up the screen is towards
- * the enemy).
+ * the enemy); moving (on its way, in battle: the Dusk Courser gallops), lift (how high it is off the
+ * ground, in pixels: its shadow stays down), ghost (a fading copy trailing a leap: no shadow).
  *
  * GIANT_ART.draw(ctx, id, stage, pose, size): size is how many pixels a Colossal one stands.
  */
@@ -163,13 +164,22 @@ const GIANT_ART = (() => {
     ctx.globalAlpha = 1 - k; ell(ctx, x, y + k * k * len, 0.65, 0.95, col, LW * 0.4); ctx.globalAlpha = 1;
   }
 
+  /** An ellipse traced the same way round as capsule(), so that both can be one shape in one path. */
+  function ellP(ctx, x, y, rx, ry, rot = 0) {
+    rx = Math.max(0.05, rx); ry = Math.max(0.05, ry);
+    ctx.moveTo(x + Math.cos(rot) * rx, y + Math.sin(rot) * rx);
+    ctx.ellipse(x, y, rx, ry, rot, TAU, 0, true);
+  }
   /**
-   * A big hand at the wrist w, pointing along dir: a palm and long fingers. o: size, col, shade, curl
-   * (0 open, 1 a fist), spread, claw (tip colour), n (fingers), finger (length), sd (which hand).
+   * A big hand at the wrist w, pointing along dir, as shapes: a palm, long fingers and a thumb (caps,
+   * capsules; ells, ellipses), and its claws. o: size, curl (0 open, 1 a fist), spread, claw (their
+   * colour), n (fingers), finger (length), sd (which hand).
    */
-  function hand(ctx, w, dir, o) {
+  function handGeom(w, dir, o) {
     const s = o.size, sd = o.sd || 1, n = o.n || 4, curl = o.curl || 0, spread = o.spread == null ? 0.55 : o.spread;
-    ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(Math.atan2(dir.y, dir.x));
+    const an = Math.atan2(dir.y, dir.x), ca = Math.cos(an), sa = Math.sin(an);
+    const W = (x, y) => P(w.x + x * ca - y * sa, w.y + x * sa + y * ca);
+    const g = { caps: [], ells: [[W(s * 0.3, 0), s * 0.42, s * 0.37, an]], claws: [] };
     for (let i = 0; i < n; i++) {
       const f = n === 1 ? 0 : i / (n - 1) - 0.5;
       const base = P(s * 0.55, f * s * 0.62);
@@ -178,29 +188,49 @@ const GIANT_ART = (() => {
       const mid = P(base.x + Math.cos(ang) * len * 0.5, base.y + Math.sin(ang) * len * 0.5);
       const a2 = ang + curl * 1.7 * sd, l2 = len * 0.5 * (1 - curl * 0.35);
       const tip = P(mid.x + Math.cos(a2) * l2, mid.y + Math.sin(a2) * l2);
-      limb(ctx, [base, mid, tip], [s * 0.12, s * 0.1, s * 0.07], o.col, o.shade);
-      if (o.claw) {
-        const ta = Math.atan2(tip.y - mid.y, tip.x - mid.x);
-        blob(ctx, () => { ctx.moveTo(tip.x + Math.cos(ta + 1.6) * s * 0.065, tip.y + Math.sin(ta + 1.6) * s * 0.065); ctx.lineTo(tip.x + Math.cos(ta) * s * 0.3, tip.y + Math.sin(ta) * s * 0.3); ctx.lineTo(tip.x + Math.cos(ta - 1.6) * s * 0.065, tip.y + Math.sin(ta - 1.6) * s * 0.065); ctx.closePath(); }, o.claw, null, 0, LW * 0.6);
-      }
+      g.caps.push([W(base.x, base.y), W(mid.x, mid.y), s * 0.12, s * 0.1], [W(mid.x, mid.y), W(tip.x, tip.y), s * 0.1, s * 0.07]);
+      if (o.claw) { const ta = a2; g.claws.push({ tri: [W(tip.x + Math.cos(ta + 1.6) * s * 0.07, tip.y + Math.sin(ta + 1.6) * s * 0.07), W(tip.x + Math.cos(ta) * s * 0.3, tip.y + Math.sin(ta) * s * 0.3), W(tip.x + Math.cos(ta - 1.6) * s * 0.07, tip.y + Math.sin(ta - 1.6) * s * 0.07)] }); }
     }
     // the thumb, on the palm's side
-    limb(ctx, [P(s * 0.15, sd * s * 0.28), P(s * 0.42, sd * s * 0.55), P(s * 0.62 + curl * 0.1 * s, sd * s * (0.62 - curl * 0.3))], [s * 0.12, s * 0.1, s * 0.075], o.col, o.shade);
-    blob(ctx, () => ctx.ellipse(s * 0.3, 0, s * 0.42, s * 0.37, 0, 0, TAU), o.col, o.shade, s * 0.12);
-    ctx.restore();
+    const t0 = W(s * 0.15, sd * s * 0.28), t1 = W(s * 0.42, sd * s * 0.55), t2 = W(s * 0.62 + curl * 0.1 * s, sd * s * (0.62 - curl * 0.3));
+    g.caps.push([t0, t1, s * 0.12, s * 0.1], [t1, t2, s * 0.1, s * 0.075]);
+    return g;
   }
-  /** A long bony foot where it touches the ground at g, its toes splayed. */
-  function foot(ctx, g, sd, o) {
-    const s = o.size, n = o.toes || 3;
-    limb(ctx, [P(g.x, g.y - s * 0.55), P(g.x + sd * s * 0.1, g.y - s * 0.14)], [s * 0.24, s * 0.28], o.col, o.shade);
+  /** A long bony foot where it touches the ground at g0, its toes splayed, as shapes. */
+  function footGeom(g0, sd, o) {
+    const s = o.size, n = o.toes || 3, g = { caps: [[P(g0.x, g0.y - s * 0.55), P(g0.x + sd * s * 0.1, g0.y - s * 0.14), s * 0.24, s * 0.28]], ells: [], claws: [] };
     for (let i = 0; i < n; i++) {
       const f = n === 1 ? 0 : i / (n - 1) - 0.5;
-      const b = P(g.x + sd * s * 0.1 + f * s * 0.42, g.y - s * 0.14);
-      const tip = P(b.x + f * s * 0.55 + sd * s * 0.12, g.y - s * 0.03);
-      limb(ctx, [b, tip], [s * 0.12, s * 0.085], o.col, o.shade);
-      if (o.claw) ell(ctx, tip.x + f * s * 0.1, tip.y, s * 0.07, s * 0.05, o.claw, LW * 0.5);
+      const b = P(g0.x + sd * s * 0.1 + f * s * 0.42, g0.y - s * 0.14);
+      const tip = P(b.x + f * s * 0.55 + sd * s * 0.12, g0.y - s * 0.03);
+      g.caps.push([b, tip, s * 0.12, s * 0.085]);
+      if (o.claw) g.claws.push({ ell: [tip.x + f * s * 0.12 + sd * s * 0.04, tip.y, s * 0.08, s * 0.055] });
     }
+    return g;
   }
+  const geomPath = (ctx, g) => { for (const [a, b, wa, wb] of g.caps) capsule(ctx, a, b, wa, wb); for (const [c, rx, ry, rot] of g.ells) ellP(ctx, c.x, c.y, rx, ry, rot); };
+  const clawParts = (ctx, g, col) => (col ? g.claws.map((q) => ({ col, path: q.tri ? () => { ctx.moveTo(q.tri[0].x, q.tri[0].y); ctx.lineTo(q.tri[1].x, q.tri[1].y); ctx.lineTo(q.tri[2].x, q.tri[2].y); ctx.closePath(); } : () => ellP(ctx, ...q.ell) })) : []);
+  /**
+   * Shapes drawn as one skin: the ink round the whole of them first, then the shade, then each one lit
+   * in its own colour inside the whole, so where they join there is no line and no shadow. parts:
+   * [{ path, col, o (how far its light is shifted) }], every path traced anticlockwise. under: shapes
+   * filled first, with their roots hidden under the skin (claws).
+   */
+  function skin(ctx, parts, shade, under = []) {
+    const all = () => { for (const q of parts) q.path(); };
+    ctx.lineWidth = LW * 2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); all(); for (const u of under) u.path(); ctx.stroke();
+    for (const u of under) { ctx.beginPath(); u.path(); ctx.fillStyle = u.col; ctx.fill(); }
+    if (!shade) { for (const q of parts) { ctx.beginPath(); q.path(); ctx.fillStyle = q.col; ctx.fill(); } return; }
+    ctx.beginPath(); all(); ctx.fillStyle = shade; ctx.fill();
+    ctx.save(); ctx.beginPath(); all(); ctx.clip();
+    for (const q of parts) { const o = q.o || 1.4; ctx.save(); ctx.translate(-o, -o * 0.75); ctx.beginPath(); q.path(); ctx.fillStyle = q.col; ctx.fill(); ctx.restore(); }
+    ctx.restore();
+  }
+  /** Everything but these circles (where a limb joins the body, its own outline is left out). */
+  function clipOut(ctx, circles) { ctx.beginPath(); ctx.rect(-1e4, -1e4, 2e4, 2e4); for (const [x, y, r] of circles) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } ctx.clip('evenodd'); }
+  /** A hand on its own (the Starweaver's extra arms). */
+  function hand(ctx, w, dir, o) { const g = handGeom(w, dir, o); skin(ctx, [{ col: o.col, path: () => geomPath(ctx, g), o: o.size * 0.1 }], o.shade, clawParts(ctx, g, o.claw)); }
   /** Two hollow sockets with a pinpoint of light in each, looking towards the aim, now and then going out. */
   function sockets(ctx, J, A, x, y, r, gap, o = {}) {
     const t = A.t || 0, off = (t * 0.8 + (o.seed || 0)) % 5.1 < 0.12;
@@ -301,6 +331,23 @@ const GIANT_ART = (() => {
     needle(J, p, M) { const i = J.side > 0 ? 1 : 0, sh = J.sh[i]; J.handT[i] = mixP(mixP(J.handT[i], P(sh.x + J.side * 2, sh.y - J.R * 0.4), M.w), P(sh.x + J.dir.x * J.R, sh.y + J.dir.y * J.R), M.s); J.curl[i] = 0; if (M.wind && M.k > 0.3) J.hold = { i, kind: J.S.hold || 'spark' }; J.charge = M.w * 0.7; },
     // Both arms wide, then the hands crushed together on the target.
     crush(J, p, M) { for (const k of [0, 1]) { const sd = k ? 1 : -1; J.handT[k] = mixP(mixP(J.handT[k], P(J.sh[k].x + sd * J.R * 0.85, J.sh[k].y - J.R * 0.35), M.w), P(J.shC.x + J.dir.x * J.R * 0.85 + sd * 3.5, J.shC.y + J.dir.y * J.R * 0.85), M.s); J.curl[k] = M.s > 0.3 ? 0.9 : 0; } J.mouth = M.w * 0.9 + M.s * 0.3; },
+    // Crouched low, paws planted; then up into the air, claws spread over its head and jaws wide; then
+    // down on its target, paws first (the Dusk Courser). Its body rises off the ground in draw().
+    pounce(J, p, M) {
+      const R = J.R, air = M.wind && M.k >= 0.4 ? ease(Math.min(1, (M.k - 0.4) / 0.35)) : 0;
+      for (const k of [0, 1]) {
+        const sd = k ? 1 : -1, sh = J.sh[k];
+        const plant = P(sh.x + sd * 9, -1.2), up = P(sh.x + sd * R * 0.42 + J.dir.x * R * 0.2, sh.y - R * 0.72), down = P(sh.x + sd * 5 + J.dir.x * R * 0.25, -1.2);
+        if (M.wind) J.handT[k] = M.k < 0.4 ? mixP(J.handT[k], plant, ease(M.k / 0.4)) : mixP(plant, up, air);
+        else J.handT[k] = mixP(down, J.handT[k], ease(Math.min(1, M.k * 1.3)));
+        J.curl[k] = air > 0.2 ? 0 : 0.25;
+        J.footT[k] = P(J.footT[k].x, J.footT[k].y - J.legs * 0.12 * air);
+      }
+      J.head = P(J.head.x + J.dir.x * 3 * air, J.head.y - 7 * air);
+      J.mouth = M.wind ? (M.k < 0.4 ? (0.35 * M.k) / 0.4 : 0.35 + 0.95 * air) : 1.3 * (1 - ease(Math.min(1, M.k * 1.2)));
+      J.charge = M.wind ? Math.min(1, M.k * 1.4) : M.s;
+      J.air = air;
+    },
     // Hands clutching its head as its face fills with light, then shots spat out.
     barrage(J, p, M) { J.charge = Math.max(M.w, M.s); J.mouth = M.w * 0.5 + M.s; J.head = P(J.head.x + Math.sin(M.k * 50) * 1.2 * M.s, J.head.y - 2 * M.w + 2 * M.s); for (const k of [0, 1]) { const sd = k ? 1 : -1; J.handT[k] = mixP(J.handT[k], P(J.head.x + sd * p.headR * 1.7, J.head.y + p.headR * 0.5), M.w * 0.8); J.curl[k] = 0.3; } },
   };
@@ -316,21 +363,30 @@ const GIANT_ART = (() => {
       const rise = key === 'light' ? RISE[st - 1] * 0.45 : RISE[st - 1];
       c = Math.max(S.minC || 0, c * (1 - rise * Math.max(M.w, M.s * 0.85))) + (key === 'light' ? 0.03 : 0.1) * M.s;
     }
+    // (A pounce: down into a crouch, stretched out in the air, landing low and rising again.)
+    if (mv === 'pounce') {
+      const c0 = Math.max(CROUCH[st - 1], S.minC || 0);
+      c = M.wind ? (M.k < 0.4 ? lerp(c0, 0.58, ease(M.k / 0.4)) : lerp(0.58, 0.04, ease(Math.min(1, (M.k - 0.4) / 0.3)))) : lerp(0.52, c0, ease(Math.min(1, M.k * 1.5)));
+    }
     c = clamp(c, 0, 1);
     const legs = p.thigh + p.shin, R = p.upper + p.fore;
-    const ph = (A.walk || 0) * 0.05 * (22 / p.shin) + seed, step = M ? 0 : 1;
+    // (Galloping, S.gallop radians a second: the body bounds up and down, the forepaws and then the
+    // hind feet leave the ground in turn.)
+    const gal = S.gallop && A.moving && !M ? 1 : 0, gk = t * (S.gallop || 0) + seed, rise = gal * Math.sin(gk);
+    const ph = (A.walk || 0) * 0.05 * (22 / p.shin) + seed, step = M || gal ? 0 : 1;
     const amp = p.shin * 0.2 * (1 - c * 0.6) * step, sw = Math.sin(ph), sway = sw * 1.1 * step;
     const breath = Math.sin(t * 1.6 + seed) * 0.6;
     const hug = smooth(0.62, 0.95, c);
-    const pelvis = P(sway, -(p.foot * 0.55 + legs * lerp(0.95, 0.28, c)) - Math.abs(Math.cos(ph)) * 0.6 * step);
+    const pelvis = P(sway, -(p.foot * 0.55 + legs * lerp(0.95, 0.28, c)) - Math.abs(Math.cos(ph)) * 0.6 * step - rise * 2.5);
     const fwK = lerp(lerp(1, 1.6, smooth(0.12, 0.62, c)), 0.85, hug);
     const feet = [-1, 1].map((sd) => P(sd * p.fw * fwK, -Math.max(0, sd * sw) * amp));
     const hips = [-1, 1].map((sd) => P(pelvis.x + sd * p.hw, pelvis.y));
-    const shC = P(pelvis.x * 1.4, pelvis.y - p.torso * lerp(1, 0.5, c) + breath * 0.4);
+    const shC = P(pelvis.x * 1.4, pelvis.y - p.torso * lerp(1, 0.5, c) + breath * 0.4 - rise * 1.5);
     const sh = [-1, 1].map((sd) => P(shC.x + sd * p.sw, shC.y + 1.5));
     let head = P(shC.x + Math.sin(t * 0.5 + seed) * 0.6, shC.y - p.neck * (1 - 0.85 * c) - p.headR * lerp(0.95, 0.35, c));
     if (S.crawl) head = P(head.x, lerp(head.y, shC.y + p.headR * 0.5, 1 - hug));
     if (S.headDrop) head = P(head.x, head.y + S.headDrop);
+    if (gal) head = P(head.x, head.y + rise * 2);
     const cyc = (t * 0.31 + seed * 0.7) % 6;
     const tilt = Math.sin(t * 0.6 + seed) * 0.04 + (cyc < 0.7 ? Math.sin((cyc / 0.7) * Math.PI) * 0.3 * (Math.floor(seed) % 2 ? 1 : -1) : 0);
     const ax = A.aim ? A.aim.x : 0, ay = A.aim ? A.aim.y : -300, dd = Math.hypot(ax - shC.x, ay - shC.y) || 1;
@@ -340,12 +396,21 @@ const GIANT_ART = (() => {
     const kneeHugY = pelvis.y - p.thigh * 0.78;
     J.handT = [0, 1].map((k) => {
       const sd = k ? 1 : -1;
-      const stand = S.crawl ? P(sh[k].x + sd * (10 + (1 - c) * 9), -1.2) : P(sh[k].x + sd * (3 + (p.armOut || 0)) + Math.sin(ph + k * Math.PI) * 2.5 * step, sh[k].y + R * 0.95);
+      const stand = S.crawl ? P(sh[k].x + sd * (S.crawlOut != null ? S.crawlOut : 10 + (1 - c) * 9), -1.2) : P(sh[k].x + sd * (3 + (p.armOut || 0)) + Math.sin(ph + k * Math.PI) * 2.5 * step, sh[k].y + R * 0.95);
       const squat = S.crawl ? stand : P(sd * p.fw * 0.5, -1.5);
       const q = c < 0.62 ? mixP(stand, squat, smooth(0, 0.62, c)) : squat;
       return mixP(q, P(-sd * 3, kneeHugY + 12), hug);
     });
     J.footT = feet.slice();
+    if (gal) for (let k = 0; k < 2; k++) {
+      const sd = k ? 1 : -1, fr = Math.max(0, Math.sin(gk + k * 0.55)), hd = Math.max(0, Math.sin(gk + Math.PI + k * 0.55));
+      J.handT[k] = P(J.handT[k].x - sd * fr * 4, J.handT[k].y - fr * R * 0.3);
+      J.curl[k] = 0.3 + fr * 0.5;
+      J.footT[k] = P(J.footT[k].x - sd * hd * 2, J.footT[k].y - hd * legs * 0.22);
+    }
+    J.gal = gal ? { k: gk, rise } : null;
+    J.lift = A.lift || 0;
+    J.air = 0;
     if (mv && ACT[mv]) ACT[mv](J, p, M);
     J.hand = []; J.elbow = []; J.knee = []; J.ankle = []; J.ground = [];
     for (let k = 0; k < 2; k++) {
@@ -376,32 +441,59 @@ const GIANT_ART = (() => {
     const xAt = (y) => lerp(sc.x, pe.x, clamp((y - top) / Ht, 0, 1));
     return { top, bot, Ht, cageB, xAt, wS: p.sw + p.armW * 0.45, wC: p.sw * (o.chest || 0.92) };
   }
+  /** A leg's shapes, hip to toes, and its claws. */
+  function legParts(ctx, S, J, k) {
+    const p = S.prop, pal = S.pal, sd = k ? 1 : -1, col = pal.limb || pal.skin;
+    const pts = [J.hips[k], mixP(J.hips[k], J.knee[k], 0.4), J.knee[k], mixP(J.knee[k], J.ankle[k], 0.35), J.ankle[k]];
+    const ws = [p.legW, p.thighW || p.legW * 0.95, p.legW * 0.7, p.calfW || p.legW * 0.66, p.legW * 0.5];
+    const f = footGeom(J.ground[k], sd, { size: p.foot, toes: S.toes || 3, claw: pal.claw });
+    const o = Math.max(0.8, p.legW * 0.45);
+    return { parts: [{ col, o, path: () => { for (let i = 0; i < 4; i++) capsule(ctx, pts[i], pts[i + 1], ws[i], ws[i + 1]); } }, { col: pal.hand || col, o: p.foot * 0.12, path: () => geomPath(ctx, f) }], claws: clawParts(ctx, f, pal.claw), root: [J.hips[k].x, J.hips[k].y, p.legW * 1.5] };
+  }
+  /** An arm's shapes, shoulder to fingertips, and its claws. */
+  function armParts(ctx, S, J, k) {
+    const p = S.prop, pal = S.pal, sd = k ? 1 : -1, col = pal.limb || pal.skin, sh = J.sh[k], el = J.elbow[k], hd = J.hand[k];
+    const pts = [sh, mixP(sh, el, 0.45), el, mixP(el, hd, 0.4), hd];
+    const ws = [p.armW, p.bicep || p.armW * 0.9, p.armW * 0.68, p.foreW || p.armW * 0.66, p.armW * 0.55];
+    const h = handGeom(hd, norm(el, hd), { size: p.hand, curl: J.curl[k], sd, claw: pal.claw, n: S.fingers || 4, finger: S.fingerLen || 1 });
+    const o = Math.max(0.8, p.armW * 0.45);
+    return {
+      parts: [{ col, o, path: () => { for (let i = 0; i < 4; i++) capsule(ctx, pts[i], pts[i + 1], ws[i], ws[i + 1]); if (p.delt) ellP(ctx, sh.x + sd * p.armW * 0.15, sh.y + p.armW * 0.2, p.armW * p.delt, p.armW * p.delt * 0.9, sd * 0.4); } },
+        { col: pal.hand || col, o: p.hand * 0.1, path: () => geomPath(ctx, h) }],
+      claws: clawParts(ctx, h, pal.claw), root: [sh.x, sh.y, p.armW * (p.delt ? 1.6 + p.delt * 0.5 : 1.6)],
+    };
+  }
   /**
-   * The trunk: a waist (flesh, or the bare spine), a pelvis, a ribcage, and a belly if asked. o: cage
-   * (where the ribs end), chest (its width), waist, spine, ribs (how many), ribCol, belly (its half
-   * width), bellyY, chestCol, waistCol, boneCol.
+   * The trunk, and with it the whole skin: legs, a waist (flesh, or the bare spine), a pelvis, shoulder
+   * muscle, a ribcage, the neck and the arms, all one shape; then a belly if asked, and ribs. o: cage
+   * (where the ribs end), chest (its width), waist, waistTop, spine, ribs (how many), ribCol, ribW, ribA,
+   * belly (its half width), bellyY, bellyRy, bellyCol, bellyShade, chestCol, waistCol, boneCol.
    */
   function trunk(ctx, S, J, o = {}) {
     const p = S.prop, pal = S.pal, F = frame(S, J, o), { top, bot, Ht, cageB, xAt, wS, wC } = F;
-    const sc = J.shC, pe = J.pelvis;
-    if (o.waist) {
-      const w0 = wC * (o.waistTop || 0.5), w1 = p.hw * 0.8, xm = lerp(xAt(cageB), pe.x, 0.5), ym = lerp(cageB, bot, 0.5);
-      blob(ctx, () => { ctx.moveTo(xAt(cageB) - w0, cageB - 2); ctx.quadraticCurveTo(xm - w0 * 0.55, ym, pe.x - w1, bot - 1); ctx.lineTo(pe.x + w1, bot - 1); ctx.quadraticCurveTo(xm + w0 * 0.55, ym, xAt(cageB) + w0, cageB - 2); ctx.closePath(); }, o.waistCol || pal.skin, pal.shade);
-    } else if (o.spine !== false) {
-      const n = Math.max(2, Math.round((bot - cageB) / 3));
-      for (let i = 0; i < n; i++) { const y = lerp(cageB - 1, bot - 2, (i + 0.5) / n); ell(ctx, xAt(y), y, p.hw * 0.42, Math.max(0.6, ((bot - cageB) / n) * 0.45), o.boneCol || pal.bone || pal.skin, LW, 0, pal.shade); }
-    }
-    if (o.pelvis !== false) blob(ctx, () => { ctx.moveTo(pe.x - p.hw - 2, bot - 3); ctx.quadraticCurveTo(pe.x, bot - 6, pe.x + p.hw + 2, bot - 3); ctx.quadraticCurveTo(pe.x + p.hw + 0.5, bot + 3, pe.x, bot + 2.5); ctx.quadraticCurveTo(pe.x - p.hw - 0.5, bot + 3, pe.x - p.hw - 2, bot - 3); ctx.closePath(); }, o.pelvisCol || pal.bone || pal.skin, pal.shade);
-    const xb = xAt(cageB), cH = cageB - top;
+    const sc = J.shC, pe = J.pelvis, xb = xAt(cageB), cH = cageB - top;
+    // (Every shape here is traced anticlockwise, as capsule() is, so that together they make one.)
     F.chest = () => {
       ctx.moveTo(sc.x - wS, top + 1.5);
-      ctx.quadraticCurveTo(sc.x, top - 2.5, sc.x + wS, top + 1.5);
-      ctx.bezierCurveTo(sc.x + wS + 0.5, top + cH * 0.45, xb + wC * 0.9, cageB - cH * 0.15, xb + wC * 0.5, cageB);
-      ctx.quadraticCurveTo(xb, cageB + cH * 0.14, xb - wC * 0.5, cageB);
-      ctx.bezierCurveTo(xb - wC * 0.9, cageB - cH * 0.15, sc.x - wS - 0.5, top + cH * 0.45, sc.x - wS, top + 1.5);
+      ctx.bezierCurveTo(sc.x - wS - 0.5, top + cH * 0.45, xb - wC * 0.9, cageB - cH * 0.15, xb - wC * 0.5, cageB);
+      ctx.quadraticCurveTo(xb, cageB + cH * 0.14, xb + wC * 0.5, cageB);
+      ctx.bezierCurveTo(xb + wC * 0.9, cageB - cH * 0.15, sc.x + wS + 0.5, top + cH * 0.45, sc.x + wS, top + 1.5);
+      ctx.quadraticCurveTo(sc.x, top - 2.5, sc.x - wS, top + 1.5);
       ctx.closePath();
     };
-    blob(ctx, F.chest, o.chestCol || pal.skin, pal.shade, 2);
+    const core = [], co = 2;
+    if (o.waist) {
+      const w0 = wC * (o.waistTop || 0.5), w1 = p.hw * 0.8, xm = lerp(xb, pe.x, 0.5), ym = lerp(cageB, bot, 0.5);
+      core.push({ col: o.waistCol || pal.skin, o: co, path: () => { ctx.moveTo(xb - w0, cageB - 2); ctx.quadraticCurveTo(xm - w0 * 0.55, ym, pe.x - w1, bot - 1); ctx.lineTo(pe.x + w1, bot - 1); ctx.quadraticCurveTo(xm + w0 * 0.55, ym, xb + w0, cageB - 2); ctx.closePath(); } });
+    } else if (o.spine !== false) core.push({ col: o.boneCol || pal.bone || pal.skin, o: 1, path: () => capsule(ctx, P(xb, cageB - 2), P(pe.x, bot - 2), p.hw * 0.45, p.hw * 0.4) });
+    if (o.pelvis !== false) core.push({ col: o.pelvisCol || pal.bone || pal.skin, o: co, path: () => { ctx.moveTo(pe.x - p.hw - 2, bot - 3); ctx.quadraticCurveTo(pe.x - p.hw - 0.5, bot + 3, pe.x, bot + 2.5); ctx.quadraticCurveTo(pe.x + p.hw + 0.5, bot + 3, pe.x + p.hw + 2, bot - 3); ctx.quadraticCurveTo(pe.x, bot - 6, pe.x - p.hw - 2, bot - 3); ctx.closePath(); } });
+    if (p.traps) { const a = J.sh[0], b = J.sh[1], hgt = p.traps; core.push({ col: pal.skin, o: co, path: () => { ctx.moveTo(a.x - p.armW * 0.6, a.y + 2); ctx.lineTo(b.x + p.armW * 0.6, b.y + 2); ctx.bezierCurveTo(b.x - 1, b.y - hgt * 0.9, sc.x + p.sw * 0.4, sc.y - hgt * 1.25, sc.x, sc.y - hgt * 1.25); ctx.bezierCurveTo(sc.x - p.sw * 0.4, sc.y - hgt * 1.25, a.x + 1, a.y - hgt * 0.9, a.x - p.armW * 0.6, a.y + 2); ctx.closePath(); } }); }
+    core.push({ col: o.chestCol || pal.skin, o: co, path: F.chest });
+    const nw = p.neckW || Math.max(1.5, p.headR * 0.3);
+    core.push({ col: pal.neck || pal.skin, o: 0.8, path: () => capsule(ctx, P(sc.x, top + 3), J.head, nw * 1.25, nw) });
+    const L = J.legP, Ar = J.armP;
+    skin(ctx, [...L[0].parts, ...L[1].parts, ...core, ...Ar[0].parts, ...Ar[1].parts], pal.shade, [...L[0].claws, ...L[1].claws, ...Ar[0].claws, ...Ar[1].claws]);
+    if (!o.waist && o.spine !== false) for (let y = cageB + 1; y < bot - 3; y += 2.6) { const x = lerp(xb, pe.x, (y - cageB) / Math.max(1, bot - cageB)); stroke(ctx, () => { ctx.moveTo(x - p.hw * 0.35, y); ctx.lineTo(x + p.hw * 0.35, y); }, INK, LW * 0.6, 0.5); }
     if (o.belly) {
       const by = lerp(top, bot, o.bellyY || 0.66), bx = xAt(by), rx = o.belly, ry = o.bellyRy || Math.max(4, Ht * 0.4);
       blob(ctx, () => ctx.ellipse(bx, by, rx, ry, 0, 0, TAU), o.bellyCol || pal.skin, o.bellyShade || pal.shade, rx * 0.25);
@@ -415,14 +507,12 @@ const GIANT_ART = (() => {
     if (n) stroke(ctx, () => { ctx.moveTo(sc.x, top + 2); ctx.lineTo(xAt(top + cH * 0.75), top + cH * 0.75); }, o.ribCol || INK, LW * 0.8, (o.ribA || 0.6) * 0.8);
     return F;
   }
+  /** Legs drawn in front of the body (curled up), with their own outline but where they join the hips. */
   function drawLegs(ctx, S, J) {
-    const p = S.prop, pal = S.pal, col = pal.limb || pal.skin;
     for (const k of [0, 1]) {
-      const sd = k ? 1 : -1;
-      limb(ctx, [J.hips[k], mixP(J.hips[k], J.knee[k], 0.4), J.knee[k], mixP(J.knee[k], J.ankle[k], 0.35), J.ankle[k]], [p.legW, p.thighW || p.legW * 0.95, p.legW * 0.7, p.calfW || p.legW * 0.66, p.legW * 0.5], col, pal.shade);
-      if (S.knob) ell(ctx, J.knee[k].x, J.knee[k].y, p.legW * 0.72, p.legW * 0.64, col, LW, 0, pal.shade);
+      const L = J.legP[k];
+      ctx.save(); clipOut(ctx, [L.root]); skin(ctx, L.parts, S.pal.shade, L.claws); ctx.restore();
       if (S.legDeco) S.legDeco(ctx, J, k);
-      foot(ctx, J.ground[k], sd, { size: p.foot, col: pal.hand || col, shade: pal.shade, toes: S.toes || 3, claw: pal.claw });
     }
   }
   function held(ctx, S, J, at, kind, sz) {
@@ -432,42 +522,48 @@ const GIANT_ART = (() => {
     else if (kind === 'ice') { const r = sz * 0.6; glow(ctx, at.x, at.y, r * 3, '#7ae8ff', 0.7); ell(ctx, at.x, at.y, r, r, rgrad(ctx, at.x - r * 0.3, at.y - r * 0.3, r * 1.3, [[0, '#ffffff'], [0.5, '#bff4ff'], [1, '#5ab0e8']]), LW); sparkle(ctx, at.x + r * 0.4, at.y - r * 0.5, r * 0.7, '#ffffff', 0.8 + 0.2 * Math.sin(t * 9)); }
     else { const col = kind === 'star' ? '#ffffff' : S.pal.magic || '#ffe84a'; glow(ctx, at.x, at.y, sz * 1.8, col, 0.85); sparkle(ctx, at.x, at.y, sz * 0.7, '#ffffff', 1); }
   }
+  /** The arms, in front of the body with their own outline, but joined to it at the shoulder. */
   function drawArms(ctx, S, J) {
-    const p = S.prop, pal = S.pal, col = pal.limb || pal.skin;
-    if (p.traps) { const a = J.sh[0], b = J.sh[1], hgt = p.traps; blob(ctx, () => { ctx.moveTo(a.x - p.armW * 0.6, a.y + 2); ctx.bezierCurveTo(a.x + 1, a.y - hgt * 0.9, J.shC.x - p.sw * 0.4, J.shC.y - hgt * 1.25, J.shC.x, J.shC.y - hgt * 1.25); ctx.bezierCurveTo(J.shC.x + p.sw * 0.4, J.shC.y - hgt * 1.25, b.x - 1, b.y - hgt * 0.9, b.x + p.armW * 0.6, b.y + 2); ctx.closePath(); }, pal.skin, pal.shade, 2); }
+    const p = S.prop, pal = S.pal;
     for (const k of [0, 1]) {
-      const sd = k ? 1 : -1, sh = J.sh[k], el = J.elbow[k], hd = J.hand[k];
+      const sh = J.sh[k], hd = J.hand[k], Ar = J.armP[k];
       if (J.trail && J.trail.i === k && J.trail.k > 0.05) {
         const R0 = dist(sh, hd), a0 = Math.atan2(J.trail.from.y - sh.y, J.trail.from.x - sh.x), a1 = Math.atan2(hd.y - sh.y, hd.x - sh.x);
         stroke(ctx, () => ctx.arc(sh.x, sh.y, R0, Math.min(a0, a1), Math.max(a0, a1)), pal.trail || pal.magic || '#ffffff', p.hand * 0.9, J.trail.k * 0.45);
       }
-      limb(ctx, [sh, mixP(sh, el, 0.45), el, mixP(el, hd, 0.4), hd], [p.armW, p.bicep || p.armW * 0.9, p.armW * 0.68, p.foreW || p.armW * 0.66, p.armW * 0.55], col, pal.shade);
-      if (S.knob) ell(ctx, el.x, el.y, p.armW * 0.64, p.armW * 0.64, col, LW, 0, pal.shade);
-      if (p.delt) ell(ctx, sh.x + sd * p.armW * 0.15, sh.y + p.armW * 0.2, p.armW * p.delt, p.armW * p.delt * 0.9, col, LW, sd * 0.4, pal.shade);
+      ctx.save(); clipOut(ctx, [Ar.root]); skin(ctx, Ar.parts, pal.shade, Ar.claws); ctx.restore();
       if (S.armDeco) S.armDeco(ctx, J, k);
-      const d = norm(el, hd);
+      const d = norm(J.elbow[k], hd);
       const h1 = J.hold && (J.hold.i === k || J.hold.both) ? J.hold : null;
-      if (h1 && h1.both && k === 0) held(ctx, S, J, mixP(J.hand[0], J.hand[1], 0.5), h1.kind, p.hand);
-      hand(ctx, hd, d, { size: p.hand, col: pal.hand || col, shade: pal.shade, curl: J.curl[k], sd, claw: pal.claw, n: S.fingers || 4, finger: S.fingerLen || 1 });
+      if (h1 && h1.both && k === 1) held(ctx, S, J, mixP(J.hand[0], J.hand[1], 0.5), h1.kind, p.hand);
       if (h1 && !h1.both) held(ctx, S, J, P(hd.x + d.x * p.hand * 0.45, hd.y + d.y * p.hand * 0.45), h1.kind, p.hand);
       if (S.handDeco) S.handDeco(ctx, J, k);
     }
     if (J.casting && J.charge > 0.05) { const m = mixP(J.hand[0], J.hand[1], 0.5); glow(ctx, m.x, m.y - 3, 8 + J.charge * 16, pal.magic || '#ffffff', 0.4 + J.charge * 0.5); sparkle(ctx, m.x, m.y - 3, 3 + J.charge * 5, '#ffffff', J.charge); }
   }
-  /** The whole giant: what is behind it, legs and trunk (in the right order for its posture), arms, head, what is in front. */
+  /** The whole giant: what is behind it, its skin (trunk, legs and arms as one), legs in front if curled up, arms, head, what is in front. */
   function body(ctx, S, J, A) {
-    const st = J.st;
+    const st = J.st, lift = J.lift || 0;
     INK = S.pal.ink || '#120a12';
     const spread = Math.max(Math.abs(J.ground[0].x), Math.abs(J.ground[1].x), Math.abs(J.knee[0].x) * J.c, Math.abs(J.hand[0].y) < 4 ? Math.abs(J.hand[0].x) : 0, Math.abs(J.hand[1].y) < 4 ? Math.abs(J.hand[1].x) : 0) + 7;
-    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(0, 0, spread, Math.max(3, spread * 0.2), 0, 0, TAU); ctx.fill();
+    // (In the air its shadow stays on the ground, smaller and fainter the higher it is.)
+    const sk = 1 - Math.min(0.55, lift / 140);
+    if (!A.ghost) { ctx.fillStyle = `rgba(0,0,0,${0.32 * sk})`; ctx.beginPath(); ctx.ellipse(0, 0, spread * sk, Math.max(3, spread * 0.2 * sk), 0, 0, TAU); ctx.fill(); }
+    ctx.save();
+    if (lift) ctx.translate(0, -lift);
     if (st >= 4 && S.aura) glow(ctx, 0, J.shC.y + 6, 70, S.aura, 0.3);
     if (S.back) S.back(ctx, J, A, st);
-    if (J.c < 0.5) { drawLegs(ctx, S, J); S.trunk(ctx, J, A, st); } else { S.trunk(ctx, J, A, st); drawLegs(ctx, S, J); }
+    J.legP = [0, 1].map((k) => legParts(ctx, S, J, k));
+    J.armP = [0, 1].map((k) => armParts(ctx, S, J, k));
+    S.trunk(ctx, J, A, st);
+    if (J.c >= 0.5) drawLegs(ctx, S, J);
+    else if (S.legDeco) for (const k of [0, 1]) S.legDeco(ctx, J, k);
     drawArms(ctx, S, J);
     ctx.save(); ctx.translate(J.head.x, J.head.y); ctx.rotate(J.tilt);
     S.head(ctx, J, A, st, S.prop.headR);
     ctx.restore();
     if (S.front) S.front(ctx, J, A, st);
+    ctx.restore();
   }
 
   // ------------------------------------------------------------------ the giants
@@ -628,7 +724,7 @@ const GIANT_ART = (() => {
   // Pallid Saint: a temple statue that walked out when the temple fell. Cracked porcelain mended with gold,
   // a face that weeps gold, a halo of floating blades, and long gilded claws.
   SPEC.pallid_saint = {
-    scale: 1.08, knob: true, seed: 5.1, fingerLen: 1.35, aura: '#ffd86a',
+    scale: 1.08, seed: 5.1, fingerLen: 1.35, aura: '#ffd86a',
     prop: prop({ thigh: 26, shin: 27, upper: 28, fore: 30, torso: 31, headR: 8.5, neck: 10, sw: 10, hw: 5, armW: 2.8, legW: 3.2, hand: 11 }),
     pal: { skin: '#efe6d8', shade: '#b8ab98', limb: '#e8dece', hand: '#e0d4c2', ink: '#2a2018', gold: '#ffc83a', goldDark: '#b8861a', cloth: '#f8f2e8', clothShade: '#d0c4b0', claw: '#ffc83a', eye: '#fff2b0', magic: '#ffe08a', trail: '#ffd86a' },
     moves: { light: 'claw', heavy: 'slam2' },
@@ -705,7 +801,7 @@ const GIANT_ART = (() => {
   // Briarbone: brambles grew over a fallen giant's bones and stood it back up. A long animal skull under a
   // crown of thorns and roses, bare ribs with vines wound through, roses at the joints.
   SPEC.briarbone = {
-    knob: true, seed: 7.4, fingerLen: 1.3, aura: '#ff5a7a',
+    seed: 7.4, fingerLen: 1.3, aura: '#ff5a7a',
     prop: prop({ thigh: 24, shin: 24, upper: 26, fore: 27, torso: 30, headR: 9.5, sw: 12, armW: 2.6, legW: 3, hand: 10 }),
     pal: { skin: '#e8e0c8', shade: '#a89c80', bone: '#e8e0c8', ink: '#1a1410', vine: '#2f6a2a', vineLight: '#5aa040', thorn: '#d8e8b0', rose: '#e83a5a', roseDark: '#8a1430', eye: '#ff4a6a', claw: '#d8e8b0', magic: '#ff5a7a', trail: '#5aa040' },
     moves: { light: 'reach', heavy: 'sweep' },
@@ -801,6 +897,95 @@ const GIANT_ART = (() => {
       blob(ctx, () => { ctx.moveTo(-r * 1.0, -r * 0.3); ctx.quadraticCurveTo(0, -r * 1.0, r * 1.0, -r * 0.3); ctx.quadraticCurveTo(r * 0.8, r * 0.7, 0, r * 0.75); ctx.quadraticCurveTo(-r * 0.8, r * 0.7, -r * 1.0, -r * 0.3); ctx.closePath(); }, pal.skin, pal.shade, 1.2);
       for (const [x, y, s] of [[-0.35, -0.1, 0.2], [0.35, -0.1, 0.2], [-0.62, -0.32, 0.12], [0.62, -0.32, 0.12], [-0.18, 0.25, 0.11], [0.18, 0.25, 0.11]]) sockets(ctx, J, A, x * r, y * r, s * r, 0, { one: 1, col: pal.eye, tall: 1, pupil: 0.45, seed: 9 });
       if (st >= 3) for (const sd of [-1, 1]) crystal(ctx, sd * r * 0.5, -r * 0.55, 1.2, 4 + st, sd * 0.5, pal.crystal, pal.light, pal.dark);
+    },
+  };
+
+  // The Dusk Courser (Sam, 3 Dec: one super fast giant with a cool animation): a gaunt ash-grey hound
+  // on four long legs, its head a bone mask with a long muzzle and slanted pink eyes, and a mane of
+  // dusk, flames in orange, pink and violet, over its shoulders and at the end of its whip of a tail.
+  // In battle it gallops, the mane blazing up, dust at its paws and speed lines streaming off it, and
+  // it pounces: a crouch, a leap high into the air, claws spread, and a landing that shakes the ground.
+  SPEC.dusk_courser = {
+    scale: 1.02, seed: 12.7, crawl: true, crawlOut: 4, minC: 0.2, gallop: 15, fingers: 3, fingerLen: 1.2, toes: 3, aura: '#ff7ab8',
+    prop: prop({ thigh: 17, shin: 20, upper: 27, fore: 31, torso: 22, neck: 3, neckW: 3.2, headR: 9.5, sw: 12, hw: 6, fw: 10, armW: 3.3, bicep: 3.9, foreW: 3.2, legW: 3.9, thighW: 4.6, calfW: 3, hand: 9, foot: 8, traps: 4.5 }),
+    pal: { skin: '#5c5866', shade: '#34303e', limb: '#57536a', hand: '#3e3a4a', ink: '#0c0a12', bone: '#efe6da', boneShade: '#b4a694', eye: '#ff3aa0', claw: '#f6efe2', scar: '#ff6ab8', m1: ['#ff6a1a', '#ffe08a'], m2: ['#ff2a8a', '#ffc0e0'], m3: ['#8a3aff', '#e8c0ff'], magic: '#ff7ab8', trail: '#ff7ab8' },
+    moves: { light: 'claw', heavy: 'pounce' },
+    /** A tongue of the mane, at (x, y), pointing along ang (0 is up). */
+    tongue(ctx, x, y, w, hgt, ang, t, seed, cols) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); flame(ctx, 0, 0, w, hgt, t, seed, cols[0], cols[1]); ctx.restore(); },
+    back(ctx, J, A, st) {
+      const pal = this.pal, p = this.prop, t = J.t, run = J.gal ? 1 : J.air ? 1 : 0, tf = t * (run ? 1.8 : 1);
+      // The tail: a whip from the hips up behind it, lashing (faster at a run), a flame at its tip.
+      const sd = Math.sin(t * 0.7 + 1) > 0 ? 1 : -1, pts = [], ws = [];
+      for (let i = 0; i <= 6; i++) { const u = i / 6, lash = Math.sin(tf * 3.2 - u * 3) * (3 + 5 * run) * u; pts.push(P(J.pelvis.x + sd * (u * (14 + st * 2)) + lash, J.pelvis.y - 2 - u * (26 + st * 3) + Math.sin(u * Math.PI) * 5)); ws.push(lerp(2.6, 0.9, u)); }
+      limb(ctx, pts, ws, pal.limb, pal.shade);
+      const tip = pts[6], cols = [pal.m1, pal.m2, pal.m3];
+      glow(ctx, tip.x, tip.y - 4, 10 + run * 6, pal.m2[1], 0.45);
+      for (let i = 0; i < 3; i++) this.tongue(ctx, tip.x, tip.y + 1, 2.4 - i * 0.5, (8 + st * 1.5) * (1 + run * 0.4) * (1 - i * 0.2), (i - 1) * 0.35, tf, i * 2.1, cols[i]);
+      // The mane: tongues of dusk in a crest over the shoulders and up the back of the neck.
+      const n = 9 + st * 2, cx = J.shC.x, cy = J.shC.y + 4;
+      glow(ctx, cx, cy - 10, 26 + st * 5 + run * 8, pal.m2[0], 0.3 + run * 0.15);
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1) - 0.5, a = u * (2.6 + run * 0.3), rr = p.sw * 0.95;
+        const bx = cx + Math.sin(a) * rr, by = cy - Math.cos(a) * rr * 0.75;
+        const hgt = (10 + st * 3) * (1 - Math.abs(u) * 0.75) * (1 + run * 0.22) + (i % 2) * 2.5;
+        this.tongue(ctx, bx, by, 2.6 + st * 0.3, hgt, a * 1.05, tf, i * 1.7, cols[i % 3]);
+      }
+      // Embers off the mane, more at a run.
+      for (let i = 0; i < 4 + run * 5; i++) { const k = ((tf * 0.9 + i * 0.29) % 1), x = cx + Math.sin(i * 2.3) * p.sw * (0.6 + k * 0.6), y = cy - 12 - k * (18 + st * 4); dot(ctx, x, y, 0.8 * (1 - k) + 0.3, i % 2 ? pal.m2[1] : pal.m1[1], 1 - k); }
+    },
+    // (Gaunt: a narrow waist under a deep chest of ribs, three old claw scars glowing on it.)
+    trunk(ctx, J) {
+      const F = trunk(ctx, this, J, { cage: 0.66, ribs: 4, ribA: 0.55, waist: true, waistTop: 0.5, ribCol: '#221e2a' });
+      const { top, cageB, xAt } = F;
+      for (let i = 0; i < 3; i++) { const y0 = lerp(top, cageB, 0.28 + i * 0.13), x0 = xAt(y0) + 1.5; stroke(ctx, () => { ctx.moveTo(x0 - 3.5, y0 - 2); ctx.lineTo(x0 + 3.5, y0 + 2.6); }, this.pal.scar, 0.9, 0.55 + 0.3 * J.charge); }
+      return F;
+    },
+    // (Feathered fur down the backs of its forelegs, ash on ash.)
+    armDeco(ctx, J, k) { const e = J.elbow[k], h = J.hand[k]; tufts(ctx, mixP(e, h, 0.15), mixP(e, h, 0.8), 2.2, '#423e4e', 3, J.t * (J.gal ? 3 : 1)); },
+    legDeco(ctx, J, k) { tufts(ctx, mixP(J.knee[k], J.ankle[k], 0.2), mixP(J.knee[k], J.ankle[k], 0.75), 2, '#423e4e', 2, J.t); },
+    head(ctx, J, A, st, r) {
+      const pal = this.pal, t = J.t, gape = clamp(J.mouth, 0, 1.4), jy = gape * r * 0.75;
+      // Ears, tall and swept back, dark with pink inside.
+      for (const sd of [-1, 1]) {
+        blob(ctx, () => { ctx.moveTo(sd * r * 0.35, -r * 0.55); ctx.quadraticCurveTo(sd * r * 0.95, -r * 1.2, sd * r * (1.15 + st * 0.06), -r * (1.75 + st * 0.08)); ctx.quadraticCurveTo(sd * r * 1.1, -r * 0.9, sd * r * 0.85, -r * 0.2); ctx.closePath(); }, '#3e3a4a', '#24202c', 0.8);
+        blob(ctx, () => { ctx.moveTo(sd * r * 0.55, -r * 0.55); ctx.quadraticCurveTo(sd * r * 0.98, -r * 1.1, sd * r * (1.08 + st * 0.05), -r * (1.5 + st * 0.07)); ctx.quadraticCurveTo(sd * r * 0.98, -r * 0.85, sd * r * 0.8, -r * 0.4); ctx.closePath(); }, '#c8507e', null, 0, 0);
+      }
+      // The lower jaw, dropping as it opens, with its fangs.
+      const jaw = () => { ctx.moveTo(-r * 0.46, r * 0.75); ctx.quadraticCurveTo(-r * 0.4, r * 1.35 + jy, 0, r * 1.5 + jy); ctx.quadraticCurveTo(r * 0.4, r * 1.35 + jy, r * 0.46, r * 0.75); ctx.closePath(); };
+      blob(ctx, jaw, pal.boneShade, '#8a7e70', 0.8);
+      if (gape > 0.08) {
+        blob(ctx, () => ctx.ellipse(0, r * 1.05 + jy * 0.55, r * 0.36, r * 0.12 + jy * 0.5, 0, 0, TAU), '#2a0614', null, 0, LW * 0.6);
+        glow(ctx, 0, r * 1.1 + jy * 0.55, r * 0.6 + jy * 0.5, '#ff4a9a', 0.35 + 0.4 * J.charge);
+        for (const sd of [-1, 1]) blob(ctx, () => { ctx.moveTo(sd * r * 0.3, r * 1.28 + jy); ctx.lineTo(sd * r * 0.22, r * 0.95 + jy * 0.6); ctx.lineTo(sd * r * 0.16, r * 1.3 + jy); ctx.closePath(); }, pal.claw, null, 0, LW * 0.5);
+      }
+      // The bone mask: a broad brow narrowing to a long muzzle, pointing at you.
+      blob(ctx, () => { ctx.moveTo(-r * 0.95, -r * 0.35); ctx.bezierCurveTo(-r * 1.0, -r * 1.05, r * 1.0, -r * 1.05, r * 0.95, -r * 0.35); ctx.quadraticCurveTo(r * 0.82, r * 0.25, r * 0.4, r * 0.62); ctx.quadraticCurveTo(r * 0.36, r * 1.15, 0, r * 1.22); ctx.quadraticCurveTo(-r * 0.36, r * 1.15, -r * 0.4, r * 0.62); ctx.quadraticCurveTo(-r * 0.82, r * 0.25, -r * 0.95, -r * 0.35); ctx.closePath(); }, pal.bone, pal.boneShade, 1.2);
+      // Its war paint: a pink blaze down the brow, and old cracks.
+      blob(ctx, () => { ctx.moveTo(-r * 0.12, -r * 0.85); ctx.lineTo(r * 0.12, -r * 0.85); ctx.lineTo(r * 0.06, r * 0.25); ctx.lineTo(0, r * 0.4); ctx.lineTo(-r * 0.06, r * 0.25); ctx.closePath(); }, '#e0457e', null, 0, 0);
+      stroke(ctx, () => { ctx.moveTo(r * 0.55, -r * 0.75); ctx.lineTo(r * 0.42, -r * 0.5); ctx.lineTo(r * 0.5, -r * 0.3); }, INK, LW * 0.5, 0.55);
+      stroke(ctx, () => { ctx.moveTo(-r * 0.7, -r * 0.1); ctx.lineTo(-r * 0.52, r * 0.05); }, INK, LW * 0.5, 0.5);
+      // Slanted, glaring eyes under a heavy brow.
+      sockets(ctx, J, A, 0, -r * 0.2, r * 0.2, r * 0.92, { col: pal.eye, tall: 0.75, wide: 1.45, slant: 0.38, pupil: 0.42, seed: 12, sock: '#14060e' });
+      for (const sd of [-1, 1]) stroke(ctx, () => { ctx.moveTo(sd * r * 0.78, -r * 0.55); ctx.quadraticCurveTo(sd * r * 0.45, -r * 0.42, sd * r * 0.12, -r * 0.3); }, INK, LW * 1.5);
+      // Nostrils at the muzzle's end, and the upper fangs over the jaw.
+      for (const sd of [-1, 1]) ell(ctx, sd * r * 0.12, r * 1.0, r * 0.07, r * 0.1, '#14060e', 0, sd * 0.4);
+      for (const sd of [-1, 1]) blob(ctx, () => { ctx.moveTo(sd * r * 0.34, r * 0.82); ctx.lineTo(sd * r * 0.27, r * 1.22 + gape * r * 0.15); ctx.lineTo(sd * r * 0.2, r * 0.9); ctx.closePath(); }, pal.claw, null, 0, LW * 0.5);
+    },
+    front(ctx, J, A, st) {
+      const t = J.t, pal = this.pal;
+      if (J.gal) {
+        // Speed lines streaming off it, and dust kicked up where its paws come down.
+        for (let i = 0; i < 7; i++) { const x = (i / 6 - 0.5) * (40 + st * 6), k = (t * 2.6 + i * 0.37) % 1, y0 = -70 + k * 80; stroke(ctx, () => { ctx.moveTo(x, y0); ctx.lineTo(x, y0 + 14 + (i % 3) * 5); }, '#ffffff', 0.9, 0.35 * Math.sin(k * Math.PI)); }
+        for (let k = 0; k < 2; k++) for (const q of [J.hand[k], J.ground[k]]) {
+          if (q.y < -5) continue;
+          const ph = (t * 3 + k * 0.5 + (q === J.hand[k] ? 0 : 0.25)) % 1;
+          ctx.globalAlpha = 0.4 * (1 - ph); ctx.fillStyle = '#b8a898'; ctx.beginPath(); ctx.ellipse(q.x + (k ? 1 : -1) * ph * 6, 1 - ph * 4, 2 + ph * 6, 1.4 + ph * 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+        }
+      }
+      if (J.air > 0.05) for (let i = 0; i < 5; i++) { const x = (i / 4 - 0.5) * 30; stroke(ctx, () => { ctx.moveTo(x, 4); ctx.lineTo(x * 1.2, 22 + (i % 2) * 8); }, pal.m2[1], 1, 0.4 * J.air); }
+      // Landing: its claws rake the ground in pink.
+      if (J.mv === 'pounce' && J.M && J.M.rec && J.M.s > 0.05) for (let k = 0; k < 2; k++) { const h = J.hand[k], sd = k ? 1 : -1; for (let j = 0; j < 3; j++) stroke(ctx, () => { ctx.moveTo(h.x + sd * (j * 2.6 - 2), h.y - 9); ctx.lineTo(h.x + sd * (j * 2.6 + 1), h.y + 3); }, pal.scar, 1.2, J.M.s); }
+      if (J.mv === 'claw' && J.M && J.M.s > 0.1) { const i = J.side > 0 ? 1 : 0, h = J.hand[i]; for (let j = 0; j < 3; j++) stroke(ctx, () => ctx.arc(h.x, h.y, 6 + j * 2.5, -2.4, -0.7), pal.scar, 1, J.M.s * 0.8); }
     },
   };
 
@@ -984,7 +1169,10 @@ const GIANT_ART = (() => {
     },
     back(ctx, J) {
       J.extra = this.extra(J);
-      for (const e of J.extra) { limb(ctx, [e.s, e.el, e.hd], [2, 1.5, 1.1], this.pal.limb, this.pal.shade); hand(ctx, e.hd, norm(e.el, e.hd), { size: 6.5, col: this.pal.hand, shade: this.pal.shade, curl: 0.1, sd: e.sd, n: 4, finger: 1.4, claw: this.pal.claw }); }
+      for (const e of J.extra) {
+        const h = handGeom(e.hd, norm(e.el, e.hd), { size: 6.5, curl: 0.1, sd: e.sd, n: 4, finger: 1.4, claw: this.pal.claw });
+        skin(ctx, [{ col: this.pal.limb, o: 1, path: () => { capsule(ctx, e.s, e.el, 2, 1.5); capsule(ctx, e.el, e.hd, 1.5, 1.1); } }, { col: this.pal.hand, o: 0.7, path: () => geomPath(ctx, h) }], this.pal.shade, clawParts(ctx, h, this.pal.claw));
+      }
     },
     trunk(ctx, J) {
       const pal = this.pal, t = J.t;
@@ -1053,7 +1241,7 @@ const GIANT_ART = (() => {
     const st = clamp(stage | 0, 1, 4);
     const s = (size / 100) * STAGE_K[st - 1] * (S.scale || 1);
     ctx.save(); ctx.scale(s, s);
-    const A = { t: pose.t || 0, walk: pose.walk || 0, move: pose.move || null, ph: pose.ph || null, k: pose.k || 0, aim: pose.aim ? P(pose.aim.x / s, pose.aim.y / s) : null };
+    const A = { t: pose.t || 0, walk: pose.walk || 0, move: pose.move || null, ph: pose.ph || null, k: pose.k || 0, aim: pose.aim ? P(pose.aim.x / s, pose.aim.y / s) : null, moving: !!pose.moving, lift: (pose.lift || 0) / s, ghost: !!pose.ghost };
     S.t = A.t;
     body(ctx, S, rig(S, A, st), A);
     ctx.restore();

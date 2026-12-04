@@ -540,6 +540,11 @@ const BATTLE = (() => {
     // (1.5, Sam 24 Nov: pick by how they attack too: up close, from range, or on an area.)
     if (!sort.kind) sort.kind = 'all';
     if (!sort.elem) sort.elem = 'all';
+    // (1.7, Sam 3 Dec: the giants have filters of their own, by rarity and by attack; where you have
+    // none, as in Worlds 1 to 6, those filters go back to all.)
+    const giantsHere = mine.some((id) => (D.T(id) || {}).giant);
+    if (!giantsHere && sort.rarity === 'giants') sort.rarity = 'all';
+    if (!giantsHere && sort.kind === 'giant') sort.kind = 'all';
     // (The elements this level's giants are weak to, for the filter: Sam, 25 Nov.)
     const weakHere = new Set(typeof MUTANTS !== 'undefined' ? (level.bossIds || []).flatMap((bid) => Object.keys((MUTANTS.BOSSES[bid] || {}).weak || {})) : []);
     const kindOf = (id) => { const k = D.attackKind(id, prestigeOf(id)); return k === 'single' ? 'melee' : k; };
@@ -566,7 +571,7 @@ const BATTLE = (() => {
         const sp = hasSpecial(id, i);
         return `<button class="bt-slot${abil} ${t.legend ? 'legend' : ''} ${sp ? 'evo' : ''}" data-id="${id}" data-slot="${i}" style="--rc:${rarityColour(id)}"><img data-pic="${id}" ${evolvedOwned(id) ? 'data-evo="1"' : ''} alt=""><b>T${synced() && cap.tier ? Math.min(t.tier, cap.tier) : t.tier}</b>${sp ? `<em>${(D.ABILITIES[D.abilityOf(id)] || {}).icon || '✦'}</em>` : ''}${prestigeOf(id) && !synced() ? `<i>P${prestigeOf(id)}</i>` : ''}</button>`;
       }).join('');
-      let pool = mine.filter((id) => (sort.rarity === 'all' || (sort.rarity === 'comet' ? !!D.T(id).comet : D.T(id).rarity === sort.rarity)) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
+      let pool = mine.filter((id) => (sort.rarity === 'all' || (sort.rarity === 'comet' ? !!D.T(id).comet : sort.rarity === 'giants' ? !!D.T(id).giant : D.T(id).rarity === sort.rarity)) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
       pool.sort((a, c) => (sortValue(a, sort.key) - sortValue(c, sort.key)) * sort.dir);
       pool = [...pool.filter((id) => ok(id)), ...pool.filter((id) => !ok(id))];
       const list = pool.map((id) => {
@@ -581,7 +586,7 @@ const BATTLE = (() => {
           <img data-pic="${id}" alt="">
           <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : ''}</div>
           <div class="bt-pick-meta"><span style="color:${rarityColour(id)}">Tier ${t.tier} ${RARITIES[t.rarity].name}</span>${sy ? ` <b class="bt-synced">⇩ T${tierNow}</b>` : ''} · 💧${sy ? D.costOfTier(tierNow) : D.costOf(id)} · ${sy ? tierNow : D.cooldownOf(id)}s${allowed ? '' : ' · <b class="bt-no">not allowed here</b>'}</div>
-          <div class="bt-stats">${statChips(s)}${kindChip(sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
+          <div class="bt-stats">${statChips(s)}${kindChip(t.giant ? 'giant' : sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
           ${ab ? `<span class="bt-evo-chip">✦ Evolved: ${ab.icon} ${ab.name} <small>in a left slot</small></span>` : ''}</div>
           <div class="bt-pick-tick">${allowed ? (inDeck ? '✓' : '+') : '✕'}</div>
         </button>`;
@@ -614,9 +619,9 @@ const BATTLE = (() => {
         </div>
         <div class="bt-sortbar">
           <div class="bt-sorts">${SORTS.map(([k, name]) => `<button class="bt-sort ${sort.key === k ? 'on' : ''}" data-k="${k}">${name}</button>`).join('')}<button class="bt-sort dir" data-dir="1">${sort.dir < 0 ? '↓ High' : '↑ Low'}</button></div>
-          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...PICK_RANK.filter((r) => RARITIES[r] && (RANK.includes(r) || mine.some((id) => D.T(id).rarity === r)))].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}${mine.some((id) => D.T(id).comet) ? `<option value="comet" ${sort.rarity === 'comet' ? 'selected' : ''}>☄ Comet beasts</option>` : ''}</select>
+          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...PICK_RANK.filter((r) => RARITIES[r] && (RANK.includes(r) || mine.some((id) => D.T(id).rarity === r)))].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}${mine.some((id) => D.T(id).comet) ? `<option value="comet" ${sort.rarity === 'comet' ? 'selected' : ''}>☄ Comet beasts</option>` : ''}${giantsHere ? `<option value="giants" ${sort.rarity === 'giants' ? 'selected' : ''}>🗿 Giants</option>` : ''}</select>
           <select class="bt-rarity-filter bt-elem-filter" aria-label="Element">${[['all', 'All elements'], ...(weakHere.size ? [['weak', '★ Weak spots here']] : []), ...Object.keys(ELEMENTS).map((k) => [k, `${ELEMENT_ICON[k] || ''} ${ELEMENTS[k].name}${weakHere.has(k) ? ' ★ weak spot' : ''}`])].map(([k, name]) => `<option value="${k}" ${sort.elem === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
-          <select class="bt-rarity-filter bt-kind-filter" aria-label="Attack">${[['all', 'All attacks'], ['melee', 'Melee'], ['ranged', 'Ranged'], ['area', 'Area']].map(([k, name]) => `<option value="${k}" ${sort.kind === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
+          <select class="bt-rarity-filter bt-kind-filter" aria-label="Attack">${[['all', 'All attacks'], ['melee', 'Melee'], ['ranged', 'Ranged'], ['area', 'Area'], ...(giantsHere ? [['giant', '🗿 Giant moves']] : [])].map(([k, name]) => `<option value="${k}" ${sort.kind === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
         </div>
         <div class="bt-picks">${list || '<div class="bt-dim">No beasts match.</div>'}</div>
         <div class="bt-go-bar"><button class="bt-go" ${deck.length ? '' : 'disabled'}>Battle!</button></div>`;
@@ -2380,6 +2385,7 @@ const BATTLE = (() => {
     briarbone: { col: '#ff5a7a' }, stormstilt: { col: '#ffe84a', light: { style: 'holy', size: 1.4, arc: 0.02, col: '#ffe84a' } },
     geode_crawler: { col: '#c8a0ff' }, sunhollow: { col: '#ffd02a', light: { style: 'fireball', size: 1.3, arc: 0.12, col: '#ffe08a' } },
     drumgut: { col: '#d07aff' }, moonmaw: { col: '#8a5aff' }, rimewraith: { col: '#7ae8ff', light: { style: 'star', size: 2.2, arc: 0.18, col: '#e0f8ff' } },
+    dusk_courser: { col: '#ff7ab8' },
     cairn_colossus: { col: '#ffc04a' }, starweaver: { col: '#8a7aff', light: { style: 'holy', size: 1.3, arc: 0.04, col: '#ffffff' } }, prismarch: { col: '#ff9ad8' },
   };
   const giantKey = (u) => { const g = (D.T(u.kind) || {}).giant || {}; return g.titan ? u.kind : g.species; };
@@ -2391,7 +2397,7 @@ const BATTLE = (() => {
     const path = (s) => {
       ctx.beginPath();
       if (m.kind === 'ring' || m.kind === 'heal') ctx.arc(X, Y, Math.max(1, m.r * z * s), 0, Math.PI * 2);
-      else if (m.kind === 'slam' || m.kind === 'lob' || m.kind === 'meteor') ctx.arc(sx(c.x), sy(c.y), Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      else if (m.kind === 'slam' || m.kind === 'lob' || m.kind === 'meteor' || m.kind === 'pounce') ctx.arc(sx(c.x), sy(c.y), Math.max(1, m.r * z * s), 0, Math.PI * 2);
       else if (m.kind === 'sweep' || m.kind === 'cone') { ctx.moveTo(X, Y); ctx.arc(X, Y, Math.max(1, (u.r + m.reach) * z * s), dir - m.arc / 2, dir + m.arc / 2); ctx.closePath(); }
       else if (m.kind === 'beam') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z, ca = Math.cos(dir), sa = Math.sin(dir); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); }
     };
@@ -2407,7 +2413,11 @@ const BATTLE = (() => {
     const T0 = D.T(u.kind), z = run.cam.zoom, g = T0.giant;
     const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
     const c = u.giant && u.giant.cast;
-    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0 };
+    // (moving: on its way, not fighting; the Dusk Courser gallops then.)
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk' };
+    // (A pounce: how high it is in the air; its body rises, its shadow stays on the ground.)
+    const lift = c && c.m.kind === 'pounce' && !c.struck ? c.lift || 0 : 0;
+    if (lift) pose.lift = lift * z;
     if (c) {
       const wind = c.k < c.wind;
       pose.move = c.m.key; pose.ph = wind ? 'wind' : 'rec'; pose.k = wind ? c.k / c.wind : Math.min(1, (c.k - c.wind) / c.rec);
@@ -2420,6 +2430,15 @@ const BATTLE = (() => {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sx(u.x), sy(u.y)); ctx.scale(scl, scl);
+    // (In the air, two fading copies of it trail behind along its leap.)
+    if (lift && c.lx != null && c.span > 20) {
+      const dx = (c.lx - c.sx) / c.span, dy = (c.ly - c.sy) / c.span;
+      for (const [back, a] of [[110, 0.14], [55, 0.28]]) {
+        ctx.save(); ctx.globalAlpha = alpha * a; ctx.translate(-dx * back * z, -dy * back * z);
+        GIANT_ART.draw(ctx, sp, st, { ...pose, lift: pose.lift * 0.8, ghost: true }, size);
+        ctx.restore();
+      }
+    }
     GIANT_ART.draw(ctx, sp, st, pose, size);
     if (u._hurt > 0) { const S = u.r * 2.4 * z; ctx.globalAlpha = alpha * u._hurt * 0.4; ctx.drawImage(ENEMY_ART.glowSprite('#ffffff'), -S * 0.45, -S * 0.85, S * 0.9, S * 0.8); }
     // Shell up: a shimmering dome over it.
@@ -2452,6 +2471,7 @@ const BATTLE = (() => {
         switch (m.kind) {
           case 'ring': ring(u.x, u.y, m.r * 1.15, col); ring(u.x, u.y, m.r * 0.7, '#ffffff'); burst(u.x, u.y, col, 20, 260, 'spark'); burst(u.x, u.y, '#c8b8a0', 10, 140, 'smoke'); break;
           case 'slam': ring(ev.x, ev.y, m.r * 1.2, '#ffe9a0'); ring(ev.x, ev.y, m.r * 0.7, col); burst(ev.x, ev.y, '#a87a48', 18, 260, 'chip'); burst(ev.x, ev.y, '#c8b8a0', 14, 160, 'smoke'); break;
+          case 'pounce': ring(ev.x, ev.y, m.r * 1.15, col); ring(ev.x, ev.y, m.r * 0.6, '#ffd8a8'); burst(ev.x, ev.y, '#c8b8a0', 16, 200, 'smoke'); burst(ev.x, ev.y, col, 14, 260, 'spark'); burst(ev.x, ev.y, '#ffb05a', 8, 180, 'star'); break;
           case 'sweep': case 'cone': run.fx.push({ kind: 'garc', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.4, max: 0.4, col: m.kind === 'cone' ? '#ffffff' : col, rainbow: giantKey(u) === 'prismarch' }); break;
           case 'beam': run.shots.push({ x: u.x, y: u.y - u.r * 1.8, tx: ev.x, ty: ev.y, t: 0, dur: 0.5, arc: 0, wobble: 0, style: 'beam', col: '#fff2b0', heavy: true, side: 'you', seed: 0, size: 3 }); burst(ev.x, ev.y, '#ffe04a', 16, 240, 'star'); break;
           case 'heal': ring(u.x, u.y, m.r, '#9affb0'); for (const o of ev.targets || []) burst(o.x, o.y - o.r, '#9affb0', 5, 90, 'star'); break;
@@ -2460,8 +2480,8 @@ const BATTLE = (() => {
         }
         if (heavy && m.kind !== 'throw' && m.kind !== 'barrage' && m.kind !== 'lob' && m.kind !== 'meteor') {
           bigText(u.x, u.y - u.r * 2.6, `${m.name}!`, col, 1);
-          run.shake = Math.max(run.shake, m.kind === 'slam' || m.kind === 'ring' ? 12 : 6);
-          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
+          run.shake = Math.max(run.shake, m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce' ? 12 : 6);
+          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
         }
         break;
       }

@@ -43,7 +43,7 @@ const sandbox = `<script>
     const field = (list) => { const at = spots(list.length); return list.map((type, i) => ({ type, x: at[i].x, y: at[i].y, evolved: !!(T(type).evolutions && T(type).evolutions.length), infected: false, deathTimer: 45 })); };
     const top = (sys) => ids.filter((id) => { const t = T(id); return (t.system || 'prime') === sys && t.tier >= 18 && !t.comet && !t.giant && !t.limited && !t.relic && !t.boss && !/shadow_fiend|void_parasite/.test(id); }).sort((a, c) => T(c).tier - T(a).tier).slice(0, 10);
     const prime = top('prime'), lg = top('low_gravity');
-    const extras = [...ids.filter((id) => T(id).limited), ...['cairn_colossus_20', 'starweaver_20'].filter((id) => T(id))];
+    const extras = [...ids.filter((id) => T(id).limited), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
     const comets = ids.filter((id) => T(id).comet && T(id).tier === 20).slice(0, 12);
     const branch = (prestige, list, sys) => ({ essence: 1e48, prestigeLevel: prestige, shopPurchases: {}, unlockedIncubators: [true, true, true], upgrades: { ...ups }, incubators: incubators(), beastsOnField: field(list) });
     // Battle: every world and level won with a star, every enemy met (and beaten plenty), every

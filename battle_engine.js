@@ -306,6 +306,8 @@ const BattleEngine = (() => {
           return hurt.length ? { unit: null, x: u.x, y: u.y } : null;
         }
         case 'meteor': { const far = inReach.sort((a, b) => edge(b) - edge(a))[0]; return far ? at(far) : null; }
+        // (A pounce goes for the nearest that is not already at its claws, if there is one.)
+        case 'pounce': { const o = inReach.filter((q) => edge(q) > 60).sort(byNear)[0] || inReach.sort(byNear)[0]; return o ? at(o) : null; }
         case 'gulp': {
           // (Something small enough to swallow, if one is in reach; else the nearest, to bite.)
           const lim = m.pts * 3 * 2.5;
@@ -337,6 +339,7 @@ const BattleEngine = (() => {
         const c = G.cast;
         // (Slowed, it winds up slower; a war drum's haste, faster.)
         c.k += dt * (u.slowUntil > now ? 0.6 : 1) * (u.hasteUntil > now ? 1.3 : 1);
+        if (c.m.kind === 'pounce' && !c.struck) this.giantLeap(u, c);
         if (!c.struck && c.k >= c.wind) { c.struck = true; this.giantStrike(u, c); }
         if (c.k >= c.wind + c.rec) G.cast = null;
         u.state = 'fight';
@@ -357,6 +360,27 @@ const BattleEngine = (() => {
         return true;
       }
       return false;
+    }
+
+    /**
+     * 1.7: a pounce in the air. For the first 40% of the wind-up it crouches, its aim following its
+     * target; then it leaps, from where it stood to just short of where its target was, landing as
+     * the wind-up ends. c.lift, how high it is, is for drawing.
+     */
+    giantLeap(u, c) {
+      const CROUCH = 0.4, live = c.target && c.target.state !== 'dying' && c.target.hp > 0;
+      if (c.sx == null) { c.sx = u.x; c.sy = u.y; }
+      if (c.k < c.wind * CROUCH) { if (live) { c.x = c.target.x; c.y = c.target.y; } c.lift = 0; return; }
+      if (c.lx == null) {
+        const dx = c.x - c.sx, dy = c.y - c.sy, d = Math.hypot(dx, dy) || 1;
+        const stop = Math.max(0, d - u.r * 0.5 - (live ? c.target.r : 30) * 0.5);
+        c.lx = Math.max(u.r + 4, Math.min(ARENA.w - u.r - 4, c.sx + (dx / d) * stop));
+        c.ly = Math.max(PILES.foe.y, Math.min(PILES.you.y, c.sy + (dy / d) * stop));
+        c.span = Math.hypot(c.lx - c.sx, c.ly - c.sy);
+      }
+      const q = Math.min(1, (c.k - c.wind * CROUCH) / (c.wind * (1 - CROUCH))), e = q * q * (3 - 2 * q);
+      u.x = c.sx + (c.lx - c.sx) * e; u.y = c.sy + (c.ly - c.sy) * e;
+      c.lift = Math.sin(Math.PI * q) * Math.min(150, 50 + c.span * 0.35);
     }
 
     /** What a giant's move does to one enemy beyond its damage. */
@@ -383,7 +407,7 @@ const BattleEngine = (() => {
       const hit = [];
       const strike = (o, k = 1) => { this.hurt(o, dmg * k, u, heavy); this.giantFx(u, o, m.fx); hit.push(o); };
       // (Its aim follows its target to the end of the wind-up, as long as that is still in reach.)
-      if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam') { c.x = c.target.x; c.y = c.target.y; }
+      if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam' && m.kind !== 'pounce') { c.x = c.target.x; c.y = c.target.y; }
       const dir = (() => { const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; })();
       const inArc = (o, reach, arc) => { const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1; return d - u.r - o.r <= reach && (dx * dir.x + dy * dir.y) / d >= Math.cos(arc / 2); };
       let at = { x: c.x, y: c.y };
@@ -417,6 +441,13 @@ const BattleEngine = (() => {
         }
         case 'ring': at = { x: u.x, y: u.y }; for (const o of foes) if (Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) strike(o); break;
         case 'slam': for (const o of foes) if (Math.hypot(o.x - c.x, o.y - c.y) - o.r <= m.r) strike(o); break;
+        case 'pounce': {
+          // (It lands claws first, a little in front of itself, on everything there.)
+          c.lift = 0;
+          at = { x: u.x + dir.x * u.r * 0.6, y: u.y + dir.y * u.r * 0.6 };
+          for (const o of foes) if (Math.hypot(o.x - at.x, o.y - at.y) - o.r <= m.r) strike(o);
+          break;
+        }
         case 'sweep': case 'cone': for (const o of foes) if (inArc(o, m.reach, m.arc)) strike(o); break;
         case 'beam': {
           const L = u.r + m.reach;

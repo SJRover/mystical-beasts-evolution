@@ -3896,9 +3896,13 @@ function renderBeastopedia() {
   const primeTemplates = allTemplates.filter(b => (b.system || 'prime') === 'prime');
   const lgTemplates = allTemplates.filter(b => b.system === 'low_gravity');
 
-  // Sort both lists
-  primeTemplates.sort((a, b) => a.tier - b.tier || a.rarity.localeCompare(b.rarity));
-  lgTemplates.sort((a, b) => a.tier - b.tier || a.rarity.localeCompare(b.rarity));
+  // Sort both lists: by tier, then by rarity, Common to Dark Matter (1.7, Sam 3 Dec: rarities in order;
+  // before, rarity sorted by its name, which put Legendary and Godly before Rare).
+  const RANK_OF = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'LIMITED', 'COSMIC'];
+  const rankOf = (r) => { const i = RANK_OF.indexOf(r); return i < 0 ? 99 : i; };
+  const byRank = (a, b) => a.tier - b.tier || rankOf(a.rarity) - rankOf(b.rarity);
+  primeTemplates.sort(byRank);
+  lgTemplates.sort(byRank);
 
   const primeUnlocked = primeTemplates.filter(b => state.unlockedBeasts.includes(b.id)).length;
   const lgUnlocked = lgTemplates.filter(b => state.unlockedBeasts.includes(b.id)).length;
@@ -3967,7 +3971,7 @@ function renderBeastopedia() {
   createSection('Prime Solar System', primeTemplates, primeUnlocked);
   createSection('Low Gravity Solar System', lgTemplates, lgUnlocked);
   // 1.4: the Relics, won by merge achievements (Battle tab, Achievements, Merge).
-  const relicTemplates = Object.values(BEAST_TEMPLATES).filter((b) => b.relic && !b.limited);
+  const relicTemplates = Object.values(BEAST_TEMPLATES).filter((b) => b.relic && !b.limited).sort((a, b) => rankOf(a.rarity) - rankOf(b.rarity));
   if (relicTemplates.length) createSection('Relics', relicTemplates, relicTemplates.filter((b) => state.unlockedBeasts.includes(b.id)).length);
   // 1.5: limited-time beasts, in silver (limited.js).
   if (typeof LIMITED !== 'undefined') LIMITED.beastopedia(grid);

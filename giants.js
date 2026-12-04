@@ -8,7 +8,7 @@
  * seldom, some reach a long way, one is an awful-range wall and another a glass cannon.
  *
  * Two kinds:
- *  - fifteen egg species of the Land of the Giants (Tiers 1 to 20, four life stages, Super Rare to
+ *  - sixteen egg species of the Land of the Giants (Tiers 1 to 20, four life stages, Super Rare to
  *    Cosmic in the comet's numbers), ids `${species}_${tier}`, template.giant = { species, stage };
  *  - the titans, won outside the eggs (one form, fixed stats, no prestige; they live like the
  *    Starborn, earning in any meadow): Rumblebelly, bought for 100,000 comet shards from any shop
@@ -27,6 +27,7 @@ const GIANTS = (() => {
   const idOf = (species, tier) => `${species}_${tier}`;
   /** Points for its rarity: two more than a comet beast of the same rarity. */
   const RARITY_PTS = { SUPER_RARE: 6, ULTRA_RARE: 8, LEGENDARY: 10, GODLY: 12, DARK_MATTER: 14, COSMIC: 17 };
+  const RARITY_ORDER = ['SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'COSMIC'];
   const RARITY_CPS = { SUPER_RARE: 1, ULTRA_RARE: 1.6, LEGENDARY: 2.5, GODLY: 4, DARK_MATTER: 7, COSMIC: 12 };
 
   /**
@@ -34,7 +35,7 @@ const GIANTS = (() => {
    * stood, on everything there), ring (everything round the giant), slam (a spot in front, towards its
    * target), sweep (an arc in front), cone (a long narrow arc), beam (a line), barrage (several
    * targets at once), meteor (the farthest enemy in reach, landing a moment later), gulp (swallows a
-   * small enemy whole), heal (mends the beasts round it). every: seconds from one to the next. wind:
+   * small enemy whole), heal (mends the beasts round it), pounce (a leap onto its target that lands on everything round it). every: seconds from one to the next. wind:
    * the wind-up, seconds (the giant stands still and shows it coming). reach: how far off its target
    * may be (edge to edge). k: damage, times the giant's attack. r: an area's radius; arc: an arc's
    * width (radians); w: a beam's half width; n: a barrage's targets. fx: stun, slow, knock (units),
@@ -55,8 +56,8 @@ const GIANTS = (() => {
       lore: 'It wades out of the deepest bog on legs like a heron, with weed hanging over its face and one pale eye looking through. Each stomp floods the ground, and everything caught in the water slows to a crawl.' },
     { id: 'cinderhusk', name: 'Cinderhusk', rarity: 'SUPER_RARE', element: 'FIRE', role: 'Lobber', hpK: 1.3, atkK: 0.65, spd: 1.1,
       moves: [
-        { key: 'light', name: 'Ember lob', kind: 'lob', every: 2.8, wind: 0.7, reach: 300, k: 1, r: 70 },
-        { key: 'heavy', name: 'Magma geyser', kind: 'lob', every: 8, wind: 1.3, reach: 300, k: 2.8, r: 110, fx: { burn: 3 } },
+        { key: 'light', name: 'Ember lob', kind: 'lob', every: 2.8, wind: 0.7, reach: 450, k: 1, r: 70 },
+        { key: 'heavy', name: 'Magma geyser', kind: 'lob', every: 8, wind: 1.3, reach: 450, k: 2.8, r: 110, fx: { burn: 3 } },
       ],
       lore: 'It burnt hollow in a fire that never went out, and the fire is still going in its ribs. It reaches into its own chest for embers and throws them, and anything they land on keeps burning.' },
     { id: 'pallid_saint', name: 'Pallid Saint', rarity: 'ULTRA_RARE', element: 'LIGHT', role: 'Brawler', hpK: 1.7, atkK: 0.7, spd: 1.6, passive: 'mend',
@@ -79,7 +80,7 @@ const GIANTS = (() => {
       lore: 'Brambles grew over the bones of a fallen giant until they stood it back up. Roses bloom at its joints, thorns cover the rest, and nothing that hits it ever does so twice.' },
     { id: 'stormstilt', name: 'Stormstilt', rarity: 'LEGENDARY', element: 'WIND', role: 'Sniper', hpK: 1.2, atkK: 0.8, spd: 1.8,
       moves: [
-        { key: 'light', name: 'Lightning flick', kind: 'throw', every: 2.0, wind: 0.5, reach: 520, k: 1 },
+        { key: 'light', name: 'Lightning flick', kind: 'throw', every: 2.0, wind: 0.5, reach: 800, k: 1 },
         { key: 'heavy', name: 'Thunderclap', kind: 'ring', every: 11, wind: 1.6, reach: 140, k: 2, r: 200, fx: { stun: 1.6 } },
       ],
       lore: 'Its head is a thundercloud with two eyes glaring out of the dark inside it, carried high on legs like stilts. It flicks lightning from very far off, and when anything comes close it claps.' },
@@ -89,10 +90,19 @@ const GIANTS = (() => {
         { key: 'heavy', name: 'Geode crush', kind: 'melee', every: 5, wind: 1.0, reach: 60, k: 5 },
       ],
       lore: 'It crawled up out of a crystal mine with half the mine grown into its back. It goes on all fours with six eyes glittering under its brow, and blows glance off its crystals.' },
+    // (Sam, 3 Dec: one giant super fast, with a cool animation, but lower stats, such as its range. It
+    // runs at more than twice a giant's pace, faster than any beast, and has the least health of them
+    // all and only claws: its pounce takes it to its target rather than hitting from afar.)
+    { id: 'dusk_courser', name: 'Dusk Courser', rarity: 'LEGENDARY', element: 'WIND', role: 'Sprinter', hpK: 1.0, atkK: 0.7, spd: 6,
+      moves: [
+        { key: 'light', name: 'Raking dash', kind: 'melee', every: 1.1, wind: 0.2, reach: 40, k: 1 },
+        { key: 'heavy', name: 'Pounce', kind: 'pounce', every: 6, wind: 0.9, reach: 300, k: 2.6, r: 110, fx: { stun: 0.5 } },
+      ],
+      lore: 'A hound of the last light of day, bone-masked, with a mane of dusk that burns pink and gold behind it. Nothing on legs is faster. It runs down whatever it sees and leaps the last of the way.' },
     { id: 'sunhollow', name: 'Sunhollow', rarity: 'GODLY', element: 'LIGHT', role: 'Artillery', hpK: 1.3, atkK: 0.75, spd: 1.0,
       moves: [
-        { key: 'light', name: 'Sunspot barrage', kind: 'barrage', every: 3.2, wind: 0.8, reach: 420, k: 1, n: 3 },
-        { key: 'heavy', name: 'Noonday ray', kind: 'beam', every: 12, wind: 2.0, reach: 600, k: 5, w: 50 },
+        { key: 'light', name: 'Sunspot barrage', kind: 'barrage', every: 3.2, wind: 0.8, reach: 650, k: 1, n: 3 },
+        { key: 'heavy', name: 'Noonday ray', kind: 'beam', every: 12, wind: 2.0, reach: 950, k: 5, w: 50 },
       ],
       lore: 'Where its face should be there is a hole full of sunlight, ringed with blazing rays. It stores up the light all day and lets it out all at once, in one straight and terrible line.' },
     { id: 'drumgut', name: 'Drumgut', rarity: 'GODLY', element: 'WIND', role: 'Drummer', hpK: 1.6, atkK: 0.65, spd: 1.5,
@@ -109,7 +119,7 @@ const GIANTS = (() => {
       lore: 'It ate the dark side of a moon and it is still hungry. Its head is a crescent lying on its back, and the night between the horns is a mouth that opens wider than its whole body.' },
     { id: 'rimewraith', name: 'Rimewraith', rarity: 'DARK_MATTER', element: 'COSMIC', role: 'Brawler', hpK: 1.7, atkK: 0.75, spd: 1.6,
       moves: [
-        { key: 'light', name: 'Comet hurl', kind: 'throw', every: 2.2, wind: 0.55, reach: 340, k: 1 },
+        { key: 'light', name: 'Comet hurl', kind: 'throw', every: 2.2, wind: 0.55, reach: 480, k: 1 },
         { key: 'heavy', name: 'Avalanche', kind: 'slam', every: 7.5, wind: 1.3, reach: 160, k: 3.2, r: 160, fx: { stun: 1, slow: 2 } },
       ],
       lore: 'It lives at the top of the coldest mountain under a coat of frozen starlight, and its face is a long dark hollow with two cold stars for eyes. It packs comets into ice and throws them very hard.' },
@@ -121,8 +131,8 @@ const GIANTS = (() => {
       lore: 'It has carried a mountain on its back for so long that forests, a waterfall and a shrine have grown on it. It is the slowest thing alive and the hardest to stop.' },
     { id: 'starweaver', name: 'Starweaver', rarity: 'COSMIC', element: 'COSMIC', role: 'Extreme range', hpK: 1.1, atkK: 0.85, spd: 1.2,
       moves: [
-        { key: 'light', name: 'Star needle', kind: 'throw', every: 1.8, wind: 0.4, reach: 640, k: 1 },
-        { key: 'heavy', name: 'Falling star', kind: 'meteor', every: 9, wind: 1.8, reach: 700, k: 4, r: 130 },
+        { key: 'light', name: 'Star needle', kind: 'throw', every: 1.8, wind: 0.4, reach: 1000, k: 1 },
+        { key: 'heavy', name: 'Falling star', kind: 'meteor', every: 9, wind: 1.8, reach: 1300, k: 4, r: 130 },
       ],
       lore: 'A spider of the night sky as tall as a tower, with six thin arms, a veil and one great golden eye. It weaves constellations between its fingers and pulls stars down out of them, so it never needs to come close.' },
     { id: 'prismarch', name: 'Prismarch', rarity: 'COSMIC', element: 'DEITY', role: 'Rainbow wall', hpK: 2.0, atkK: 0.75, spd: 1.3,
@@ -221,7 +231,8 @@ const GIANTS = (() => {
   function stats(id, prestige = 0) {
     const d = dataOf(id), c = core(id, prestige);
     if (!d) return null;
-    const reach = Math.max(...d.moves.map((m) => m.reach));
+    // (A pounce does not count: it carries the giant to its target rather than reaching from afar.)
+    const reach = Math.max(...d.moves.filter((m) => m.kind !== 'pounce').map((m) => m.reach));
     // (Sam, 3 Dec: no decimals on the stats, each rounded to the nearest whole number.)
     return { atk: whole(meanHit(id, prestige)), hp: c.hp, spd: whole(d.spd), rng: Math.max(1, Math.round(1 + (reach - 34) / 20)) };
   }
@@ -319,7 +330,7 @@ const GIANTS = (() => {
     return `<b>${p[0]}</b> (always): ${p[1]}`;
   }
   function beastopedia(grid) {
-    // The titans first, then the Land of the Giants' fifteen.
+    // (Sam, 3 Dec: in rarity order, Super Rare to Cosmic, each titan among the giants of its rarity.)
     const head = document.createElement('div');
     head.className = 'beastopedia-section-head giant-section-head';
     head.dataset.comet = '1';
@@ -346,9 +357,15 @@ const GIANTS = (() => {
         <div class="beastopedia-card-name" style="font-size:9px; margin-top:4px; text-align:center;">${got ? name : 'Unknown'}</div>${extra || ''}`;
       sub.appendChild(el);
     };
+    const rank = (r) => { const i = RARITY_ORDER.indexOf(r); return i < 0 ? 99 : i; };
+    const list = [...SPECIES.map((s) => ({ s, rank: rank(s.rarity), titan: 0 })), ...TITAN_ORDER.map((id) => ({ g: TITANS[id], rank: rank(TITANS[id].rarity), titan: 1 }))];
+    list.sort((a, b) => a.rank - b.rank || a.titan - b.titan);
     let n = 1;
-    for (const id of TITAN_ORDER) { const g = TITANS[id], got = has(id); card(id, n++, got, g.name, got ? '<div class="comet-card-tier">Titan</div>' : `<div class="limited-how">${g.how}</div>`); }
-    for (const s of SPECIES) { const tier = best(s.id), id = idOf(s.id, Math.max(1, tier)); card(id, n++, !!tier, s.name, tier ? `<div class="comet-card-tier">T${tier} · ${STAGE_WORD[stageOf(tier)]}</div>` : ''); }
+    for (const e of list) {
+      if (e.g) { const g = e.g, got = has(g.id); card(g.id, n++, got, g.name, got ? '<div class="comet-card-tier">Titan</div>' : `<div class="limited-how">${g.how}</div>`); continue; }
+      const s = e.s, tier = best(s.id), id = idOf(s.id, Math.max(1, tier));
+      card(id, n++, !!tier, s.name, tier ? `<div class="comet-card-tier">T${tier} · ${STAGE_WORD[stageOf(tier)]}</div>` : '');
+    }
     grid.appendChild(sub);
   }
 

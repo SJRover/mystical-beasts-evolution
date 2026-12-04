@@ -39,8 +39,9 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
   when the meadow has room. No egg is ever lost and there is no limit; the card says how many wait.
 - **Tier 10 egg (2):** 5,000 shards, its own look (a silver egg with a "10" band), hatches at exactly
   Tier 10 by the ordinary egg's rarity odds. It waits in the bank too (state.cometEggBank10).
-- **Two kinds of giant.** The Land of the Giants' **fifteen egg species**, each Tiers 1 to 20 in four
-  life stages (like the comet), Super Rare to Cosmic in the comet's numbers (3/3/2/2/2/3). And **five
+- **Two kinds of giant.** The Land of the Giants' **sixteen egg species**, each Tiers 1 to 20 in four
+  life stages (like the comet), Super Rare to Cosmic (3/3/3/2/2/3: the Dusk Courser made a third
+  Legendary). And **five
   titans** won outside the eggs (like the Starborn: one form, fixed stats, no prestige): the Godly one
   bought for shards, and four from World 10 and the Trials. Giants battle in Worlds 7 to 10.
 - **Giant attacks:** each giant has a light move and a heavy move (some a third), each on its own clock
@@ -53,6 +54,23 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
 - **Cost and rest (Sam, 3 Dec):** giants cost more mana and rest longer than any beast: 21 to 30 mana and
   27 to 40 s by tier (a titan 30 and 40; the most before was 20 and 25). Giants battle in Worlds 7 up.
 - **Stats (Sam, 3 Dec):** a giant's stats are whole numbers, each rounded to the nearest.
+- **Longer reaches (Sam, 3 Dec: "some can have even greater range").** The arena is 2,000 long, with
+  1,760 between the piles. Starweaver's Star needle reaches 1,000 and its Falling star 1,300 (it can
+  hit what stands at the enemy's pile); Sunhollow's barrage 650 and Noonday ray 950; Stormstilt's
+  Lightning flick 800; Rimewraith's Comet hurl 480; Cinderhusk's lobs 450. A giant's RNG on cards
+  comes from its longest reach, so Starweaver reads RNG 64 and Sunhollow 47.
+- **A fast giant (Sam, 3 Dec: "super fast speed with cool animation but lower stats like range").**
+  The Dusk Courser runs at 120 (other giants 45 to 57, a beast at SPD 1 at 70), has the least health
+  of the giants (hpK 1.0) and only claws: RNG 1. Its heavy move, Pounce, carries it to its target, so
+  a pounce does not count towards RNG. It gallops when it runs, and its pounce is a crouch, a leap
+  high into the air (its shadow stays on the ground, two fading copies trail it) and a landing on
+  everything within 110.
+- **Pick 6 (Sam, 3 Dec).** Giants are in the deck picker in Worlds 7 up, with a "🗿 Giants" choice in
+  the rarity filter and "🗿 Giant moves" in the attack filter (both shown only when you own a giant).
+- **Beastopedia order (Sam, 3 Dec: "rarities in order").** The giants go Super Rare to Cosmic, the
+  titans among their rarity (Rumblebelly with the Godly ones). Prime and Low Gravity sorted rarity by
+  its name within a tier, which put Legendary and Godly before Rare at Tiers 14 and 15 and Dark
+  Matter before Legendary at Tier 20; they now go Common to Dark Matter.
 - **Trials (6): yes.** Three Trials at a time, each a level from Worlds 1 to 9 with a twist (Tier 8 and
   under only, no specials, one element only, three beasts, beat it in 60 s, no comet beasts...). A won
   Trial is a Trial mark and a new Trial comes. Marks unlock achievements; two titans come from them.
@@ -82,6 +100,7 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 | Briarbone | Ultra Rare | Earth | bones, brambles and roses | brawler (thorns) | Thorn jab | Bramble lash |
 | Stormstilt | Legendary | Wind | stilt legs, thundercloud head | sniper | Lightning flick | Thunderclap ring |
 | Geode Crawler | Legendary | Cosmic | heavy, on all fours, crystals, six eyes | tank (stoneskin) | Shard snip | Geode crush |
+| Dusk Courser | Legendary | Wind | gaunt hound on all fours, bone mask, mane of dusk flames | sprinter (fastest) | Raking dash | Pounce |
 | Sunhollow | Godly | Light | broad, a hole of sunlight for a face | artillery | Sunspot barrage | Noonday ray |
 | Drumgut | Godly | Wind | pot-bellied war drum, stitched grin | drummer | Knuckle beat | War drum ring |
 | Moonmaw | Dark Matter | Void | lean, crescent maw for a head | devourer | Crescent bite | Devour |
@@ -125,3 +144,15 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   long-arm slam landing, no errors); buying Rumblebelly (123,456 shards to 23,456 through the confirm,
   on the meadow, kept over a reload); the Beastopedia's giant section (16 cards, unknown ones dark).
   Sunhollow's heavy was renamed Noonday ray, as Solar flare is already a boss move and a special.
+- **3 Dec, step 2 continued.** Sam: the body parts must join with no lines. Every giant is now one
+  skin: legs, pelvis, waist, chest, neck and arms traced the same way round and filled as one shape
+  (the outline round the whole, the shade, then each part's colour inside), so no part shows a seam
+  where it meets another; arms and legs drawn in front leave out their own outline where they join.
+  Then Sam's list: the Beastopedia in rarity order, giants in pick 6 with their filters, longer
+  reaches, and a fast giant, the Dusk Courser (see the decisions). Also found and fixed: giants'
+  pictures on battle cards and in the deck picker were the stand-in robot (art.js now paints them
+  from giants_art.js). Tested headless: both giant sheets and a Dusk Courser sheet (stages, gallop,
+  crouch, leap, landing); a World 7 battle where it ran at 120 and pounced 372 units for 250
+  damage; the World 7 picker (the Giants filters list exactly the seven giants owned); the
+  Beastopedia (17 giant cards Super Rare to Cosmic, Prime's Tiers 14 and 15 in rarity order); no
+  errors.
