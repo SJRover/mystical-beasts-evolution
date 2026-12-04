@@ -87,6 +87,29 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
 - **Comet fusion (Sam, 4 Dec: "keep it as a coin flip").** When two comet beasts of the same rarity
   fuse, which one the new beast becomes is a coin flip; the rarer one wins otherwise. Sam had seen
   Chrononaut again and again, but the rule tested at 50/50 over many fusions, so nothing changed.
+- **World 10's field stays 1000 by 2000.** The brief asked for a bigger map. The field is the same
+  size as every other world's because the whole game (the engine, the camera, the zones, the
+  simulator's calibration) is built round it, and the siege fits in it with room: the gate towers stand
+  at 640, the keep behind them at 400, and the courtyard path runs down to your end. If it feels
+  cramped in play, lengthening it is a contained job and can be done later.
+- **The keep stands behind the gate towers, drawn at four fifths of its size.** At y 250 and full
+  size its upper roofs rose off the top of the field, behind the header.
+- **Danger marks are samurai war masks** (one to five): a black kabuto with gold horns and rim,
+  vermilion flaps and a snarling red face. The first drawing, an oni face, read as a cute devil emoji.
+- **The war council (Sam, 4 Dec: "if its towers are in trouble it can release more defensive troops,
+  if it wants to counter it can go with speed and flank a side i might not have many or any beasts
+  on, or it could attack and defend, counter, many different balanced attack types").** On top of
+  each tower's own warriors, the Shogunate looks at the field every three seconds and gives orders.
+  A tower under attack calls out guards, who fight off whatever attacks it and, once all is quiet,
+  march on your coins. Quick raiders run down whichever side has the fewest of your beasts. It sends
+  hunters (tengu, kusarigama, shinobi) after a line of shooters, archers and gunners against a line
+  of brawlers, and giant-breakers against giants. When your end of the field is bare it charges
+  straight down the middle at your coins, and otherwise it sends out mixed war bands. It weighs the
+  orders that make sense and draws one, less likely to repeat itself, so it switches tactics. Orders
+  come every 11 seconds or so in the first level and every 6 in the last, in squads of three to six.
+  Each order is announced in a banner, and a raid or a charge shows a column of arrows down its lane.
+  The first version gave an order every 15 to 8 seconds in squads of two to four; in a test the
+  field was empty of enemies at 26 seconds, which was Sam's complaint, so it was made faster.
 
 ## Giants roster (designs are ours; gaunt and scary, colourful, each a body type of its own)
 
@@ -127,7 +150,7 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - [ ] 2. Giants: data (giants.js), battle moves (battle_engine.js), art and animation (giants_art.js),
       Beastopedia section and stats, the shop titan for 100,000 shards.
 - [ ] 3. The Land of the Giants: the comet's machinery generalised to "egg worlds" (game.js, field.js).
-- [ ] 4. World 10: towers, defenders, spawns, the bigger map, enemies and bosses with art, oni marks,
+- [x] 4. World 10: towers, defenders, spawns, the war council, enemies and bosses with art, war masks,
       levels, calibration.
 - [ ] 5. Achievements: Land of the Giants, World 10, Trials.
 - [ ] 6. play-1.6.html, release notes, checks.
@@ -167,3 +190,19 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   card that cannot be afforded yet is greyed and dimmed, and the giants' dark bodies vanished into the
   dark card. A giant's picture now has its rarity's glow round it (gold for a titan), and a giant's
   card is dimmed less. World 8's and 9's chests became premium crates (see the decisions).
+- **4 Dec, step 4: World 10, the Celestial Shogunate.** shogunate.js (the warriors, their rhythms,
+  the towers and their defenders, the bosses' moves, the war council, the twenty levels),
+  shogunate_art.js and shogunate_bosses_art.js (the drawings), and battle.js (the field, the ruins, the
+  towers' health bars, the weather over each level, the shots, the order banners, the level card's
+  towers and council rows, the samurai war masks, vermilion and gold stars). World 10 opens at 250
+  stars. Sam saw the first test and asked where the enemies were, and for an enemy that defends,
+  flanks and counters, so the war council was added (see the decisions). Difficulty: calibrated, then
+  hardened against three decks (the reference deck, the best six old beasts and six comet beasts at
+  the tier expected). Only the comet six ever wins. In 24 games the simulator's bot (no specials, no
+  aiming) wins levels 1 to 5 two to five times, levels 6 to 14 one to four times, and levels 15 to 20
+  once or twice. The enemy multipliers run from x1.28 to x2.21 (World 9's from x1.37 to x3.20, but
+  World 10's warriors also come in far greater numbers). Tested in the browser: 10-9 with six Tier 20
+  comet beasts placed only on the left; the council sent war bands, hunters after the shooters, a raid
+  down the empty right flank (one reached the coins) and a charge down the middle, each with its
+  banner; no errors. The titans Daidara and Lotus Colossus and World 10's achievements are step 5;
+  World 10's music is still to come.

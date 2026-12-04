@@ -95,7 +95,7 @@ const BattleEngine = (() => {
       // level won by beating its bosses (no coin pile at their end).
       this.zones = [];
       this.mut = typeof MUTANTS !== 'undefined' && level.world >= 7;
-      this.bossFight = level.win === 'bosses' || level.win === 'all';
+      this.bossFight = level.win === 'bosses' || level.win === 'all' || level.win === 'keep';
       this.deployed = 0;
       this.hurry = 0;
       this.maxTierUsed = 0;
@@ -671,6 +671,9 @@ const BattleEngine = (() => {
             // A giant is not shoved about by beasts.
             if (a.mutant && !b.mutant) wa = 0.03;
             else if (b.mutant && !a.mutant) wa = 0.97;
+            // (1.7: World 10's towers never move; whatever touches one is moved instead.)
+            if (a.fixed && b.fixed) continue;
+            if (a.fixed) wa = 0; else if (b.fixed) wa = 1;
             a.x -= nx * push * wa; a.y -= ny * push * wa;
             b.x += nx * push * (1 - wa); b.y += ny * push * (1 - wa);
             for (const u of [a, b]) {
@@ -683,7 +686,8 @@ const BattleEngine = (() => {
     }
 
     /** Whether a unit can be seen and hit: not underground, not invisible. */
-    visible(o) { return !o.burrowed && !o.airborne && !(o.cloakUntil > this.time); }
+    // (1.7: World 10's keep is not a target while its gate is barred.)
+    visible(o) { return !o.burrowed && !o.airborne && !(o.cloakUntil > this.time) && !o.barred; }
 
     /** An enemy's ability on its clock: cloaking, healing, summoning. */
     traitTick(u) {
@@ -810,7 +814,8 @@ const BattleEngine = (() => {
           const dx = best.x - u.x, dy = best.y - u.y, dd = Math.hypot(dx, dy) || 1, st = Math.min(bd - 4, u.baseSpeed * 0.5 * dt);
           u.x += (dx / dd) * st; u.y += (dy / dd) * st;
         }
-        u.swing -= dt * (u.slowUntil > this.time ? 0.6 : 1) * (u.side === 'you' && this.hasteNear(u) ? 1.3 : 1) * (u.hasteUntil > this.time ? 1.4 : 1) * (u.swingRate || 1);
+        // (1.7, World 10: a beast sealed by a talisman strikes at half speed.)
+        u.swing -= dt * (u.slowUntil > this.time ? 0.6 : 1) * (u.side === 'you' && this.hasteNear(u) ? 1.3 : 1) * (u.hasteUntil > this.time ? 1.4 : 1) * (u.sealUntil > this.time ? 0.5 : 1) * (u.swingRate || 1);
         if (u.swing <= 0) {
           u.swing += 1;
           if (!u.noBasic) this.attack(u, foes);
@@ -964,7 +969,8 @@ const BattleEngine = (() => {
 
     attack(u, foes) {
       u.swings++;
-      const heavy = u.forceHeavy || u.swings % this.heavyEvery === 0 || (u.side === 'foe' && u.swings % 5 === 0);
+      // (1.7: a World 10 warrior's rhythm says which of its blows are heavy.)
+      const heavy = u.forceHeavy || (!u.rhythm && (u.swings % this.heavyEvery === 0 || (u.side === 'foe' && u.swings % 5 === 0)));
       u.forceHeavy = false;
       const dmg = u.light * (heavy ? 5 : 1) * (u.buffUntil > this.time ? u.buff : 1) * (u.sapUntil > this.time ? 0.67 : 1) * (u.shotMul || 1);
       u.lastSwing = this.time;
