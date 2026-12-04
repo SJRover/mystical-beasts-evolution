@@ -297,16 +297,27 @@ const GIANTS = (() => {
 
   // ------------------------------------------------------------------ pictures
   const svgCache = new Map();
-  /** A picture of a giant on a canvas `px` square (feet near the bottom, the whole of it in view). */
-  function canvasFor(id, px) {
-    const c = document.createElement('canvas'); c.width = c.height = px;
-    const g = c.getContext('2d');
+  /**
+   * A picture of a giant on a canvas `px` square (feet near the bottom, the whole of it in view), with
+   * its rarity's glow round its outline (a titan's gold), as a comet beast's picture has (Sam, 4 Dec:
+   * on a battle card a dark giant was lost against the card).
+   */
+  function canvasFor(id, px, glow = true) {
+    const raw = document.createElement('canvas'); raw.width = raw.height = px;
+    const g = raw.getContext('2d');
     const t = T(id);
-    if (!t || typeof GIANT_ART === 'undefined') return c;
+    if (!t || typeof GIANT_ART === 'undefined') return raw;
     g.translate(px / 2, px * 0.93);
     const sp = t.giant.titan ? id : t.giant.species, st = t.giant.titan ? 4 : t.giant.stage;
     // (Every stage drawn as big as a Colossal one in pictures, as the comet's.)
     GIANT_ART.draw(g, sp, st, { t: 1.3 }, (px * 0.78 * GIANT_ART.fit(st)) / GIANT_ART.stageK(st) / GIANT_ART.scaleOf(sp));
+    if (!glow) return raw;
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    const ctx = c.getContext('2d');
+    ctx.shadowColor = t.giant.titan ? 'rgba(255,214,120,0.95)' : ((typeof RARITIES !== 'undefined' && RARITIES[t.rarity]) || {}).glow || 'rgba(255,255,255,0.7)';
+    ctx.shadowBlur = px * 0.08; ctx.drawImage(raw, 0, 0);
+    ctx.shadowBlur = px * 0.035; ctx.drawImage(raw, 0, 0);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.drawImage(raw, 0, 0);
     return c;
   }
   function svg(id) {

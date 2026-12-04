@@ -756,7 +756,7 @@ const BATTLE = (() => {
       <div class="bt-deck">
         <div class="bt-deck-info"><span id="bt-count">0/10 on the field</span><span id="bt-star"></span></div>
         <div class="bt-mana"><div class="bt-mana-fill" id="bt-mana-fill"></div><span id="bt-mana-n">💧 0</span></div>
-        <div class="bt-cards">${battle.cards.map((c, i) => `<div class="bt-cardcell ${c.evolved ? 'evo' : ''}"><button class="bt-cardbtn" data-i="${i}" style="--rc:${rarityColour(c.id)}"><img alt=""><b>T${c.sync && c.sync.tier ? Math.min(D.T(c.id).tier, c.sync.tier) : D.T(c.id).tier}</b><i class="bt-cost">${c.cost}</i><i class="bt-kind">${KIND[D.attackKind(c.id, c.prestige)][0]}</i>${c.evolved ? `<span class="bt-special" title="${D.ABILITIES[c.ability].name}">✦ ${D.ABILITIES[c.ability].icon}</span>` : ''}<div class="bt-cd"></div><span class="bt-cd-n"></span></button><div class="bt-cs">${miniStats(c.stats)}</div></div>`).join('')}</div>
+        <div class="bt-cards">${battle.cards.map((c, i) => `<div class="bt-cardcell ${c.evolved ? 'evo' : ''}"><button class="bt-cardbtn ${(D.T(c.id) || {}).giant ? 'giant' : ''}" data-i="${i}" style="--rc:${rarityColour(c.id)}"><img alt=""><b>T${c.sync && c.sync.tier ? Math.min(D.T(c.id).tier, c.sync.tier) : D.T(c.id).tier}</b><i class="bt-cost">${c.cost}</i><i class="bt-kind">${KIND[D.attackKind(c.id, c.prestige)][0]}</i>${c.evolved ? `<span class="bt-special" title="${D.ABILITIES[c.ability].name}">✦ ${D.ABILITIES[c.ability].icon}</span>` : ''}<div class="bt-cd"></div><span class="bt-cd-n"></span></button><div class="bt-cs">${miniStats(c.stats)}</div></div>`).join('')}</div>
       </div>
     </div>`);
     document.body.appendChild(screen);

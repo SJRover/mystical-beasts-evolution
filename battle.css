@@ -303,6 +303,12 @@ body.bt-in-battle #toast-container { display: none !important; }
 .bt-cardbtn.special .bt-special { display: block; animation: bt-special 0.8s ease-in-out infinite alternate; }
 .bt-cardbtn.special { box-shadow: 0 0 14px #ffd84a, inset 0 0 12px rgba(255,216,74,0.6); border-color: #ffd84a; }
 .bt-cardbtn.spent img { filter: grayscale(1) brightness(0.55); }
+/* 1.7 (Sam, 4 Dec: the giants' icons did not show on their cards): a giant costs 21 to 30 mana, so its
+   card waits greyed out most of a battle, and the darker giants vanished in grey. Dimmed less, a little
+   bigger, still clearly not ready (its cost shows red). */
+.bt-cardbtn.giant img { transform: scale(1.12); transform-origin: 50% 70%; }
+.bt-cardbtn.giant:not(.ready) img { filter: grayscale(0.25) brightness(0.92); }
+.bt-cardbtn.giant.poor img { filter: grayscale(0.45) brightness(0.8); }
 @keyframes bt-special { from { transform: scale(1); } to { transform: scale(1.12); } }
 .bt-slot.evo { box-shadow: 0 0 10px rgba(192,112,255,0.8); }
 .bt-slot em { position: absolute; right: 3px; top: 1px; font-style: normal; color: #e0b0ff; font-size: 12px; text-shadow: 0 0 4px #7a3cff; }

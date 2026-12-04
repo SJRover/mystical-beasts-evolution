@@ -697,10 +697,13 @@ const BATTLE_DATA = (() => {
     // now a premium crate that, opened on the comet, hatches at Tier 5 or higher; the dragon is fused.
     { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 5 } } },
     // 1.5 (Sam, 24 Nov): World 8, opened by beating World 7; a struggle even for comet beasts.
-    { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } },
+    // 1.7 (Sam, 4 Dec: "world 8 and 9 shouldnt give tier 20 cosmics, too OP, world 10 chest can"): its
+    // chest was The Ouroboros at Tier 20; now a premium crate that hatches at Tier 8 or higher on the comet.
+    { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 8 } } },
     // 1.6 (Sam, 29 Nov): World 9, opened by beating World 8: intelligent aliens (xeno.js), as hard or
     // harder, won by thinking: boss fights and waves.
-    { id: 9, system: 'any', name: 'Xeno Dominion', theme: 'xeno', levels: 20, base: 110, gain: 1.8, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'architect_20' } },
+    // (1.7: its chest was The Architect at Tier 20; now a premium crate hatching at Tier 10 or higher.)
+    { id: 9, system: 'any', name: 'Xeno Dominion', theme: 'xeno', levels: 20, base: 110, gain: 1.8, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 10 } } },
   ];
   const BOSS_EVERY = 10;
 

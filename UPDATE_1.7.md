@@ -80,6 +80,13 @@ Anchor fix). Every commit on it is `[skip ci]` until Sam says to build. Read thi
   (an archer that fires fast, a priest whose talismans slow, the keep's great drum and bow) and sends
   out its own enemies on its own clock. Stars in **vermilion and gold**. Danger marks are oni masks.
 - **World 10's unlock:** 250 stars (there are 300 in Worlds 1 to 9).
+- **World chests (Sam, 4 Dec: "world 8 and 9 shouldnt give tier 20 cosmics, too OP, world 10 chest
+  can however").** World 8's chest was The Ouroboros at Tier 20 and World 9's The Architect at Tier
+  20. Each is now a premium crate like World 7's, which hatches on the comet at Tier 8 or higher
+  (World 8) or Tier 10 or higher (World 9). World 10's chest is a Cosmic comet beast at Tier 20.
+- **Comet fusion (Sam, 4 Dec: "keep it as a coin flip").** When two comet beasts of the same rarity
+  fuse, which one the new beast becomes is a coin flip; the rarer one wins otherwise. Sam had seen
+  Chrononaut again and again, but the rule tested at 50/50 over many fusions, so nothing changed.
 
 ## Giants roster (designs are ours; gaunt and scary, colourful, each a body type of its own)
 
@@ -156,3 +163,7 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   damage; the World 7 picker (the Giants filters list exactly the seven giants owned); the
   Beastopedia (17 giant cards Super Rare to Cosmic, Prime's Tiers 14 and 15 in rarity order); no
   errors.
+- **4 Dec.** Sam: the giants' pictures did not show on their battle cards. They were there, but a
+  card that cannot be afforded yet is greyed and dimmed, and the giants' dark bodies vanished into the
+  dark card. A giant's picture now has its rarity's glow round it (gold for a titan), and a giant's
+  card is dimmed less. World 8's and 9's chests became premium crates (see the decisions).
