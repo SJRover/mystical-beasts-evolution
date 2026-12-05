@@ -24,6 +24,19 @@
   "BattleWorld7Music3.mp3"
  ],
  "xeno": [],
+ "shogunate": {
+  "casual": [
+   "CelestrialShogunateBattleMusic1.mp3",
+   "CelestrialShogunateBattleMusic2.mp3"
+  ],
+  "boss": [
+   "CelestrialShogunateBattleBossMusic1.mp3"
+  ]
+ },
+ "asgard": {
+  "casual": [],
+  "boss": []
+ },
  "victory": [
   "PrimeSolarSystemVictoryMusic.mp3"
  ],

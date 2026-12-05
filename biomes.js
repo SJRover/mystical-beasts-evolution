@@ -68,6 +68,23 @@ const BIOMES = (() => {
     { name: 'Heart of the Comet', sky: ['#000000', '#3a0a2a'], horizon: 'rings', hz: ['#ff7a3a', '#c8a8ff'], ground: ['#3a1424', '#220a16', '#4e1a32'], tex: 'veins', feat: 'lava', featC: '#ff9a5a', low: { crystal: 2, ember: 3, shard: 2 }, edge: 'crystalSpire', edgeC: ['#ff9a5a', '#c8a8ff'] },
     { name: 'The Origin', sky: ['#000000', '#e8d8ff'], horizon: 'genesis', hz: ['#ffffff', '#c8a8ff'], ground: ['#d8d0f0', '#a8a0d0', '#ece6fc'], tex: 'glitter', feat: 'river', featC: '#ffffff', low: { crystal: 3, starCluster: 2, floatRock: 1 }, edge: 'crystalTree', edgeC: ['#ffffff', '#8a7ac8'] },
   ];
+  // 1.7: the Land of the Giants, prestige 0 to 10: green foothills strewn with old giants' bones, a
+  // boneyard, a mossy valley, a drowned fen, burial mounds still smouldering, a thundering steppe, the
+  // crystal deeps the Geode Crawler came from, frozen peaks, a basin where a moon fell, sunken shrines,
+  // and the titans' throne at the top of the world.
+  const GIANTS = [
+    { name: 'Giants\' Foothills', sky: ['#7ab8e8', '#f0e6c8'], horizon: 'hills', hz: ['#6a9a4a', '#4a7a3a'], ground: ['#6aa04a', '#4a803a', '#86b85a'], tex: 'grass', feat: 'path', featC: '#c8a46a', low: { rock: 4, bones: 1.5, flower: 2, bush: 1 }, edge: 'tree', edgeC: ['#3f7a3a', '#5a3e22'] },
+    { name: 'The Boneyard', sky: ['#3a2e3a', '#b89a7a'], horizon: 'mountains', hz: ['#5a4a44', '#3a2e2a'], ground: ['#8a7a62', '#6a5a46', '#a08e72'], tex: 'ash', feat: 'path', featC: '#e8dcc0', low: { bones: 5, rock: 3, brazier: 0.6 }, edge: 'thorn', edgeC: ['#3a2e26', '#e8dcc0'] },
+    { name: 'Mossback Valley', sky: ['#8ac8c8', '#e8f4d8'], horizon: 'hills', hz: ['#3e7a4a', '#2a5a36'], ground: ['#4a8a3e', '#326a2e', '#5ea04a'], tex: 'grass', feat: 'river', featC: '#6ac2d8', low: { mushroom: 3, rock: 3, pond: 0.8, flower: 2 }, edge: 'tree', edgeC: ['#2e6a32', '#4a3420'] },
+    { name: 'The Drowned Fen', sky: ['#2a3a3a', '#7a9a8a'], horizon: 'mountains', hz: ['#3a4e46', '#26362e'], ground: ['#3e5a44', '#2a4232', '#4e6e52'], tex: 'water', feat: 'river', featC: '#9ad8b8', low: { mushroomGlow: 3, pond: 1.5, rock: 2, bones: 1 }, edge: 'alienTree', edgeC: ['#4a7a5a', '#1e3426'] },
+    { name: 'Ember Barrows', sky: ['#2a0e0a', '#c25a2a'], horizon: 'volcanoes', hz: ['#4a2418', '#2e1610'], ground: ['#5a3a2a', '#3a2418', '#74482e'], tex: 'ash', feat: 'lava', featC: '#ff8a2a', low: { lavaVent: 2, ember: 3, bones: 2, rock: 2 }, edge: 'basalt', edgeC: ['#2e1a14', '#ff8a2a'] },
+    { name: 'Thunder Steppe', sky: ['#1a2030', '#6a7a9a'], horizon: 'clouds', hz: ['#8a94aa', '#5a6480'], ground: ['#8a8a5a', '#6a6a42', '#a0a06a'], tex: 'grass', feat: 'chasm', featC: '#bfe0ff', low: { rock: 4, feather: 2, bones: 1 }, edge: 'pillar', edgeC: ['#c8c0b0', '#bfe0ff'] },
+    { name: 'Geode Deeps', sky: ['#120a24', '#4a2a6a'], horizon: 'stalactites', hz: ['#2a1e4a', '#160e2e'], ground: ['#3a2e4e', '#241a36', '#4e3e66'], tex: 'crystal', feat: 'river', featC: '#7ad8ff', low: { crystal: 5, rock: 2, mushroomGlow: 1 }, edge: 'crystalSpire', edgeC: ['#9ad8ff', '#c87aff'] },
+    { name: 'Rimewall Peaks', sky: ['#0e1a2e', '#6a8aaa'], horizon: 'mountains', hz: ['#d8e6f4', '#9ab4cc'], ground: ['#d8e6f2', '#aac4dc', '#eef6fc'], tex: 'ice', feat: 'chasm', featC: '#7ac8ff', low: { iceSpike: 3, rock: 2, bones: 1 }, edge: 'iceSpire', edgeC: ['#f0f8ff', '#7ac8ff'] },
+    { name: 'Moonfall Basin', sky: ['#04060e', '#2a3058'], horizon: 'planets', hz: ['#e8e0c8', '#8a9ac8'], ground: ['#5a5a6e', '#3e3e4e', '#72728a'], tex: 'stars', feat: 'chasm', featC: '#e8e0c8', low: { floatRock: 3, rock: 3, shard: 1 }, edge: 'obelisk', edgeC: ['#2a2a3a', '#e8e0c8'] },
+    { name: 'The Sunken Shrines', sky: ['#0a2a2a', '#3e8a7a'], horizon: 'towers', hz: ['#1e4a46', '#123432'], ground: ['#4a6a5a', '#2e4a3e', '#5e8270'], tex: 'veins', feat: 'river', featC: '#7affd8', low: { rune: 3, brazier: 2, rock: 2, coral: 1 }, edge: 'pillar', edgeC: ['#a8c8b8', '#ffd36b'] },
+    { name: 'The Titans\' Throne', sky: ['#1a0a00', '#ffcf6a'], horizon: 'sunburst', hz: ['#fff0b0', '#ff9a3a'], ground: ['#c89a5a', '#9a6e36', '#dcb478'], tex: 'glitter', feat: 'path', featC: '#fff3c6', low: { rune: 2, crystal: 2, bones: 2, brazier: 1.5 }, edge: 'crystalTree', edgeC: ['#fff3c6', '#8a5a1e'] },
+  ];
   const HUB = { name: 'Beast Hub', sky: ['#0a1030', '#3a2a7a'], horizon: 'planets', hz: ['#ffd36b', '#ff8fd1'], ground: ['#2a2a5a', '#1a1a3e', '#3a3a78'], tex: 'circuit', feat: 'path', featC: '#ffd36b', low: { rune: 3, starCluster: 2, gear: 1 }, edge: 'pylonTall', edgeC: ['#2a2a5a', '#ffd36b'] };
 
   // ---------------------------------------------------------------- helpers
@@ -392,7 +409,7 @@ const BIOMES = (() => {
     let B;
     if (state.inBeastHub) B = HUB;
     else {
-      const list = state.currentSolarSystem === 'comet' ? COMET : state.currentSolarSystem === 'low_gravity' ? LOW : PRIME;
+      const list = state.currentSolarSystem === 'comet' ? COMET : state.currentSolarSystem === 'giants' ? GIANTS : state.currentSolarSystem === 'low_gravity' ? LOW : PRIME;
       B = list[Math.min(state.prestigeLevel || 0, list.length - 1)];
     }
     const { w, h } = WORLD.worldSize();
@@ -414,7 +431,7 @@ const BIOMES = (() => {
     zoomChanged(WORLD.zoom());
   }
 
-  return { show, paint, zoomChanged, PRIME, LOW, COMET, HUB };
+  return { show, paint, zoomChanged, PRIME, LOW, COMET, GIANTS, HUB };
 })();
 
 // Every time the game sets the biome's backdrop, paint the new one over it.

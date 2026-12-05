@@ -147,13 +147,15 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 ## Order of work and status
 
 - [x] 1. Egg bank for bought eggs; the Tier 10 egg.
-- [ ] 2. Giants: data (giants.js), battle moves (battle_engine.js), art and animation (giants_art.js),
+- [x] 2. Giants: data (giants.js), battle moves (battle_engine.js), art and animation (giants_art.js),
       Beastopedia section and stats, the shop titan for 100,000 shards.
-- [ ] 3. The Land of the Giants: the comet's machinery generalised to "egg worlds" (game.js, field.js).
+- [x] 3. The Land of the Giants: the comet's machinery generalised to "egg worlds" (game.js, field.js).
 - [x] 4. World 10: towers, defenders, spawns, the war council, enemies and bosses with art, war masks,
       levels, calibration.
-- [ ] 5. Achievements: Land of the Giants, World 10, Trials.
+- [x] 5. Achievements: Land of the Giants, Worlds 10 and 11, the Beastopedia collection. (Trials still to come.)
 - [ ] 6. play-1.6.html, release notes, checks.
+- [x] 7. World 11, the Nine Realms (Sam, 4 Dec): the gods of Norse myth, harder than World 10, open at 250 stars.
+- [ ] 8. World 11 calibration and hardening (running).
 
 ## Log
 
@@ -206,3 +208,40 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   down the empty right flank (one reached the coins) and a charge down the middle, each with its
   banner; no errors. The titans Daidara and Lotus Colossus and World 10's achievements are step 5;
   World 10's music is still to come.
+- **5 Dec, World 10 reworked, World 11 built.** Sam found World 10's towers far too slow to bring down,
+  its warriors too small and too few, and wanted it harder than World 9 and needing high-tier comet
+  beasts. The towers now have less health, the warriors vary in size with some big ones and come out in
+  greater numbers, and the levels were hardened again (wins out of 24 for the reference bot: two to four
+  on levels 1 to 5, one to three on 6 to 14, one or two on 15 to 20). The siege engine in shogunate.js
+  became a function of the world (MUTANTS.SIEGE.world), so World 11 uses the same towers, council and
+  rhythms with its own warriors, defenders and words, checked by a parity run that matched World 10
+  before and after. World 11, the Nine Realms (asgard.js, asgard_art.js, asgard_bosses_art.js), is a
+  siege of Asgard: two stave halls and Valhalla, twelve kinds of warrior from einherjar to norns, and
+  eleven gods as bosses (Heimdall, Skaði, Týr, Loki, Freyja, Hel, Jörmungandr, Thor, Fenrir, Surtr and
+  Odin on Sleipnir), each with moves of its own such as the Gjallarhorn freezing the field, the Bifröst
+  burning along a line, Mjölnir thrown and Gungnir hurled. None of the designs copy any film or comic
+  look, and no runes or co-opted symbols are used, only knotwork. Seiðr is a new damage type that dooms a
+  beast to take a third more. Giants now resist or deflect some attacks and deal extra damage to some
+  kinds of enemy (giants.js resist and bane, battle_engine.js). The battle screen has World 11's arena
+  (snowy courtyard, pines, standing stones, braziers, the aurora), its world card, helm danger marks,
+  its shots (spears, sorcery, frost arrows, axes, ravens, the hammer), the Bifröst drawn in bands, marks
+  on doomed, raven-marked and fated beasts, and weather (aurora, rainbow sparks, ash). Worlds 10 and 11
+  both open at 250 stars. World 10 has seven achievements and World 11 eight, their rewards including
+  titans and giants. The hardest feats in the game are beating each world's level 20 boss with no
+  giant in the six.
+- **5 Dec, the Beastopedia counts every beast.** Sam: "remember to update total beasts at the top of the
+  beastopedia". The top line now counts every section (208 beasts: both solar systems, the relics, the
+  limited and Starborn beasts, the giants and titans, the comet species and the Folded Legends), from
+  beastCollection() in game.js. Six collection achievements go with it, five for 25 to 175 beasts and
+  The Complete Bestiary for every beast apart from the giants and the limited ones, which gives a Tier
+  20 Prismarch giant. "Every Beast" (relics.js) counted the giants' 320 tiers by mistake and now counts
+  the two solar systems only, as it says.
+- **5 Dec, hatch boosts.** Sam: an essence boost is worth little on the comet or in the Land of the
+  Giants. While you play an egg world, a reward's essence boost becomes a hatch boost for an hour, the
+  three in turn: a tier leap (a 5% chance that a cocoon skips a tier), higher hatching (eggs hatch a tier
+  higher) and rarer hatching (Dark Matter and Cosmic twice as likely from an egg). Bought premium eggs
+  keep the odds the shop shows. Running boosts show in the boost pill at the top.
+- **5 Dec, smaller things.** The merge arrow at the top of the screen is a full arrow now, not a
+  triangle, so its direction reads at a glance. World 10 plays Sam's three Shogunate tracks (the boss
+  track on boss levels) and the Land of the Giants plays its own; build.js has a slot for World 11's
+  tracks once there are any.

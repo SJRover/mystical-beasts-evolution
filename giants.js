@@ -157,14 +157,93 @@ const GIANTS = (() => {
       how: 'Bought for 100,000 comet shards in the shop.',
       lore: 'The mountain that rumbles. Its arms are longer than it is tall, and it has been picking up rocks and throwing them since before there were mountains to throw them at. Its belly is full of gems it has swallowed by accident.',
     },
+    // ---- World 10's two (titans_art.js draws them). Sam (4 Dec): reward giants for Worlds 10 and 11,
+    // "different variants with different abilities, maybe deflect, resist certain enemies or so on".
+    daidara: {
+      id: 'daidara', name: 'Daidara', rarity: 'COSMIC', element: 'DEITY', role: 'Titan', hp: 120, atk: 40, spd: 1.0,
+      resist: { types: ['steel', 'spirit'], k: 0.6, word: 'blades and spirit magic' },
+      moves: [
+        { key: 'light', name: 'Lantern stride', kind: 'ring', every: 2.6, wind: 0.6, reach: 60, k: 1, r: 140 },
+        { key: 'heavy', name: 'Mountain-shrine toss', kind: 'lob', every: 9, wind: 1.6, reach: 600, k: 4, r: 150, fx: { stun: 0.8 } },
+      ],
+      how: 'Beat Hoshikage, the Star Shogun, at the end of World 10.',
+      lore: 'The giant who walks the mountains at night in a straw rain cape full of stars. Where it sets its foot down a lake is left behind, and where it puts down the shrine it carries a new mountain grows. Blades and charms slide off its stone.',
+    },
+    lotus_colossus: {
+      id: 'lotus_colossus', name: 'Lotus Colossus', rarity: 'GODLY', element: 'LIGHT', role: 'Titan', hp: 100, atk: 36, spd: 1.1, passive: 'mend',
+      moves: [
+        { key: 'light', name: 'Temple-bell toll', kind: 'ring', every: 2.4, wind: 0.5, reach: 70, k: 1, r: 150, fx: { slow: 1 } },
+        { key: 'heavy', name: 'Thousand-petal light', kind: 'heal', every: 10, wind: 1.4, reach: 300, k: 0, r: 300, fx: { heal: 0.22 } },
+        { key: 'third', name: 'Lotus ray', kind: 'beam', every: 12, wind: 1.6, reach: 900, k: 4.5, w: 45 },
+      ],
+      how: 'Beat every lord of World 10.',
+      lore: 'A temple giant of bronze gone green with age, a bell ringing in its open chest. Its crown is a lotus bud that opens when it calls down the light, and everyone near it is mended by the petals that fall.',
+    },
+    // ---- World 11's five (Sam: "mutant earth species giants ... resembling kind of a human shaped
+    // giant but part harpy eagle mutant for example with wings, really cool but scary looking ...
+    // maybe the stats can be more balanced, with different resistance or increased damage to certain
+    // enemy types"). A little better than World 10's, up with the Land of the Giants' best.
+    rhino_bulwark: {
+      id: 'rhino_bulwark', name: 'Rhino Bulwark', rarity: 'LEGENDARY', element: 'EARTH', role: 'Titan', hp: 150, atk: 40, spd: 1.4, passive: 'deflect',
+      moves: [
+        { key: 'light', name: 'Horn hook', kind: 'melee', every: 1.8, wind: 0.45, reach: 70, k: 1 },
+        { key: 'heavy', name: 'Stampede', kind: 'pounce', every: 8, wind: 1.1, reach: 320, k: 3, r: 130, fx: { knock: 120, stun: 0.6 } },
+      ],
+      how: 'Win 10 levels of World 11.',
+      lore: 'A giant in the armoured hide of a rhinoceros, plated across the shoulders and scarred across the chest. Arrows and spells glance off its plates and go back the way they came, and its horn grows longer with every year it keeps charging.',
+    },
+    silverback: {
+      id: 'silverback', name: 'Silverback', rarity: 'GODLY', element: 'EARTH', role: 'Titan', hp: 140, atk: 46, spd: 1.6,
+      bane: { roles: ['brute', 'tank', 'boss', 'mutant'], k: 1.5, word: 'brutes, tanks, mutants and bosses' },
+      moves: [
+        { key: 'light', name: 'Hammer fists', kind: 'melee', every: 2, wind: 0.5, reach: 75, k: 1.1 },
+        { key: 'heavy', name: 'Chest-beat', kind: 'ring', every: 9, wind: 1.3, reach: 90, k: 2.4, r: 230, fx: { stun: 1, haste: 5 } },
+      ],
+      how: 'Win a level of World 11 with every one of your coins still there.',
+      lore: 'Half a gorilla and twice the size of any, with arms like old oaks and a saddle of silver fur. It picks out the biggest thing on the field and beats its chest at it, and the beasts behind it fight faster for the sound.',
+    },
+    cobra_matriarch: {
+      id: 'cobra_matriarch', name: 'Cobra Matriarch', rarity: 'DARK_MATTER', element: 'VOID', role: 'Titan', hp: 125, atk: 50, spd: 1.4,
+      resist: { types: ['spirit', 'frost', 'shock', 'fire', 'poison'], k: 0.55, word: 'magic of every kind' },
+      bane: { roles: ['caster', 'ranged'], k: 1.4, word: 'casters and archers' },
+      moves: [
+        { key: 'light', name: 'Venom spit', kind: 'throw', every: 2.2, wind: 0.5, reach: 520, k: 1, fx: { slow: 1.5 } },
+        { key: 'heavy', name: 'Hood of dread', kind: 'cone', every: 9, wind: 1.4, reach: 360, k: 3.4, arc: 0.9, fx: { stun: 1.2 } },
+      ],
+      how: 'Earn every star in World 11.',
+      lore: 'A serpent queen on two legs, emerald and gold, with a hood that spreads wider the angrier she gets. Spells wash off her scales, and she spits at the ones who cast them from far away.',
+    },
+    mantis_reaver: {
+      id: 'mantis_reaver', name: 'Mantis Reaver', rarity: 'DARK_MATTER', element: 'WIND', role: 'Titan', hp: 115, atk: 55, spd: 3,
+      bane: { roles: ['runner', 'swarm', 'grunt'], k: 1.5, word: 'swarms, runners and foot soldiers' },
+      moves: [
+        { key: 'light', name: 'Scythe flurry', kind: 'sweep', every: 1.2, wind: 0.3, reach: 80, k: 0.8, arc: 1.6 },
+        { key: 'heavy', name: 'Reaping arc', kind: 'sweep', every: 7, wind: 1.0, reach: 170, k: 3.2, arc: 3.0, fx: { slow: 1 } },
+      ],
+      how: 'Beat every god of World 11.',
+      lore: 'A praying mantis grown to the height of a hill and stood up like a man, with scythes folded along its forearms. It is faster than anything its size has a right to be, and it reaps the little ones in rows.',
+    },
+    harpy_sovereign: {
+      id: 'harpy_sovereign', name: 'Harpy Sovereign', rarity: 'COSMIC', element: 'WIND', role: 'Titan', hp: 150, atk: 52, spd: 2.2,
+      resist: { ranged: true, k: 0.5, word: 'arrows, bolts and spells from afar' },
+      bane: { roles: ['ranged', 'caster'], k: 1.4, word: 'archers and casters' },
+      moves: [
+        { key: 'light', name: 'Talon rake', kind: 'melee', every: 1.7, wind: 0.4, reach: 80, k: 1 },
+        { key: 'heavy', name: 'Sky-dive', kind: 'pounce', every: 8, wind: 1.2, reach: 520, k: 3.6, r: 140, fx: { stun: 0.8 } },
+        { key: 'third', name: 'Gale of wings', kind: 'cone', every: 11, wind: 1.2, reach: 380, k: 2, arc: 1.2, fx: { knock: 140 } },
+      ],
+      how: 'Beat Odin, the Allfather, at the end of World 11.',
+      lore: 'A harpy eagle made giant and stood upright, with wings wide enough to shade a village and full of stars. Its crest rises like a crown when it is angry, and nothing that shoots at it from afar is safe once it has seen them.',
+    },
   };
-  const TITAN_ORDER = ['rumblebelly'];
+  const TITAN_ORDER = ['rumblebelly', 'lotus_colossus', 'daidara', 'rhino_bulwark', 'silverback', 'cobra_matriarch', 'mantis_reaver', 'harpy_sovereign'];
 
   const PASSIVES = {
     mend: ['Gilded mend', 'It mends itself all the time, a little faster when nothing has hit it for a moment.'],
     thorns: ['Thorns', 'Anything that strikes it up close is hurt in return.'],
     stoneskin: ['Stoneskin', 'Every blow on it does a third less.'],
     shellup: ['Stone sleep', 'Once a battle, badly hurt, it curls up under its mountain and takes almost nothing for five seconds.'],
+    deflect: ['Deflect', 'Arrows, bolts and spells from afar do two fifths less to it, and part of each one goes back at whoever fired it.'],
   };
 
   // ------------------------------------------------------------------ templates
@@ -336,9 +415,18 @@ const GIANTS = (() => {
   }
   function passiveHtml(id) {
     const d = dataOf(id);
-    if (!d || !d.passive || !PASSIVES[d.passive]) return '';
-    const p = PASSIVES[d.passive];
-    return `<b>${p[0]}</b> (always): ${p[1]}`;
+    if (!d) return '';
+    const out = [];
+    if (d.passive && PASSIVES[d.passive]) { const p = PASSIVES[d.passive]; out.push(`<b>${p[0]}</b> (always): ${p[1]}`); }
+    // (1.7, the titans: what it shrugs off and what it is made to hunt.)
+    if (d.resist) out.push(`<b>Resists</b> (always): ${d.resist.word} do ${Math.round((1 - d.resist.k) * 100)}% less to it.`);
+    if (d.bane) out.push(`<b>Hunter</b> (always): it does ${Math.round((d.bane.k - 1) * 100)}% more to ${d.bane.word}.`);
+    return out.join(' ');
+  }
+  /** How many giants you have found (a species at any tier, and each titan), of how many. */
+  function count() {
+    const found = SPECIES.filter((s) => { for (let t = 1; t <= 20; t++) if (has(idOf(s.id, t))) return true; return false; }).length + TITAN_ORDER.filter(has).length;
+    return { found, total: SPECIES.length + TITAN_ORDER.length };
   }
   function beastopedia(grid) {
     // (Sam, 3 Dec: in rarity order, Super Rare to Cosmic, each titan among the giants of its rarity.)
@@ -346,13 +434,13 @@ const GIANTS = (() => {
     head.className = 'beastopedia-section-head giant-section-head';
     head.dataset.comet = '1';
     const best = (sp) => { for (let t = 20; t >= 1; t--) if (has(idOf(sp, t))) return t; return 0; };
-    const found = SPECIES.filter((s) => best(s.id)).length + TITAN_ORDER.filter(has).length;
-    head.innerHTML = `<div><span class="giant-dot"></span><span>The Giants</span></div><span class="comet-count">${found} / ${SPECIES.length + TITAN_ORDER.length}</span>`;
+    const tally = count();
+    head.innerHTML = `<div><span class="giant-dot"></span><span>The Giants</span></div><span class="comet-count">${tally.found} / ${tally.total}</span>`;
     grid.appendChild(head);
     const note = document.createElement('div');
     note.className = 'comet-section-note';
     note.dataset.comet = '1';
-    note.textContent = 'Slow, huge and very hard to stop, giants battle in the Mutant Worlds. Rumblebelly can be bought with comet shards; the rest live in the Land of the Giants, which opens at comet prestige 5.';
+    note.textContent = 'Slow, huge and very hard to stop, giants battle in the Mutant Worlds. Rumblebelly can be bought with comet shards, the other titans are won in Worlds 10 and 11, and the rest live in the Land of the Giants, which opens at comet prestige 5.';
     grid.appendChild(note);
     const sub = document.createElement('div');
     sub.dataset.comet = '1';
@@ -380,6 +468,6 @@ const GIANTS = (() => {
     grid.appendChild(sub);
   }
 
-  return { SPECIES, BY_ID, TITANS, TITAN_ORDER, PASSIVES, STAGE_WORD, stageOf, idOf, isGiant, isTitan, dataOf, points, core, moves, meanHit, stats, speedOf, radiusOf, costOf, cooldownOf, grantTitan, shopCard, canvasFor, svg, movesHtml, passiveHtml, beastopedia, secs, build };
+  return { SPECIES, BY_ID, TITANS, TITAN_ORDER, PASSIVES, STAGE_WORD, stageOf, idOf, isGiant, isTitan, dataOf, points, core, moves, meanHit, stats, speedOf, radiusOf, costOf, cooldownOf, grantTitan, shopCard, canvasFor, svg, movesHtml, passiveHtml, beastopedia, count, secs, build };
 })();
 if (typeof window !== 'undefined') window.GIANTS = GIANTS;

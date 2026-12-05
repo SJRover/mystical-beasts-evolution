@@ -933,6 +933,7 @@ const SHOGUN_ART = (() => {
   MUTANT_ART.ARTS.yagura = yagura;
   MUTANT_ART.ARTS.tenshu = tenshu;
   Object.assign(MUTANT_ART.SHADOW, { wisp: 6, shinobi: 9, kitsune: 9, oni: 12, tengu: 10, teppo: 12, taiko: 11, sohei: 11, yagura: 22, tenshu: 23 });
-  return { mon, katana, yari, ofuda, lamellar, jingasa, kasa, hakama, arm, geye, sashimono, hasteFx, roof, ishigaki, mv, surge, at, hash, ruin, GOLD, VERM, PAPER, STEEL, INK };
+  // (1.7: cracks, damage, towerState, falling, pole and wrap shared with World 11's art, asgard_art.js.)
+  return { mon, katana, yari, ofuda, lamellar, jingasa, kasa, hakama, arm, geye, sashimono, hasteFx, roof, ishigaki, mv, surge, at, hash, ruin, cracks, damage, towerState, falling, pole, GOLD, VERM, PAPER, STEEL, INK };
 })();
 if (typeof window !== 'undefined') window.SHOGUN_ART = SHOGUN_ART;

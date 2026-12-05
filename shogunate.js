@@ -35,7 +35,9 @@
   MUTANTS.RESIST.spirit = { LIGHT: 0.5, DEITY: 0.6 };
 
   // A tower's numbers: health first, then the strength of its defender's shots.
-  D.ROLES.tower = { order: ['hp', 'atk', 'rng', 'spd'], split: [0.62, 0.34, 0.04, 0], points: 1.5, hp: 7, multi: 1 };
+  // (Sam, 4 Dec: they took far too long to bring down. Health 7 became 4.4, and a level made harder
+  // after calibration toughens a tower only by the square root of what it does to the warriors.)
+  D.ROLES.tower = { order: ['hp', 'atk', 'rng', 'spd'], split: [0.62, 0.34, 0.04, 0], points: 1.5, hp: 4.4, multi: 1 };
   D.PATTERNS.siege = { name: 'Siege', tip: 'Bring down a gate tower to open the keep, then the keep. Guard your coins' };
 
   // ------------------------------------------------------------------ their ways, for the screens
@@ -254,7 +256,7 @@
         { kind: 'arrowrain', every: 9, first: 2, wind: 1.0, count: [0, 8, 10, 12], r: 80, gap: 0.1, dmg: 1.8, type: 'steel', phase: 1, name: 'Thousand arrows' },
         { kind: 'thunderdrum', every: 11, first: 6, wind: 0.9, count: [0, 6, 7, 8], gap: 0.45, r: 95, dmg: 2.2, phase: 1, name: 'Storm beat' },
         { kind: 'swarm', every: 15, first: 9, wind: 0.8, count: [0, 3, 3, 4], peon: 'star_ronin', mul: 0.45, phase: 1, upto: 1, name: 'Ronin of the stars' },
-        { kind: 'starfall', every: 12, first: 3, wind: 1.6, count: [0, 0, 6, 8], r: 120, dmg: 3, phase: 2, name: 'Eclipse' },
+        { kind: 'starfall', every: 12, first: 3, wind: 1.6, count: [0, 0, 6, 8], r: 120, dmg: 3, phase: 2, name: 'Eclipse', aim: 'mixed', range: 1200, gap: 0.2, type: 'void', pileSec: 0.6 },
         { kind: 'fourcut', every: 5, first: 5, wind: 0.6, r: 190, gap: 0.12, dmg: 2.4, phase: 2, name: 'Six-sword storm' },
       ],
       phases: [{ at: 0.66, text: 'The Shogun takes up his bow!', spawn: [['onmyoji', 2]], haste: 0.85 }, { at: 0.33, text: 'Hoshikage eclipses the stars!', spawn: [['taiko_drummer', 2]], haste: 0.7 }],
@@ -383,7 +385,7 @@
       land(K, b, u, c) {
         const m = c.move, now = b.time;
         for (const o of K.foesAlive(b)) if (o !== u && Math.hypot(o.x - u.x, o.y - u.y) < (m.r || 700)) { o.hasteUntil = Math.max(o.hasteUntil || 0, now + (m.dur || 6)); o.buffUntil = now + (m.dur || 6); o.buff = m.buff || 1.25; }
-        b.events.push({ type: 'mutant', kind: 'text', unit: u, text: `🪭 ${m.name || 'War fan'}: strike faster!`, col: '#ffd76a' });
+        b.events.push({ type: 'mutant', kind: 'text', unit: u, text: `${m.icon || '🪭'} ${m.name || 'War fan'}: strike faster!`, col: '#ffd76a' });
         b.events.push({ type: 'mutant', kind: 'command', unit: u, r: m.r || 700 });
         c.hold = 0.4;
       },
@@ -391,7 +393,7 @@
     // A stance: blows up close are turned back on whoever struck them; shots still land.
     stance: {
       begin(K, b, u, m, i, c, cnt, all) { if (!K.within(all, u.x, u.y, 400).length) { u.moveAt[i] = b.time + 1; return false; } return true; },
-      land(K, b, u, c) { u.stanceUntil = b.time + (c.move.dur || 3.5); b.events.push({ type: 'mutant', kind: 'text', unit: u, text: '🪞 Mirror stance!', col: '#e8eef8' }); c.hold = 0.3; },
+      land(K, b, u, c) { u.stanceUntil = b.time + (c.move.dur || 3.5); b.events.push({ type: 'mutant', kind: 'text', unit: u, text: c.move.say || '🪞 Mirror stance!', col: '#e8eef8' }); c.hold = 0.3; },
     },
     // A tail (or coil) swept all the way round it.
     tailsweep: {
@@ -415,508 +417,567 @@
         if (!all.length) { u.moveAt[i] = b.time + 1; return false; }
         const y = Math.min(K.AH - 300, u.y + u.r + 260);
         const gap = 140 + b.rng() * 720;
-        c.zone = K.zone(b, { shape: 'band', x: 0, y, h: m.h || 120, gap, gapW: m.gapW || 240, at: c.at, owner: u.uid, type: 'frost' });
+        c.zone = K.zone(b, { shape: 'band', x: 0, y, h: m.h || 120, gap, gapW: m.gapW || 240, at: c.at, owner: u.uid, type: m.type || 'frost' });
         return true;
       },
       land(K, b, u, c) {
         const m = c.move, z = c.zone;
         for (const o of K.beasts(b)) {
           if (o.y < z.y - o.r * 0.5 || o.y > z.y + z.h + o.r * 0.5 || Math.abs(o.x - z.gap) < z.gapW / 2) continue;
-          b.hurt(o, u.light * m.dmg, u, true, 'frost');
+          b.hurt(o, u.light * m.dmg, u, true, m.type || 'frost');
           if (!(o.passives && o.passives.unshakeable) && !o.giant) { o.y = Math.min(K.AH - 120, o.y + (m.knock || 160)); o.stunUntil = Math.max(o.stunUntil, b.time + 0.4); }
         }
         z.dead = true;
-        b.events.push({ type: 'mutant', kind: 'w10flood', unit: u, y: z.y, h: z.h, gap: z.gap, gapW: z.gapW });
+        b.events.push({ type: 'mutant', kind: 'w10flood', unit: u, y: z.y, h: z.h, gap: z.gap, gapW: z.gapW, mtype: m.type || 'frost' });
         c.hold = 0.4;
       },
     },
   };
 
-  // ------------------------------------------------------------------ setting one up
-  function spawn(K, b, u, s) {
-    const e = D.ENEMIES[u.kind];
-    if (!e || e.world !== W) return;
-    u.w10 = true;
-    const now = b.time;
-    if (s && s.tower) { setupTower(K, b, u, s.tower); return; }
-    // (Like World 9's: the warriors drawn a quarter bigger than their footprint; balance unchanged.)
-    if (!e.look.boss) u.drawK = (u.drawK || 1) * 1.25;
-    // A great one (s.big): bigger, tougher, a harder blow, a little slower (Sam: "they vary in sizes").
-    if (s && s.big) { u.big = true; u.r = Math.min(110, u.r * 1.25); u.drawK = (u.drawK || 1) * 1.32; u.maxHp *= 1.9; u.hp = u.maxHp; u.light *= 1.25; u.baseSpeed *= 0.85; }
-    u.from = s && s.from;
-    const rh = RHYTHM[u.kind];
-    if (rh) { u.rhythm = rh; u.rhyI = 0; u.rhyN = u.swings; setRhythm(b, u, 0); }
-    switch (u.trait) {
-      case 'flurry': u.baseSpeed *= 1.35; break;
-      case 'iai': u.multi = 3; u.reach = Math.max(u.reach, 95); break;
-      case 'volley': u.reach = Math.max(u.reach, 430); u.shooter = true; break;
-      case 'drum': u.beatGap = 1.6; u.beatAt = now + 1; u.reach = Math.max(u.reach, 120); break;
-      case 'seal': u.reach = Math.max(u.reach, 380); u.shooter = true; u.dmgType = 'spirit'; break;
-      case 'crescendo': u.cresK = 0; u.reach = Math.max(u.reach, 80); break;
-      case 'erratic': u.dmgType = 'fire'; u.baseSpeed *= 1.15; break;
-      case 'dive': u.diveAt = now + 3 + b.rng() * 2; u.dmgType = 'steel'; break;
-      case 'sweep': u.multi = 4; u.reach = Math.max(u.reach, 90); u.baseSpeed *= 0.8; break;
-      case 'gun': {
-        Object.assign(u, { reach: Math.max(u.reach, 900), shooter: true, aimLine: true });
-        const tw = towerOf(b, u.from);
-        u.campY = (tw ? tw.y + tw.r : 400) + 120 + b.rng() * 60; u.campUntil = Infinity;
-        break;
-      }
-      case 'chain': u.chainAt = now + 2.5; u.dmgType = 'steel'; break;
-      case 'mend': {
-        const tw = towerOf(b, u.from);
-        u.mend = tw ? tw.tower : null;
-        u.campY = (tw ? tw.y + tw.r : 400) + 50; u.campUntil = Infinity;
-        u.reach = Math.max(u.reach, 200);
-        break;
-      }
-      default: break;
-    }
-    u.speed = u.baseSpeed;
-  }
-  const towerOf = (b, key) => (key && b.siege && live(b.siege.towers[key]) ? b.siege.towers[key] : null);
+  // (Hoshikage's Eclipse: World 8's meteor shower, falling as stars. Before, no move had this name and it never fell.)
+  MOVES.starfall = MUTANTS.EXT.meteor;
 
-  /** A tower: where it stands, its health, its defenders and the warriors it sends out. */
-  function setupTower(K, b, u, key) {
-    const at = TOWER_AT[key], cfg = ((b.level.siege || {}).towers || {})[key] || {};
-    const now = b.time;
-    b.siege = b.siege || { towers: {}, ruins: [] };
-    b.siege.towers[key] = u;
-    Object.assign(u, { tower: key, fixed: true, x: at.x, y: at.y, homeX: at.x, homeY: at.y, r: at.r, drawK: at.drawK || 1, baseSpeed: 0, speed: 0, reach: 0, noBasic: true, shooter: false, facing: Math.PI / 2 });
-    // (The keep half as tough again as a gate tower.)
-    u.maxHp *= (cfg.hp || 1) * (key === 'K' ? 1.5 : 1); u.hp = u.maxHp;
-    u.light *= cfg.atk || 1;
-    u.defs = (key === 'K' ? ['drum', 'bow'] : [cfg.def || 'archer']).map((k, i) => ({ k, next: now + 2 + i * 0.8, last: -9, dir: Math.PI / 2 }));
-    u.sched = (cfg.spawns || []).map(([first, every, id, n = 1, mul = 0.6, o = {}]) => ({ first, every, id, n, mul, next: now + first, ...o }));
-    for (const [t, id] of cfg.bosses || []) u.sched.push({ id, n: 1, next: now + t, boss: true });
-    if (key === 'K') u.barred = true;
-  }
+  // ------------------------------------------------------------------ the siege rules, World 10's and World 11's
+  /**
+   * A siege world from its parts (wc): W, enemies, bosses, levels, moves, short; rhythm and rhythmWord
+   * (how fast each warrior strikes); def (its defenders), gateDef and keepDefs (who stands on the gate
+   * halls and the keep); gateId and keepId (the enemies that are its halls); hornFoe (what the keep sends
+   * once the war horns sound); orderPool and orderWait (its war council); plain (warriors kept to one
+   * size); words (what the screen says); ambience; maxEnemies; shot (a defender's shot has landed); and
+   * traits, its warriors' own ways, as hooks: spawn, pre (every step), act (free to act), modifyFoe (a
+   * beast's blow on one), modifyBeast (one's blow on a beast), field (once a step), death, pose, links.
+   * World 10's warriors came first and their ways are written in here; World 11 brings its own as hooks.
+   */
+  function siegeWorld(wc) {
+    const W = wc.W, RHYTHM = wc.rhythm || {}, DEF = wc.def, ORDER_POOL = wc.orderPool, ORDER_WAIT = wc.orderWait, T = wc.traits || {}, WD = wc.words, plain = wc.plain || [];
+    Object.assign(SIEGE.DEF, DEF); Object.assign(SIEGE.RHYTHM, RHYTHM); Object.assign(SIEGE.RHYTHM_WORD, wc.rhythmWord || {});
+    SIEGE.BY[W] = { def: DEF, gateDef: wc.gateDef, keepDefs: wc.keepDefs, words: WD };
 
-  /** Its rhythm's next blow: how hard, and how long until it. */
-  function setRhythm(b, u, i) {
-    const r = u.rhythm;
-    let mul, gap, heavy = false;
-    if (r === 'erratic') { mul = 0.7; gap = 0.1 + b.rng() * b.rng() * 1.9; }
-    else if (r === 'crescendo') { mul = 0.9; gap = Math.max(0.45, 2.4 * Math.pow(0.8, u.cresK || 0)); }
-    else { const e = r[i % r.length]; [mul, gap, heavy] = e; }
-    u.hitMul = mul; u.swingRate = 1 / gap; u.forceHeavyNext = !!heavy;
-  }
-
-  // ------------------------------------------------------------------ blows on them, and theirs on beasts
-  function modify(K, b, o, dmg, by, heavy, type, tag) {
-    if (b.level.world !== W || type === 'dot') return null;
-    const now = b.time;
-    // A warrior's blow on a beast: as hard as its rhythm says; steel bleeds, spirit seals.
-    if (o.side === 'you') {
-      if (!by || by.side !== 'foe' || type === 'thorns') return null;
-      if (by.w10 && by.hitMul && !by.tower) dmg *= by.hitMul;
-      if (tag !== 'resist') {
-        if (type === 'steel') { o.bleedUntil = now + 3; o.bleedDps = Math.max(o.bleedUntil > now ? o.bleedDps || 0 : 0, dmg * 0.1); }
-        if (type === 'spirit') { o.sealUntil = now + 3.5; }
-      }
-      return { dmg, tag };
-    }
-    if (o.side !== 'foe' || !o.w10 || !by || by.side !== 'you' || type === 'thorns') return null;
-    const pierce = by.sunderUntil > now;
-    // The keep while both gate towers stand: barred.
-    if (o.barred) return { dmg: 0, tag: 'barrier' };
-    // A kitsune: a quarter of blows find nothing there.
-    if (o.trait === 'erratic' && !(o.stunUntil > now) && b.rng() < 0.25) return { dmg: 0, tag: 'dodge' };
-    // A sohei: blows from in front (your end of the field) half glance off.
-    if (o.trait === 'sweep' && !pierce && K.angDiff(Math.atan2(by.y - o.y, by.x - o.x), Math.PI / 2) < 0.95) { dmg *= 0.5; tag = 'armour'; }
-    // A mirror stance: a blow up close is turned back.
-    if (o.stanceUntil > now && !pierce && !(by.reach >= 74 || by.shooter)) {
-      if (by.state !== 'dying') { b.hurt(by, dmg * 0.8, o, false, 'thorns'); by.stunUntil = Math.max(by.stunUntil, now + 0.6); }
-      return { dmg: dmg * 0.2, tag: 'reflect' };
-    }
-    return { dmg, tag };
-  }
-
-  // ------------------------------------------------------------------ every step
-  function step(K, b, dt) {
-    if (b.level.world !== W) return;
-    const now = b.time;
-    const all = K.beasts(b).filter((o) => !(o.cloakUntil > now));
-    const S = b.siege || (b.siege = { towers: {}, ruins: [] });
-    // Shots from the towers on their way.
-    if (S.shots && S.shots.length) {
-      for (const s of S.shots) {
-        if (s.at > now) continue;
-        s.done = true;
-        if (!live(s.to) || s.to.airborne || s.to.burrowed) continue;
-        b.hurt(s.to, s.dmg, s.by, !!s.heavy, s.type || null);
-      }
-      S.shots = S.shots.filter((s) => !s.done);
-    }
-    const foes = b.units.filter((o) => o.side === 'foe' && o.state !== 'dying');
-    const warriors = foes.filter((o) => !o.tower).length;
-    for (const u of b.units) {
-      if (u.state === 'dying') continue;
-      // Beasts bleeding from a steel blow.
-      if (u.side === 'you') {
-        if (u.bleedUntil > now && !(u.bleedAt > now)) { u.bleedAt = now + 0.5; b.hurt(u, (u.bleedDps || 0) * 0.5, null, false, 'dot'); }
-        continue;
-      }
-      if (!u.w10) continue;
-      if (u.tower) { towerTick(K, b, u, now, all, warriors); continue; }
-      const free = !(u.stunUntil > now);
-      // Its rhythm: on each blow it struck, the next one's weight and wait.
-      if (u.rhythm) {
-        if (u.rhythm === 'crescendo' && (!free || (u.state !== 'fight' && now - (u.lastSwing || -9) > 1.5)) && u.cresK) { u.cresK = 0; setRhythm(b, u, 0); if (!free) b.events.push({ type: 'mutant', kind: 'text', unit: u, text: 'Calmed!', col: '#9ae6ff' }); }
-        if (u.swings !== u.rhyN) {
-          u.rhyN = u.swings; u.rhyI++;
-          if (u.rhythm === 'crescendo') { u.cresK = (u.cresK || 0) + 1; if (u.cresK % 5 === 0 && live(u.target) && !u.target.giant && !(u.target.passives && u.target.passives.unshakeable)) K.knockFrom(b, u.target, u.x, u.y, 110); }
-          setRhythm(b, u, u.rhyI);
-        }
-        if (u.forceHeavyNext) u.forceHeavy = true;
-      }
-      if (!free) continue;
-      if (u.order) steer(K, b, u, now, all, dt);
+    // ------------------------------------------------------------------ setting one up
+    function spawn(K, b, u, s) {
+      const e = D.ENEMIES[u.kind];
+      if (!e || e.world !== W) return;
+      u.w10 = true;
+      const now = b.time;
+      if (s && s.tower) { setupTower(K, b, u, s.tower); return; }
+      // (The warriors drawn two fifths bigger than their footprint; Sam, 4 Dec: "the enemies still seem small".)
+      if (!e.look.boss) u.drawK = (u.drawK || 1) * 1.4;
+      // Every warrior a size of its own (Sam, 4 Dec: "they should vary in size with some big ones"): most a
+      // little bigger or smaller than the next, about one in five a great one, one in fourteen a huge one.
+      // Wisps and menders stay as they are.
+      let size = s && s.big ? 'big' : null;
+      if (!size && !e.look.boss && !plain.includes(u.trait)) { const roll = b.rng(); size = roll < 0.07 ? 'huge' : roll < 0.27 ? 'big' : null; if (!size) { const k = 0.88 + b.rng() * 0.24; u.drawK *= k; } }
+      // A great one: bigger, tougher, a harder blow, a little slower. A huge one more so.
+      if (size === 'big') { u.big = true; u.r = Math.min(110, u.r * 1.25); u.drawK = (u.drawK || 1) * 1.32; u.maxHp *= 1.9; u.hp = u.maxHp; u.light *= 1.25; u.baseSpeed *= 0.85; }
+      if (size === 'huge') { u.big = true; u.huge = true; u.r = Math.min(125, u.r * 1.5); u.drawK = (u.drawK || 1) * 1.75; u.maxHp *= 3.2; u.hp = u.maxHp; u.light *= 1.5; u.baseSpeed *= 0.72; }
+      u.from = s && s.from;
+      const rh = RHYTHM[u.kind];
+      if (rh) { u.rhythm = rh; u.rhyI = 0; u.rhyN = u.swings; setRhythm(b, u, 0); }
       switch (u.trait) {
-        case 'drum': {
-          if (now >= u.beatAt) {
-            for (const o of foes) if (o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 340 + o.r) o.hasteUntil = Math.max(o.hasteUntil || 0, now + u.beatGap + 0.3);
-            b.events.push({ type: 'mutant', kind: 'w10beat', unit: u, r: 340 });
-            u.lastBeat = now; u.beatAt = now + u.beatGap; u.beatGap = Math.max(0.6, u.beatGap * 0.94);
-          }
+        case 'flurry': u.baseSpeed *= 1.35; break;
+        case 'iai': u.multi = 3; u.reach = Math.max(u.reach, 95); break;
+        case 'volley': u.reach = Math.max(u.reach, 430); u.shooter = true; break;
+        case 'drum': u.beatGap = 1.6; u.beatAt = now + 1; u.reach = Math.max(u.reach, 120); break;
+        case 'seal': u.reach = Math.max(u.reach, 380); u.shooter = true; u.dmgType = 'spirit'; break;
+        case 'crescendo': u.cresK = 0; u.reach = Math.max(u.reach, 80); break;
+        case 'erratic': u.dmgType = 'fire'; u.baseSpeed *= 1.15; break;
+        case 'dive': u.diveAt = now + 3 + b.rng() * 2; u.dmgType = 'steel'; break;
+        case 'sweep': u.multi = 4; u.reach = Math.max(u.reach, 90); u.baseSpeed *= 0.8; break;
+        case 'gun': {
+          Object.assign(u, { reach: Math.max(u.reach, 900), shooter: true, aimLine: true });
+          const tw = towerOf(b, u.from);
+          u.campY = (tw ? tw.y + tw.r : 400) + 120 + b.rng() * 60; u.campUntil = Infinity;
           break;
         }
-        case 'dive': {
-          if (now < u.diveAt) break;
-          const t = all.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) < 1000 && !o.giant).sort((a, c) => (c.reach - a.reach) || (Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(c.x - u.x, c.y - u.y)))[0];
-          if (!t || t.reach < 74) { u.diveAt = now + 1; break; }
-          const from = { x: u.x, y: u.y };
-          u.x = K.clampX(t.x + (u.x < t.x ? -1 : 1) * 20, u.r + 10); u.y = Math.max(200, t.y - t.r - u.r - 8);
-          b.hurt(t, u.light * 2.2, u, true, 'steel'); t.stunUntil = Math.max(t.stunUntil, now + 0.3);
-          u.target = t; u.state = 'fight'; u.diveAt = now + 7; u.divedAt = now;
-          b.events.push({ type: 'trait', kind: 'leap', unit: u, from });
-          break;
-        }
-        case 'chain': {
-          if (now < u.chainAt) break;
-          const t = all.filter((o) => (o.reach >= 74 || o.shooter) && !o.giant && !(o.passives && o.passives.unshakeable) && Math.hypot(o.x - u.x, o.y - u.y) - o.r - u.r < 460 && Math.hypot(o.x - u.x, o.y - u.y) - o.r - u.r > u.reach + 10).sort((a, c) => c.reach - a.reach)[0];
-          if (!t) { u.chainAt = now + 0.6; break; }
-          const from = { x: t.x, y: t.y }, d = Math.hypot(t.x - u.x, t.y - u.y) || 1, k = (u.r + t.r + 14) / d;
-          t.x = K.clampX(u.x + (t.x - u.x) * k, t.r + 6); t.y = u.y + (t.y - u.y) * k;
-          b.hurt(t, u.light * 0.8, u, false, 'steel'); t.stunUntil = Math.max(t.stunUntil, now + 0.5);
-          u.chainAt = now + 6; u.chainedAt = now;
-          b.events.push({ type: 'mutant', kind: 'w10chain', unit: u, to: t, from });
-          break;
-        }
+        case 'chain': u.chainAt = now + 2.5; u.dmgType = 'steel'; break;
         case 'mend': {
-          const tw = towerOf(b, u.mend);
-          if (!tw) { if (u.mend) { u.mend = null; u.campY = null; } break; }
-          if (Math.hypot(tw.x - u.x, tw.y - u.y) - tw.r < 220 && tw.hp < tw.maxHp && !(u.mendAt > now)) {
-            u.mendAt = now + 0.5; tw.hp = Math.min(tw.maxHp, tw.hp + tw.maxHp * 0.006);
-            if (!(u.mendFx > now)) { u.mendFx = now + 1.5; b.events.push({ type: 'mutant', kind: 'w10mend', unit: u, to: tw }); }
-          }
+          const tw = towerOf(b, u.from);
+          u.mend = tw ? tw.tower : null;
+          u.campY = (tw ? tw.y + tw.r : 400) + 50; u.campUntil = Infinity;
+          u.reach = Math.max(u.reach, 200);
           break;
         }
         default: break;
       }
+      if (T.spawn) T.spawn(K, b, u, now);
+      u.speed = u.baseSpeed;
     }
-    // A storm of feathers (or a drum roll): a small blow every 0.15 s on every beast in it.
-    for (const z of b.zones) {
-      if (z.dead || z.kind !== 'w10storm' || !z.linger) continue;
-      if (now >= z.until) { z.dead = true; continue; }
-      if (z.tickAt > now) continue;
-      z.tickAt = now + 0.15;
-      const owner = b.units.find((q) => q.uid === z.owner) || null;
-      for (const o of K.within(all, z.x, z.y, z.r)) b.hurt(o, z.dps * 0.15, owner, false, z.mtype);
-      K.pileHit(b, z.x, z.y, z.r, 0.06, owner);
-    }
-    // War horns: after three and a half minutes the towers send their warriors half as often again and
-    // their defenders strike two fifths harder, so a siege never stands still for ever (like a boss's rage).
-    if (!S.horns && now >= HORNS) {
-      S.horns = true;
-      for (const tw of Object.values(S.towers)) if (live(tw)) { tw.light *= 1.4; for (const s of tw.sched) if (s.every) { s.every *= 0.66; s.next = Math.min(s.next, now + 2); } }
-      const k0 = S.towers.K;
-      if (live(k0)) k0.sched.push({ id: 'kanabo_oni', n: 1, every: 20, mul: 0.6, next: now + 3 });
-      b.events.push({ type: 'mutant', kind: 'w10horns', unit: k0 || null, text: 'The war horns sound!' });
-    }
-    // The keep's gate opens when a gate tower falls.
-    const K0 = S.towers.K;
-    if (K0 && K0.barred && ['L', 'R'].some((k) => S.towers[k] && !live(S.towers[k]))) {
-      K0.barred = false;
-      b.events.push({ type: 'mutant', kind: 'w10open', unit: K0, text: 'The keep\'s gate is open!' });
-    }
-    council(K, b, now, all, foes);
-  }
+    const towerOf = (b, key) => (key && b.siege && live(b.siege.towers[key]) ? b.siege.towers[key] : null);
 
-  // ------------------------------------------------------------------ the war council
-  /**
-   * The Shogunate thinks as it fights (Sam, 4 Dec: "if its towers are in trouble it can release more
-   * defensive troops, if it wants to counter it can go with speed and flank a side i might not have
-   * many or any beasts on, or it could attack and defend, counter, many different balanced attack
-   * types"). Every three seconds the council looks at the field and, when it is ready, gives one order:
-   *   guard: a tower under attack calls warriors who stand by it and fight off whatever attacks it,
-   *     then, once all is quiet, march on your coins themselves (defend, then counter-attack);
-   *   flank: quick warriors run down the side of the field where you have fewest beasts, or none;
-   *   counter: warriors chosen to answer what you brought (hunters for shooters, archers for
-   *     brawlers, giant-breakers for giants);
-   *   assault: when your end of the field is bare, a charge straight down the middle at your coins;
-   *   band: otherwise a mixed band from one of the towers.
-   * It weighs whichever of these make sense and draws one, less likely to repeat itself, so it
-   * switches tactics. Orders come every 11 seconds or so in the first level and every 6 in the last,
-   * a tower in trouble can call its guard in half that, and each order has its own wait.
-   */
-  const ORDER_POOL = {
-    fast: ['kunai_shade', 'kitsune', 'tengu', 'hitodama'],
-    guard: ['sohei', 'ashigaru', 'kanabo_oni', 'yumi_archer', 'star_ronin'],
-    heavy: ['kanabo_oni', 'star_ronin', 'sohei', 'ashigaru'],
-    ranged: ['yumi_archer', 'teppo', 'onmyoji'],
-    hunter: ['tengu', 'kusarigama', 'kunai_shade'],
-    breaker: ['star_ronin', 'teppo', 'kanabo_oni'],
-  };
-  const ORDER_WAIT = { guard: 14, flank: 15, counter: 14, assault: 18, band: 8 };
-  const SIDE_WORD = { L: 'left', R: 'right', K: 'keep' };
+    /** A tower: where it stands, its health, its defenders and the warriors it sends out. */
+    function setupTower(K, b, u, key) {
+      const at = TOWER_AT[key], cfg = ((b.level.siege || {}).towers || {})[key] || {};
+      const now = b.time;
+      b.siege = b.siege || { towers: {}, ruins: [] };
+      b.siege.towers[key] = u;
+      Object.assign(u, { tower: key, fixed: true, x: at.x, y: at.y, homeX: at.x, homeY: at.y, r: at.r, drawK: at.drawK || 1, baseSpeed: 0, speed: 0, reach: 0, noBasic: true, shooter: false, facing: Math.PI / 2 });
+      // (The keep a third as tough again as a gate tower. The level's multiplier, applied to every foe
+      // after this, reaches a tower only as its square root.)
+      u.maxHp *= ((cfg.hp || 1) * (key === 'K' ? 1.35 : 1)) / Math.sqrt(b.level.foeMul || 1); u.hp = u.maxHp;
+      u.light *= cfg.atk || 1;
+      u.defs = (key === 'K' ? wc.keepDefs : [cfg.def || wc.gateDef]).map((k, i) => ({ k, next: now + 2 + i * 0.8, last: -9, dir: Math.PI / 2 }));
+      // (Sam, 4 Dec: "maybe more produced". Each kind comes out a fifth more often than the level lists.)
+      u.sched = (cfg.spawns || []).map(([first, every, id, n = 1, mul = 0.6, o = {}]) => ({ first, every: every * 0.8, id, n, mul, next: now + first, ...o }));
+      for (const [t, id] of cfg.bosses || []) u.sched.push({ id, n: 1, next: now + t, boss: true });
+      if (key === 'K') u.barred = true;
+    }
 
-  function council(K, b, now, all, foes) {
-    const S = b.siege;
-    if (!S || !S.towers.K || b.keepFallen) return;
-    const C = S.council || (S.council = { next: now + 8, last: {}, hp: {}, lastAny: -99, prev: null, n: +String(b.level.id).split('-')[1] || 1 });
-    if (now < C.next) return;
-    C.next = now + 3;
-    const n = C.n, f = (n - 1) / 19;
-    const tw = (k) => (live(S.towers[k]) ? S.towers[k] : null);
-    // How much each tower lost since the council last looked.
-    const lost = {};
-    for (const k of ['L', 'R', 'K']) {
-      const t = tw(k);
-      if (!t) continue;
-      lost[k] = C.hp[k] != null ? (C.hp[k] - t.hp) / t.maxHp : 0;
-      C.hp[k] = t.hp;
+    /** Its rhythm's next blow: how hard, and how long until it. */
+    function setRhythm(b, u, i) {
+      const r = u.rhythm;
+      let mul, gap, heavy = false;
+      if (r === 'erratic') { mul = 0.7; gap = 0.1 + b.rng() * b.rng() * 1.9; }
+      else if (r === 'crescendo') { mul = 0.9; gap = Math.max(0.45, 2.4 * Math.pow(0.8, u.cresK || 0)); }
+      else { const e = r[i % r.length]; [mul, gap, heavy] = e; }
+      u.hitMul = mul; u.swingRate = (u.rateK || 1) / gap; u.forceHeavyNext = !!heavy;
     }
-    const since = now - C.lastAny, gap = 11 - 5 * f;
-    if (since < gap * 0.5) return;
-    const warriors = foes.filter((o) => !o.tower).length, cap = (b.level.maxEnemies || 22) + 6;
-    if (warriors >= cap - 1) return;
-    const room = cap - warriors;
-    const ready = (o) => now - (C.last[o] || -99) >= ORDER_WAIT[o.replace(/[LRK]$/, '')];
-    const pool = (g) => ORDER_POOL[g].filter((id) => D.ENEMIES[id] && D.ENEMIES[id].debut <= n);
-    const any = (ids) => ids[Math.floor(b.rng() * ids.length)];
-    const size = Math.min(room, 3 + Math.floor(n / 6));
-    const opts = [];
-    // Guard: a tower being hit (or badly hurt with beasts at it), the worst first.
-    let worst = null, wk = 0;
-    for (const k of ['L', 'R', 'K']) {
-      const t = tw(k);
-      if (!t || t.barred || !ready('guard' + k)) continue;
-      const near = all.filter((o) => Math.hypot(o.x - t.x, o.y - t.y) - o.r - t.r < 320).length;
-      const pain = near ? lost[k] * 10 + (t.hp < t.maxHp * 0.75 ? 0.6 : 0) + near * 0.15 : 0;
-      if (pain > 0.55 && pain > wk) { wk = pain; worst = k; }
-    }
-    if (worst && pool('guard').length) opts.push({ o: 'guard', w: 2 + Math.min(2.5, wk), k: worst });
-    if (since >= gap) {
-      // Flank: the side of the field with fewest beasts on it (the left and right thirds).
-      const left = all.filter((o) => o.x < 400).length, right = all.filter((o) => o.x > 600).length;
-      if (ready('flank') && all.length >= 2 && Math.abs(left - right) >= 2 && pool('fast').length) opts.push({ o: 'flank', w: Math.min(left, right) === 0 ? 5 : 3, side: left < right ? 'L' : 'R' });
-      // Counter: what you brought.
-      const shoot = all.filter((o) => o.reach >= 74 || o.shooter).length, giants = all.filter((o) => o.giant).length;
-      let ans = null;
-      if (giants) ans = 'breaker';
-      else if (all.length >= 3 && shoot / all.length >= 0.6) ans = 'hunter';
-      else if (all.length >= 3 && shoot / all.length <= 0.25) ans = 'ranged';
-      if (ans && ready('counter') && pool(ans).length) opts.push({ o: 'counter', w: 3, g: ans });
-      // Assault: nothing of yours near your coins (or hardly anything on the field).
-      const home = all.filter((o) => o.y > 1250).length;
-      if (ready('assault') && now > 25 && (home === 0 || all.length <= 1)) opts.push({ o: 'assault', w: all.length <= 1 ? 5 : 4 });
-      if (ready('band')) opts.push({ o: 'band', w: 1.5 });
-    }
-    if (!opts.length) return;
-    for (const p of opts) if (p.o === C.prev) p.w *= p.o === 'guard' ? 0.6 : 0.4;
-    let r = b.rng() * opts.reduce((s, p) => s + p.w, 0), pick = opts[0];
-    for (const p of opts) { r -= p.w; if (r <= 0) { pick = p; break; } }
-    const mul = 0.55;
-    const out = (t, ids, extra) => {
-      const g = gateOf(t), made = [];
-      ids.forEach((id, k) => {
-        const x = g.x + (k - (ids.length - 1) / 2) * 50, y = g.y + (k % 2) * 26;
-        made.push(Object.assign(K.spawnAt(b, id, x, y, mul, { from: t.tower }), extra));
-      });
-      return made;
-    };
-    const towerFor = (side) => tw(side) || tw('K') || tw(side === 'L' ? 'R' : 'L');
-    let text = '', side = null, loud = true, src = null;
-    switch (pick.o) {
-      case 'guard': {
-        src = tw(pick.k);
-        const ids = Array.from({ length: Math.min(room, 2 + Math.floor(n / 6)) }, () => any(pool('guard')));
-        for (const u of out(src, ids, {})) {
-          u.order = 'guard'; u.guardOf = src.tower; u.holdUntil = now + 25;
-          const g = gateOf(src); u.post = { x: u.x, y: g.y };
-          if (u.trait !== 'gun') { u.campY = 1; u.campUntil = Infinity; }
+
+    // ------------------------------------------------------------------ blows on them, and theirs on beasts
+    function modify(K, b, o, dmg, by, heavy, type, tag) {
+      if (b.level.world !== W || type === 'dot') return null;
+      const now = b.time;
+      // A warrior's blow on a beast: as hard as its rhythm says; steel bleeds, spirit seals.
+      if (o.side === 'you') {
+        if (!by || by.side !== 'foe' || type === 'thorns') return null;
+        if (by.w10 && by.hitMul && !by.tower) dmg *= by.hitMul;
+        if (T.modifyBeast && by.w10) ({ dmg, tag } = T.modifyBeast(K, b, o, dmg, by, heavy, type, tag, now));
+        if (tag !== 'resist') {
+          if (type === 'steel') { o.bleedUntil = now + 3; o.bleedDps = Math.max(o.bleedUntil > now ? o.bleedDps || 0 : 0, dmg * 0.1); }
+          if (type === 'spirit') { o.sealUntil = now + 3.5; }
         }
-        text = src.tower === 'K' ? '🛡 The keep calls its guard!' : `🛡 The ${SIDE_WORD[src.tower]} gate calls its guard!`;
-        C.last['guard' + src.tower] = now;
-        break;
+        return { dmg, tag };
       }
-      case 'flank': {
-        side = pick.side; src = towerFor(side);
-        const ids = Array.from({ length: size }, () => any(pool('fast')));
-        for (const u of out(src, ids, {})) { u.order = 'flank'; u.laneX = side === 'L' ? 105 : 895; u.baseSpeed *= 1.25; u.speed = u.baseSpeed; }
-        text = `⚡ A raid down your ${SIDE_WORD[side]} flank!`;
-        break;
+      if (o.side !== 'foe' || !o.w10 || !by || by.side !== 'you' || type === 'thorns') return null;
+      const pierce = by.sunderUntil > now;
+      // The keep while both gate towers stand: barred.
+      if (o.barred) return { dmg: 0, tag: 'barrier' };
+      // A kitsune: a quarter of blows find nothing there.
+      if (o.trait === 'erratic' && !(o.stunUntil > now) && b.rng() < 0.25) return { dmg: 0, tag: 'dodge' };
+      // A sohei: blows from in front (your end of the field) half glance off.
+      if (o.trait === 'sweep' && !pierce && K.angDiff(Math.atan2(by.y - o.y, by.x - o.x), Math.PI / 2) < 0.95) { dmg *= 0.5; tag = 'armour'; }
+      if (T.modifyFoe) { const r = T.modifyFoe(K, b, o, dmg, by, heavy, type, tag, pierce, now); if (r.dmg <= 0) return r; ({ dmg, tag } = r); }
+      // A mirror stance: a blow up close is turned back.
+      if (o.stanceUntil > now && !pierce && !(by.reach >= 74 || by.shooter)) {
+        if (by.state !== 'dying') { b.hurt(by, dmg * 0.8, o, false, 'thorns'); by.stunUntil = Math.max(by.stunUntil, now + 0.6); }
+        return { dmg: dmg * 0.2, tag: 'reflect' };
       }
-      case 'counter': {
-        // From the side most of the beasts it answers are on.
-        const tg = all.filter((o) => (pick.g === 'breaker' ? o.giant : pick.g === 'hunter' ? o.reach >= 74 || o.shooter : !(o.reach >= 74 || o.shooter)));
-        const mx = tg.length ? tg.reduce((s, o) => s + o.x, 0) / tg.length : 500;
-        src = towerFor(mx < 500 ? 'L' : 'R');
-        const ids = Array.from({ length: size }, () => any(pool(pick.g)));
-        for (const u of out(src, ids, {})) u.order = 'counter';
-        text = pick.g === 'hunter' ? '🎯 Hunters go for your shooters!' : pick.g === 'ranged' ? '🏹 Archers answer your brawlers!' : '⚔ Giant-breakers march out!';
-        break;
-      }
-      case 'assault': {
-        src = tw('K') || towerFor(b.rng() < 0.5 ? 'L' : 'R');
-        const h = pool('heavy'), q = pool('fast');
-        const ids = Array.from({ length: Math.min(room, 3 + Math.floor(n / 5)) }, (_, k) => any(k % 2 && q.length ? q : h));
-        for (const u of out(src, ids, {})) { u.order = 'assault'; u.laneX = 500; u.baseSpeed *= 1.15; u.speed = u.baseSpeed; u.hasteUntil = now + 8; }
-        text = '📯 Charge! They go for your coins!';
-        break;
-      }
-      default: {
-        const ks = ['L', 'R', 'K'].filter((k) => tw(k));
-        src = tw(any(ks));
-        const groups = ['heavy', 'ranged', 'fast', 'guard'].filter((g) => pool(g).length);
-        const ids = Array.from({ length: size }, (_, k) => any(pool(groups[(k + Math.floor(b.rng() * groups.length)) % groups.length])));
-        for (const u of out(src, ids, {})) u.order = 'band';
-        text = '⚔ A war band marches out!'; loud = false;
-        break;
-      }
+      return { dmg, tag };
     }
-    C.last[pick.o] = now; C.lastAny = pick.o === 'guard' ? now - gap * 0.5 : now; C.prev = pick.o;
-    b.events.push({ type: 'mutant', kind: 'w10order', unit: src, order: pick.o, text, side, loud });
-  }
 
-  /** A warrior under orders: a guard keeps to its tower and goes for what attacks it; a raider keeps to its lane. */
-  function steer(K, b, u, now, all, dt) {
-    if (u.order === 'guard') {
-      const t = towerOf(b, u.guardOf);
-      // Its tower fallen, or all quiet for a while: on at your coins (defend, then counter-attack).
-      if (!t || now > u.holdUntil) { u.order = 'band'; u.campY = null; u.campUntil = undefined; return; }
-      if (u.state === 'fight') return;
-      let tg = null, td = 400;
-      for (const o of all) { const d = Math.hypot(o.x - t.x, o.y - t.y) - t.r - o.r; if (d < td) { td = d; tg = o; } }
-      if (tg) u.holdUntil = Math.max(u.holdUntil, now + 15);
-      const goal = tg || u.post, dx = goal.x - u.x, dy = goal.y - u.y, d = Math.hypot(dx, dy) || 1;
-      const stop = tg ? u.r + tg.r + Math.max(4, u.reach * (u.shooter ? 0.75 : 0.6)) : 6;
-      if (d > stop) { const s = Math.min(d - stop, u.speed * dt); u.x = K.clampX(u.x + (dx / d) * s, u.r + 6); u.y += (dy / d) * s; }
-      return;
+    // ------------------------------------------------------------------ every step
+    function step(K, b, dt) {
+      if (b.level.world !== W) return;
+      const now = b.time;
+      const all = K.beasts(b).filter((o) => !(o.cloakUntil > now));
+      const S = b.siege || (b.siege = { towers: {}, ruins: [] });
+      // Shots from the towers on their way.
+      if (S.shots && S.shots.length) {
+        for (const s of S.shots) {
+          if (s.at > now) continue;
+          s.done = true;
+          if (!live(s.to) || s.to.airborne || s.to.burrowed) continue;
+          b.hurt(s.to, s.dmg, s.by, !!s.heavy, s.type || null);
+          if (wc.shot) wc.shot(K, b, s);
+        }
+        S.shots = S.shots.filter((s) => !s.done);
+      }
+      const foes = b.units.filter((o) => o.side === 'foe' && o.state !== 'dying');
+      const warriors = foes.filter((o) => !o.tower).length;
+      for (const u of b.units) {
+        if (u.state === 'dying') continue;
+        // Beasts bleeding from a steel blow.
+        if (u.side === 'you') {
+          if (u.bleedUntil > now && !(u.bleedAt > now)) { u.bleedAt = now + 0.5; b.hurt(u, (u.bleedDps || 0) * 0.5, null, false, 'dot'); }
+          continue;
+        }
+        if (!u.w10) continue;
+        if (u.tower) { towerTick(K, b, u, now, all, warriors); continue; }
+        if (T.pre) T.pre(K, b, u, now);
+        const free = !(u.stunUntil > now);
+        // Its rhythm: on each blow it struck, the next one's weight and wait.
+        if (u.rhythm) {
+          if (u.rhythm === 'crescendo' && (!free || (u.state !== 'fight' && now - (u.lastSwing || -9) > 1.5)) && u.cresK) { u.cresK = 0; setRhythm(b, u, 0); if (!free) b.events.push({ type: 'mutant', kind: 'text', unit: u, text: 'Calmed!', col: '#9ae6ff' }); }
+          if (u.swings !== u.rhyN) {
+            u.rhyN = u.swings; u.rhyI++;
+            if (u.rhythm === 'crescendo') { u.cresK = (u.cresK || 0) + 1; if (u.cresK % 5 === 0 && live(u.target) && !u.target.giant && !(u.target.passives && u.target.passives.unshakeable)) K.knockFrom(b, u.target, u.x, u.y, 110); }
+            setRhythm(b, u, u.rhyI);
+          }
+          if (u.forceHeavyNext) u.forceHeavy = true;
+        }
+        if (!free) continue;
+        if (u.order) steer(K, b, u, now, all, dt);
+        switch (u.trait) {
+          case 'drum': {
+            if (now >= u.beatAt) {
+              for (const o of foes) if (o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 340 + o.r) o.hasteUntil = Math.max(o.hasteUntil || 0, now + u.beatGap + 0.3);
+              b.events.push({ type: 'mutant', kind: 'w10beat', unit: u, r: 340 });
+              u.lastBeat = now; u.beatAt = now + u.beatGap; u.beatGap = Math.max(0.6, u.beatGap * 0.94);
+            }
+            break;
+          }
+          case 'dive': {
+            if (now < u.diveAt) break;
+            const t = all.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) < 1000 && !o.giant).sort((a, c) => (c.reach - a.reach) || (Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(c.x - u.x, c.y - u.y)))[0];
+            if (!t || t.reach < 74) { u.diveAt = now + 1; break; }
+            const from = { x: u.x, y: u.y };
+            u.x = K.clampX(t.x + (u.x < t.x ? -1 : 1) * 20, u.r + 10); u.y = Math.max(200, t.y - t.r - u.r - 8);
+            b.hurt(t, u.light * 2.2, u, true, 'steel'); t.stunUntil = Math.max(t.stunUntil, now + 0.3);
+            u.target = t; u.state = 'fight'; u.diveAt = now + 7; u.divedAt = now;
+            b.events.push({ type: 'trait', kind: 'leap', unit: u, from });
+            break;
+          }
+          case 'chain': {
+            if (now < u.chainAt) break;
+            const t = all.filter((o) => (o.reach >= 74 || o.shooter) && !o.giant && !(o.passives && o.passives.unshakeable) && Math.hypot(o.x - u.x, o.y - u.y) - o.r - u.r < 460 && Math.hypot(o.x - u.x, o.y - u.y) - o.r - u.r > u.reach + 10).sort((a, c) => c.reach - a.reach)[0];
+            if (!t) { u.chainAt = now + 0.6; break; }
+            const from = { x: t.x, y: t.y }, d = Math.hypot(t.x - u.x, t.y - u.y) || 1, k = (u.r + t.r + 14) / d;
+            t.x = K.clampX(u.x + (t.x - u.x) * k, t.r + 6); t.y = u.y + (t.y - u.y) * k;
+            b.hurt(t, u.light * 0.8, u, false, 'steel'); t.stunUntil = Math.max(t.stunUntil, now + 0.5);
+            u.chainAt = now + 6; u.chainedAt = now;
+            b.events.push({ type: 'mutant', kind: 'w10chain', unit: u, to: t, from });
+            break;
+          }
+          case 'mend': {
+            const tw = towerOf(b, u.mend);
+            if (!tw) { if (u.mend) { u.mend = null; u.campY = null; } break; }
+            if (Math.hypot(tw.x - u.x, tw.y - u.y) - tw.r < 220 && tw.hp < tw.maxHp && !(u.mendAt > now)) {
+              u.mendAt = now + 0.5; tw.hp = Math.min(tw.maxHp, tw.hp + tw.maxHp * 0.006);
+              if (!(u.mendFx > now)) { u.mendFx = now + 1.5; b.events.push({ type: 'mutant', kind: 'w10mend', unit: u, to: tw }); }
+            }
+            break;
+          }
+          default: break;
+        }
+        if (T.act) T.act(K, b, u, now, all, foes);
+      }
+      // A storm of feathers (or a drum roll): a small blow every 0.15 s on every beast in it.
+      for (const z of b.zones) {
+        if (z.dead || z.kind !== 'w10storm' || !z.linger) continue;
+        if (now >= z.until) { z.dead = true; continue; }
+        if (z.tickAt > now) continue;
+        z.tickAt = now + 0.15;
+        const owner = b.units.find((q) => q.uid === z.owner) || null;
+        for (const o of K.within(all, z.x, z.y, z.r)) b.hurt(o, z.dps * 0.15, owner, false, z.mtype);
+        K.pileHit(b, z.x, z.y, z.r, 0.06, owner);
+      }
+      if (T.field) T.field(K, b, now, all, foes);
+      // War horns: after three and a half minutes the towers send their warriors half as often again and
+      // their defenders strike two fifths harder, so a siege never stands still for ever (like a boss's rage).
+      if (!S.horns && now >= HORNS) {
+        S.horns = true;
+        for (const tw of Object.values(S.towers)) if (live(tw)) { tw.light *= 1.4; for (const s of tw.sched) if (s.every) { s.every *= 0.66; s.next = Math.min(s.next, now + 2); } }
+        const k0 = S.towers.K;
+        if (live(k0)) k0.sched.push({ id: wc.hornFoe, n: 1, every: 20, mul: 0.6, next: now + 3 });
+        b.events.push({ type: 'mutant', kind: 'w10horns', unit: k0 || null, text: WD.horns });
+      }
+      // The keep's gate opens when a gate tower falls.
+      const K0 = S.towers.K;
+      if (K0 && K0.barred && ['L', 'R'].some((k) => S.towers[k] && !live(S.towers[k]))) {
+        K0.barred = false;
+        b.events.push({ type: 'mutant', kind: 'w10open', unit: K0, text: WD.open });
+      }
+      council(K, b, now, all, foes);
     }
-    if (u.laneX != null && u.state === 'walk' && u.y < 1450) {
-      const dx = u.laneX - u.x;
-      if (Math.abs(dx) > 4) u.x += Math.sign(dx) * Math.min(Math.abs(dx), u.speed * 0.9 * dt);
-    }
-  }
 
-  /** A tower's turn: stand where it stands, its defenders, the warriors it sends out. */
-  function towerTick(K, b, u, now, all, warriors) {
-    u.x = u.homeX; u.y = u.homeY; u.state = 'walk'; u.target = null;
-    const quick = u.hasteUntil > now ? 1.35 : 1;
-    const S = b.siege;
-    for (const d of u.defs) {
-      const F = DEF[d.k];
-      if (d.aiming) {
-        // A gunner taking aim: it fires when its aim is done, if the beast is still there.
-        if (now < d.fireAt) { if (live(d.aiming)) d.dir = Math.atan2(d.aiming.y - u.y, d.aiming.x - u.x); continue; }
-        const t = d.aiming; d.aiming = null;
-        if (live(t) && !t.airborne) fire(b, u, d, F, [t], now);
+    // ------------------------------------------------------------------ the war council
+    /**
+     * The Shogunate thinks as it fights (Sam, 4 Dec: "if its towers are in trouble it can release more
+     * defensive troops, if it wants to counter it can go with speed and flank a side i might not have
+     * many or any beasts on, or it could attack and defend, counter, many different balanced attack
+     * types"). Every three seconds the council looks at the field and, when it is ready, gives one order:
+     *   guard: a tower under attack calls warriors who stand by it and fight off whatever attacks it,
+     *     then, once all is quiet, march on your coins themselves (defend, then counter-attack);
+     *   flank: quick warriors run down the side of the field where you have fewest beasts, or none;
+     *   counter: warriors chosen to answer what you brought (hunters for shooters, archers for
+     *     brawlers, giant-breakers for giants);
+     *   assault: when your end of the field is bare, a charge straight down the middle at your coins;
+     *   band: otherwise a mixed band from one of the towers.
+     * It weighs whichever of these make sense and draws one, less likely to repeat itself, so it
+     * switches tactics. Orders come every 11 seconds or so in the first level and every 6 in the last,
+     * a tower in trouble can call its guard in half that, and each order has its own wait.
+     */
+
+    function council(K, b, now, all, foes) {
+      const S = b.siege;
+      if (!S || !S.towers.K || b.keepFallen) return;
+      const C = S.council || (S.council = { next: now + 8, last: {}, hp: {}, lastAny: -99, prev: null, n: +String(b.level.id).split('-')[1] || 1 });
+      if (now < C.next) return;
+      C.next = now + 3;
+      const n = C.n, f = (n - 1) / 19;
+      const tw = (k) => (live(S.towers[k]) ? S.towers[k] : null);
+      // How much each tower lost since the council last looked.
+      const lost = {};
+      for (const k of ['L', 'R', 'K']) {
+        const t = tw(k);
+        if (!t) continue;
+        lost[k] = C.hp[k] != null ? (C.hp[k] - t.hp) / t.maxHp : 0;
+        C.hp[k] = t.hp;
+      }
+      const since = now - C.lastAny, gap = 11 - 5 * f;
+      if (since < gap * 0.5) return;
+      const warriors = foes.filter((o) => !o.tower).length, cap = (b.level.maxEnemies || 26) + 6;
+      if (warriors >= cap - 1) return;
+      const room = cap - warriors;
+      const ready = (o) => now - (C.last[o] || -99) >= ORDER_WAIT[o.replace(/[LRK]$/, '')];
+      const pool = (g) => ORDER_POOL[g].filter((id) => D.ENEMIES[id] && D.ENEMIES[id].debut <= n);
+      const any = (ids) => ids[Math.floor(b.rng() * ids.length)];
+      const size = Math.min(room, 4 + Math.floor(n / 5));
+      const opts = [];
+      // Guard: a tower being hit (or badly hurt with beasts at it), the worst first.
+      let worst = null, wk = 0;
+      for (const k of ['L', 'R', 'K']) {
+        const t = tw(k);
+        if (!t || t.barred || !ready('guard' + k)) continue;
+        const near = all.filter((o) => Math.hypot(o.x - t.x, o.y - t.y) - o.r - t.r < 320).length;
+        const pain = near ? lost[k] * 10 + (t.hp < t.maxHp * 0.75 ? 0.6 : 0) + near * 0.15 : 0;
+        if (pain > 0.55 && pain > wk) { wk = pain; worst = k; }
+      }
+      if (worst && pool('guard').length) opts.push({ o: 'guard', w: 2 + Math.min(2.5, wk), k: worst });
+      if (since >= gap) {
+        // Flank: the side of the field with fewest beasts on it (the left and right thirds).
+        const left = all.filter((o) => o.x < 400).length, right = all.filter((o) => o.x > 600).length;
+        if (ready('flank') && all.length >= 2 && Math.abs(left - right) >= 2 && pool('fast').length) opts.push({ o: 'flank', w: Math.min(left, right) === 0 ? 5 : 3, side: left < right ? 'L' : 'R' });
+        // Counter: what you brought.
+        const shoot = all.filter((o) => o.reach >= 74 || o.shooter).length, giants = all.filter((o) => o.giant).length;
+        let ans = null;
+        if (giants) ans = 'breaker';
+        else if (all.length >= 3 && shoot / all.length >= 0.6) ans = 'hunter';
+        else if (all.length >= 3 && shoot / all.length <= 0.25) ans = 'ranged';
+        if (ans && ready('counter') && pool(ans).length) opts.push({ o: 'counter', w: 3, g: ans });
+        // Assault: nothing of yours near your coins (or hardly anything on the field).
+        const home = all.filter((o) => o.y > 1250).length;
+        if (ready('assault') && now > 25 && (home === 0 || all.length <= 1)) opts.push({ o: 'assault', w: all.length <= 1 ? 5 : 4 });
+        if (ready('band')) opts.push({ o: 'band', w: 1.5 });
+      }
+      if (!opts.length) return;
+      for (const p of opts) if (p.o === C.prev) p.w *= p.o === 'guard' ? 0.6 : 0.4;
+      let r = b.rng() * opts.reduce((s, p) => s + p.w, 0), pick = opts[0];
+      for (const p of opts) { r -= p.w; if (r <= 0) { pick = p; break; } }
+      const mul = 0.55;
+      const out = (t, ids, extra) => {
+        const g = gateOf(t), made = [];
+        ids.forEach((id, k) => {
+          if (!id) return;
+          const x = g.x + (k - (ids.length - 1) / 2) * 50, y = g.y + (k % 2) * 26;
+          made.push(Object.assign(K.spawnAt(b, id, x, y, mul, { from: t.tower }), extra));
+        });
+        return made;
+      };
+      const towerFor = (side) => tw(side) || tw('K') || tw(side === 'L' ? 'R' : 'L');
+      let text = '', side = null, loud = true, src = null;
+      switch (pick.o) {
+        case 'guard': {
+          src = tw(pick.k);
+          const ids = Array.from({ length: Math.min(room, 2 + Math.floor(n / 6)) }, () => any(pool('guard')));
+          for (const u of out(src, ids, {})) {
+            u.order = 'guard'; u.guardOf = src.tower; u.holdUntil = now + 25;
+            const g = gateOf(src); u.post = { x: u.x, y: g.y };
+            if (u.trait !== 'gun') { u.campY = 1; u.campUntil = Infinity; }
+          }
+          text = src.tower === 'K' ? WD.guardKeep : WD.guardGate(src.tower);
+          C.last['guard' + src.tower] = now;
+          break;
+        }
+        case 'flank': {
+          side = pick.side; src = towerFor(side);
+          const ids = Array.from({ length: size }, () => any(pool('fast')));
+          for (const u of out(src, ids, {})) { u.order = 'flank'; u.laneX = side === 'L' ? 105 : 895; u.baseSpeed *= 1.25; u.speed = u.baseSpeed; }
+          text = WD.flank(side);
+          break;
+        }
+        case 'counter': {
+          // From the side most of the beasts it answers are on.
+          const tg = all.filter((o) => (pick.g === 'breaker' ? o.giant : pick.g === 'hunter' ? o.reach >= 74 || o.shooter : !(o.reach >= 74 || o.shooter)));
+          const mx = tg.length ? tg.reduce((s, o) => s + o.x, 0) / tg.length : 500;
+          src = towerFor(mx < 500 ? 'L' : 'R');
+          const ids = Array.from({ length: size }, () => any(pool(pick.g)));
+          for (const u of out(src, ids, {})) u.order = 'counter';
+          text = WD[pick.g];
+          break;
+        }
+        case 'assault': {
+          src = tw('K') || towerFor(b.rng() < 0.5 ? 'L' : 'R');
+          const h = pool('heavy').length ? pool('heavy') : pool('guard'), q = pool('fast');
+          const ids = Array.from({ length: Math.min(room, 3 + Math.floor(n / 5)) }, (_, k) => any(k % 2 && q.length ? q : h));
+          for (const u of out(src, ids, {})) { u.order = 'assault'; u.laneX = 500; u.baseSpeed *= 1.15; u.speed = u.baseSpeed; u.hasteUntil = now + 8; }
+          text = WD.assault;
+          break;
+        }
+        default: {
+          const ks = ['L', 'R', 'K'].filter((k) => tw(k));
+          src = tw(any(ks));
+          const groups = ['heavy', 'ranged', 'fast', 'guard'].filter((g) => pool(g).length);
+          const ids = Array.from({ length: size }, (_, k) => any(pool(groups[(k + Math.floor(b.rng() * groups.length)) % groups.length])));
+          for (const u of out(src, ids, {})) u.order = 'band';
+          text = WD.band; loud = false;
+          break;
+        }
+      }
+      C.last[pick.o] = now; C.lastAny = pick.o === 'guard' ? now - gap * 0.5 : now; C.prev = pick.o;
+      b.events.push({ type: 'mutant', kind: 'w10order', unit: src, order: pick.o, text, side, loud });
+    }
+
+    /** A warrior under orders: a guard keeps to its tower and goes for what attacks it; a raider keeps to its lane. */
+    function steer(K, b, u, now, all, dt) {
+      if (u.order === 'guard') {
+        const t = towerOf(b, u.guardOf);
+        // Its tower fallen, or all quiet for a while: on at your coins (defend, then counter-attack).
+        if (!t || now > u.holdUntil) { u.order = 'band'; u.campY = null; u.campUntil = undefined; return; }
+        if (u.state === 'fight') return;
+        let tg = null, td = 400;
+        for (const o of all) { const d = Math.hypot(o.x - t.x, o.y - t.y) - t.r - o.r; if (d < td) { td = d; tg = o; } }
+        if (tg) u.holdUntil = Math.max(u.holdUntil, now + 15);
+        const goal = tg || u.post, dx = goal.x - u.x, dy = goal.y - u.y, d = Math.hypot(dx, dy) || 1;
+        const stop = tg ? u.r + tg.r + Math.max(4, u.reach * (u.shooter ? 0.75 : 0.6)) : 6;
+        if (d > stop) { const s = Math.min(d - stop, u.speed * dt); u.x = K.clampX(u.x + (dx / d) * s, u.r + 6); u.y += (dy / d) * s; }
+        return;
+      }
+      if (u.laneX != null && u.state === 'walk' && u.y < 1450) {
+        const dx = u.laneX - u.x;
+        if (Math.abs(dx) > 4) u.x += Math.sign(dx) * Math.min(Math.abs(dx), u.speed * 0.9 * dt);
+      }
+    }
+
+    /** A tower's turn: stand where it stands, its defenders, the warriors it sends out. */
+    function towerTick(K, b, u, now, all, warriors) {
+      u.x = u.homeX; u.y = u.homeY; u.state = 'walk'; u.target = null;
+      const quick = u.hasteUntil > now ? 1.35 : 1;
+      const S = b.siege;
+      for (const d of u.defs) {
+        const F = DEF[d.k];
+        if (d.aiming) {
+          // A gunner taking aim: it fires when its aim is done, if the beast is still there.
+          if (now < d.fireAt) { if (live(d.aiming)) d.dir = Math.atan2(d.aiming.y - u.y, d.aiming.x - u.x); continue; }
+          const t = d.aiming; d.aiming = null;
+          if (live(t) && !t.airborne) fire(b, u, d, F, [t], now);
+          d.next = now + F.every / quick;
+          continue;
+        }
+        if (now < d.next) continue;
+        if (u.stunUntil > now) { d.next = now + 0.2; continue; }
+        const inRange = all.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r - (F.shot === 'slash' ? u.r : 0) <= F.range);
+        if (!inRange.length) { d.next = now + 0.25; continue; }
+        if (F.shot === 'wave') {
+          // The great drum: a ring of sound round the keep, beasts in it thrown back; warriors near strike faster.
+          for (const o of inRange) { b.hurt(o, u.light * F.dmg, u, true, F.type || 'crush'); if (!o.giant && !(o.passives && o.passives.unshakeable)) { K.knockFrom(b, o, u.x, u.y, F.knock); if (F.stun) o.stunUntil = Math.max(o.stunUntil, now + F.stun); } }
+          for (const o of b.units) if (o.side === 'foe' && o.state !== 'dying' && o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 560) o.hasteUntil = Math.max(o.hasteUntil || 0, now + 3);
+          b.events.push({ type: 'mutant', kind: 'w10drum', unit: u, r: F.range + u.r, def: d.k });
+          d.last = now; d.next = now + F.every / quick;
+          continue;
+        }
+        // Who: the beasts attacking this tower first, then the toughest (a gunner) or the nearest.
+        const score = (o) => (o.target === u ? -10000 : 0) + (F.pick === 'toughest' ? -o.maxHp / 100 : Math.hypot(o.x - u.x, o.y - u.y));
+        const pick = inRange.sort((a, c) => score(a) - score(c)).slice(0, F.n || 1);
+        if (F.aim) { d.aiming = pick[0]; d.fireAt = now + F.aim; d.dir = Math.atan2(pick[0].y - u.y, pick[0].x - u.x); b.events.push({ type: 'mutant', kind: 'w10aim', unit: u, to: pick[0], dur: F.aim }); continue; }
+        fire(b, u, d, F, pick, now);
         d.next = now + F.every / quick;
-        continue;
       }
-      if (now < d.next) continue;
-      if (u.stunUntil > now) { d.next = now + 0.2; continue; }
-      const inRange = all.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r - (F.shot === 'slash' ? u.r : 0) <= F.range);
-      if (!inRange.length) { d.next = now + 0.25; continue; }
-      if (F.shot === 'wave') {
-        // The great drum: a ring of sound round the keep, beasts in it thrown back; warriors near strike faster.
-        for (const o of inRange) { b.hurt(o, u.light * F.dmg, u, true, 'crush'); if (!o.giant && !(o.passives && o.passives.unshakeable)) K.knockFrom(b, o, u.x, u.y, F.knock); }
-        for (const o of b.units) if (o.side === 'foe' && o.state !== 'dying' && o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 560) o.hasteUntil = Math.max(o.hasteUntil || 0, now + 3);
-        b.events.push({ type: 'mutant', kind: 'w10drum', unit: u, r: F.range + u.r });
-        d.last = now; d.next = now + F.every / quick;
-        continue;
+      // Its warriors, each kind on its own clock; its lords at their hour. (None past the field's limit.)
+      for (const s of u.sched) {
+        if (now < s.next) continue;
+        if (!s.boss && warriors >= (b.level.maxEnemies || 26)) { s.next = now + 1; continue; }
+        const g = gateOf(u);
+        for (let k = 0; k < s.n; k++) {
+          const x = g.x + (k - (s.n - 1) / 2) * 52, y = g.y + (k % 2) * 24;
+          if (s.boss) K.spawnAt(b, s.id, x, y, 1, { boss: true, announce: `${D.ENEMIES[s.id].name}!`, from: u.tower });
+          else K.spawnAt(b, s.id, x, y, s.mul, { big: !!s.big, from: u.tower });
+        }
+        warriors += s.n;
+        s.next = s.every ? s.next + s.every : Infinity;
+        if (s.boss) b.events.push({ type: 'mutant', kind: 'w10gate', unit: u });
       }
-      // Who: the beasts attacking this tower first, then the toughest (a gunner) or the nearest.
-      const score = (o) => (o.target === u ? -10000 : 0) + (F.pick === 'toughest' ? -o.maxHp / 100 : Math.hypot(o.x - u.x, o.y - u.y));
-      const pick = inRange.sort((a, c) => score(a) - score(c)).slice(0, F.n || 1);
-      if (F.aim) { d.aiming = pick[0]; d.fireAt = now + F.aim; d.dir = Math.atan2(pick[0].y - u.y, pick[0].x - u.x); b.events.push({ type: 'mutant', kind: 'w10aim', unit: u, to: pick[0], dur: F.aim }); continue; }
-      fire(b, u, d, F, pick, now);
-      d.next = now + F.every / quick;
     }
-    // Its warriors, each kind on its own clock; its lords at their hour. (None past the field's limit.)
-    for (const s of u.sched) {
-      if (now < s.next) continue;
-      if (!s.boss && warriors >= (b.level.maxEnemies || 22)) { s.next = now + 1; continue; }
-      const g = gateOf(u);
-      for (let k = 0; k < s.n; k++) {
-        const x = g.x + (k - (s.n - 1) / 2) * 52, y = g.y + (k % 2) * 24;
-        if (s.boss) K.spawnAt(b, s.id, x, y, 1, { boss: true, announce: `${D.ENEMIES[s.id].name}!`, from: u.tower });
-        else K.spawnAt(b, s.id, x, y, s.mul, { big: !!s.big, from: u.tower });
+
+    /** A defender's shot (or cut): on its way now, landing when it gets there. */
+    function fire(b, u, d, F, targets, now) {
+      const S = b.siege;
+      S.shots = S.shots || [];
+      for (const t of targets) {
+        const top = { x: u.x, y: u.y - u.r * (u.tower === 'K' ? 2.6 : 2.2) };
+        const dist = Math.hypot(t.x - top.x, t.y - top.y);
+        const fly = F.shot === 'slash' ? 0.12 : 0.05 + dist / (F.fly || 1500);
+        S.shots.push({ at: now + fly, to: t, dmg: u.light * F.dmg, by: u, type: F.type || null, heavy: !!F.heavy, fx: F.fx || null });
+        // (A thrown spear goes on through: the next beast close behind takes three fifths.)
+        if (F.pierce && dist > 0) {
+          const dx = (t.x - top.x) / dist, dy = (t.y - top.y) / dist;
+          const n2 = b.units.filter((o) => o !== t && o.side === 'you' && o.state !== 'dying' && !o.airborne && !o.burrowed).map((o) => ({ o, along: (o.x - t.x) * dx + (o.y - t.y) * dy, off: Math.abs((o.x - t.x) * dy - (o.y - t.y) * dx) })).filter((p) => p.along > 0 && p.along < 170 && p.off < p.o.r + 24).sort((p, q) => p.along - q.along)[0];
+          if (n2) S.shots.push({ at: now + fly + n2.along / (F.fly || 1500), to: n2.o, dmg: u.light * F.dmg * 0.6, by: u, type: F.type || null, heavy: false, fx: F.fx || null });
+        }
+        b.events.push({ type: 'mutant', kind: 'w10shot', unit: u, style: F.shot, from: top, to: t, dur: fly, heavy: !!F.heavy });
+        d.dir = Math.atan2(t.y - u.y, t.x - u.x);
       }
-      warriors += s.n;
-      s.next = s.every ? s.next + s.every : Infinity;
-      if (s.boss) b.events.push({ type: 'mutant', kind: 'w10gate', unit: u });
+      d.last = now;
     }
-  }
 
-  /** A defender's shot (or cut): on its way now, landing when it gets there. */
-  function fire(b, u, d, F, targets, now) {
-    const S = b.siege;
-    S.shots = S.shots || [];
-    for (const t of targets) {
-      const top = { x: u.x, y: u.y - u.r * (u.tower === 'K' ? 2.6 : 2.2) };
-      const dist = Math.hypot(t.x - top.x, t.y - top.y);
-      const fly = F.shot === 'slash' ? 0.12 : 0.05 + dist / (F.fly || 1500);
-      S.shots.push({ at: now + fly, to: t, dmg: u.light * F.dmg, by: u, type: F.type || null, heavy: !!F.heavy });
-      b.events.push({ type: 'mutant', kind: 'w10shot', unit: u, style: F.shot, from: top, to: t, dur: fly, heavy: !!F.heavy });
-      d.dir = Math.atan2(t.y - u.y, t.x - u.x);
+    /** A tower falls: rubble where it stood; the keep's fall wins the battle. */
+    function death(K, b, o) {
+      if (b.level.world !== W) return;
+      if (T.death && o.side === 'foe') T.death(K, b, o);
+      if (!o.tower) return;
+      const S = b.siege || (b.siege = { towers: {}, ruins: [] });
+      S.ruins.push({ key: o.tower, x: o.x, y: o.y, r: o.r, t: b.time, drawK: o.drawK || 1 });
+      if (o.tower === 'K') b.keepFallen = true;
+      b.events.push({ type: 'mutant', kind: 'w10fall', unit: o, key: o.tower, text: o.tower === 'K' ? WD.keepFalls : WD.gateFalls(o.tower) });
     }
-    d.last = now;
-  }
 
-  /** A tower falls: rubble where it stood; the keep's fall wins the battle. */
-  function death(K, b, o) {
-    if (b.level.world !== W || !o.tower) return;
-    const S = b.siege || (b.siege = { towers: {}, ruins: [] });
-    S.ruins.push({ key: o.tower, x: o.x, y: o.y, r: o.r, t: b.time, drawK: o.drawK || 1 });
-    if (o.tower === 'K') b.keepFallen = true;
-    b.events.push({ type: 'mutant', kind: 'w10fall', unit: o, key: o.tower, text: o.tower === 'K' ? 'The keep falls!' : `The ${o.tower === 'L' ? 'left' : 'right'} gate tower falls!` });
-  }
-
-  /** For the drawings: a tower's defenders and wear; a warrior's beat, fury, stance, size. */
-  function pose(b, u, out) {
-    if (!u.w10) return;
-    const now = b.time;
-    out.haste = u.hasteUntil > now;
-    out.big = !!u.big;
-    if (u.tower) {
-      out.tower = u.tower; out.barred = !!u.barred; out.wear = 1 - u.hp / u.maxHp; out.stunned = u.stunUntil > now;
-      out.defs = u.defs.map((d) => ({ k: d.k, shot: Math.max(0, 1 - (now - d.last) / 0.45), dir: d.dir, aim: d.aiming && live(d.aiming) ? Math.max(0, Math.min(1, 1 - (d.fireAt - now) / (DEF[d.k].aim || 1))) : 0 }));
-      out.gate = u.sched.some((s) => s.next - now < 0.8 && s.next - now > -0.6) ? 1 : 0;
-      out.mended = b.units.some((m) => m.mend === u.tower && m.state !== 'dying' && m.mendAt > now - 0.6);
-      return;
+    /** For the drawings: a tower's defenders and wear; a warrior's beat, fury, stance, size. */
+    function pose(b, u, out) {
+      if (!u.w10) return;
+      const now = b.time;
+      out.haste = u.hasteUntil > now;
+      out.big = !!u.big;
+      if (u.tower) {
+        out.tower = u.tower; out.barred = !!u.barred; out.wear = 1 - u.hp / u.maxHp; out.stunned = u.stunUntil > now;
+        out.defs = u.defs.map((d) => ({ k: d.k, shot: Math.max(0, 1 - (now - d.last) / 0.45), dir: d.dir, aim: d.aiming && live(d.aiming) ? Math.max(0, Math.min(1, 1 - (d.fireAt - now) / (DEF[d.k].aim || 1))) : 0 }));
+        out.gate = u.sched.some((s) => s.next - now < 0.8 && s.next - now > -0.6) ? 1 : 0;
+        out.mended = b.units.some((m) => m.mend === u.tower && m.state !== 'dying' && m.mendAt > now - 0.6);
+        return;
+      }
+      out.beat = u.lastBeat != null ? Math.max(0, 1 - (now - u.lastBeat) / 0.3) : 0;
+      out.cres = u.cresK || 0;
+      out.stance = u.stanceUntil > now;
+      // (A tengu just dived, its wings still flared; a reaper's chain just flung out.)
+      out.dive = u.divedAt != null ? Math.max(0, 1 - (now - u.divedAt) / 0.7) : 0;
+      out.hook = u.chainedAt != null ? Math.max(0, 1 - (now - u.chainedAt) / 0.6) : 0;
+      out.hard = u.hardenUntil > now;
+      // (An iai: how close the next draw is, so the drawing can grip its hilt and glow.)
+      if (u.trait === 'iai' && u.state === 'fight') out.draw = Math.max(0, Math.min(1, 1 - u.swing));
+      if (T.pose) T.pose(b, u, out, now);
     }
-    out.beat = u.lastBeat != null ? Math.max(0, 1 - (now - u.lastBeat) / 0.3) : 0;
-    out.cres = u.cresK || 0;
-    out.stance = u.stanceUntil > now;
-    // (A tengu just dived, its wings still flared; a reaper's chain just flung out.)
-    out.dive = u.divedAt != null ? Math.max(0, 1 - (now - u.divedAt) / 0.7) : 0;
-    out.hook = u.chainedAt != null ? Math.max(0, 1 - (now - u.chainedAt) / 0.6) : 0;
-    out.hard = u.hardenUntil > now;
-    // (An iai: how close the next draw is, so the drawing can grip its hilt and glow.)
-    if (u.trait === 'iai' && u.state === 'fight') out.draw = Math.max(0, Math.min(1, 1 - u.swing));
-  }
 
-  /** Lines: a shrine mender's thread of light to the tower she rebuilds. */
-  function links(K, b, out) {
-    if (b.level.world !== W) return;
-    for (const u of b.units) {
-      if (u.state === 'dying' || !u.mend) continue;
-      const tw = towerOf(b, u.mend);
-      if (tw && Math.hypot(tw.x - u.x, tw.y - u.y) - tw.r < 220) out.push({ x1: u.x, y1: u.y - u.r * 1.4, x2: tw.x, y2: tw.y - tw.r * 0.8, col: '#ffd76a' });
+    /** Lines: a shrine mender's thread of light to the tower she rebuilds. */
+    function links(K, b, out) {
+      if (b.level.world !== W) return;
+      for (const u of b.units) {
+        if (u.state === 'dying' || !u.mend) continue;
+        const tw = towerOf(b, u.mend);
+        if (tw && Math.hypot(tw.x - u.x, tw.y - u.y) - tw.r < 220) out.push({ x1: u.x, y1: u.y - u.r * 1.4, x2: tw.x, y2: tw.y - tw.r * 0.8, col: '#ffd76a' });
+      }
+      if (T.links) T.links(K, b, out, b.time);
     }
+
+    /** A level as the battle wants it: the three towers at the start, the rest from them. */
+    function build(L, out, n) {
+      const ids = new Set(), bossIds = [];
+      for (const k of ['L', 'R', 'K']) {
+        for (const s of L.towers[k].spawns || []) ids.add(s[2]);
+        for (const [, id] of L.towers[k].bosses || []) { ids.add(id); bossIds.push(id); }
+      }
+      out.spawns = ['K', 'L', 'R'].map((k) => ({ t: 0, foe: k === 'K' ? wc.keepId : wc.gateId, x: 0.5, mul: 1, tower: k }));
+      out.siege = { towers: L.towers };
+      out.win = 'keep';
+      out.pattern = 'siege';
+      out.bossIds = bossIds;
+      out.bossFoe = bossIds[0] || null;
+      out.foes = [wc.gateId, wc.keepId, ...bossIds, ...[...ids].filter((id) => !bossIds.includes(id))];
+      out.fresh = out.foes.find((id) => D.ENEMIES[id] && D.ENEMIES[id].world === W && D.ENEMIES[id].debut === n && D.ENEMIES[id].role !== 'tower') || (n === 1 ? wc.gateId : null);
+      out.maxEnemies = L.max || wc.maxEnemies || 26;
+      out.starTime = D.STAR_TIMES[out.id] || 200 + n * 4;
+      out.ambience = L.ambience || wc.ambience || 'petals';
+      out.waves = 0;
+    }
+
+    MUTANTS.extend(W, { enemies: wc.enemies, bosses: wc.bosses, levels: wc.levels, moves: wc.moves, step, death, pose, short: wc.short, modify, spawn, links, build });
   }
 
   // ------------------------------------------------------------------ the twenty levels
@@ -1010,29 +1071,44 @@
       K: { hp: 1.2, bosses: [[12, 'hoshikage']], spawns: [S(40, 24, 'kanabo_oni', 1, 0.6, { big: true })] } } },
   ];
 
-  /** A level of World 10 as the battle wants it: the three towers at the start, the rest from them. */
-  function build(L, out, n) {
-    const ids = new Set(), bossIds = [];
-    for (const k of ['L', 'R', 'K']) {
-      for (const s of L.towers[k].spawns || []) ids.add(s[2]);
-      for (const [, id] of L.towers[k].bosses || []) { ids.add(id); bossIds.push(id); }
-    }
-    out.spawns = ['K', 'L', 'R'].map((k) => ({ t: 0, foe: k === 'K' ? 'tenshu_keep' : 'gate_tower', x: 0.5, mul: 1, tower: k }));
-    out.siege = { towers: L.towers };
-    out.win = 'keep';
-    out.pattern = 'siege';
-    out.bossIds = bossIds;
-    out.bossFoe = bossIds[0] || null;
-    out.foes = ['gate_tower', 'tenshu_keep', ...bossIds, ...[...ids].filter((id) => !bossIds.includes(id))];
-    out.fresh = out.foes.find((id) => D.ENEMIES[id] && D.ENEMIES[id].world === W && D.ENEMIES[id].debut === n && D.ENEMIES[id].role !== 'tower') || (n === 1 ? 'gate_tower' : null);
-    out.maxEnemies = L.max || 22;
-    out.starTime = D.STAR_TIMES[out.id] || 200 + n * 4;
-    out.ambience = L.ambience || 'petals';
-    out.waves = 0;
-  }
+
+  const ORDER_POOL = {
+    fast: ['kunai_shade', 'kitsune', 'tengu', 'hitodama'],
+    guard: ['sohei', 'ashigaru', 'kanabo_oni', 'yumi_archer', 'star_ronin'],
+    heavy: ['kanabo_oni', 'star_ronin', 'sohei', 'ashigaru'],
+    ranged: ['yumi_archer', 'teppo', 'onmyoji'],
+    hunter: ['tengu', 'kusarigama', 'kunai_shade'],
+    breaker: ['star_ronin', 'teppo', 'kanabo_oni'],
+  };
+  const ORDER_WAIT = { guard: 14, flank: 15, counter: 14, assault: 18, band: 8 };
+  const SIDE_WORD = { L: 'left', R: 'right', K: 'keep' };
+  const words = {
+    horns: 'The war horns sound!',
+    open: 'The keep\'s gate is open!',
+    keepFalls: 'The keep falls!',
+    gateFalls: (k) => `The ${k === 'L' ? 'left' : 'right'} gate tower falls!`,
+    guardKeep: '🛡 The keep calls its guard!',
+    guardGate: (k) => `🛡 The ${SIDE_WORD[k]} gate calls its guard!`,
+    flank: (k) => `⚡ A raid down your ${SIDE_WORD[k]} flank!`,
+    hunter: '🎯 Hunters go for your shooters!',
+    ranged: '🏹 Archers answer your brawlers!',
+    breaker: '⚔ Giant-breakers march out!',
+    assault: '📯 Charge! They go for your coins!',
+    band: '⚔ A war band marches out!',
+  };
 
   const short = { akagane: 'Akagane', raizan: 'Raizan', kokonoe: 'Kokonoe', kurobane: 'Kurobane', shirasaya: 'Shirasaya', hone_no_o: 'Hone-no-Ō', amatsu: 'Amatsu', agyo: 'Agyō', ungyo: 'Ungyō', hoshikage: 'The Shogun' };
 
-  MUTANTS.extend(W, { enemies, bosses, levels, moves: MOVES, step, death, pose, short, modify, spawn, links, build });
-  MUTANTS.SIEGE = { TOWER_AT, DEF, RHYTHM, RHYTHM_WORD };
+
+  const SIEGE = (MUTANTS.SIEGE = { TOWER_AT, DEF: {}, RHYTHM: {}, RHYTHM_WORD: {}, BY: {}, world: siegeWorld, strike });
+  siegeWorld({
+    W, enemies, bosses, levels, moves: MOVES, short,
+    rhythm: RHYTHM, rhythmWord: RHYTHM_WORD,
+    def: DEF, gateDef: 'archer', keepDefs: ['drum', 'bow'],
+    gateId: 'gate_tower', keepId: 'tenshu_keep',
+    hornFoe: 'kanabo_oni',
+    orderPool: ORDER_POOL, orderWait: ORDER_WAIT,
+    plain: ['wisp', 'mend'],
+    words, ambience: 'petals', maxEnemies: 26,
+  });
 })();

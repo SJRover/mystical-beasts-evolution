@@ -292,12 +292,13 @@ const LIMITED = (() => {
     return html;
   }
   /** The Beastopedia's Limited section (game.js renderBeastopedia). */
+  // (Won through the challenges or had some other way: Sam, 24 Nov, an unlocked one counted 0 of 1.)
+  const pediaCount = () => ({ found: EVENTS.filter((e) => won(e) || state.unlockedBeasts.includes(e.beast)).length, total: EVENTS.length });
   function beastopedia(grid) {
     const head = document.createElement('div');
     head.className = 'beastopedia-section-head limited-section-head';
-    // (Won through the challenges or had some other way: Sam, 24 Nov, an unlocked one counted 0 of 1.)
-    const got = EVENTS.filter((e) => won(e) || state.unlockedBeasts.includes(e.beast)).length;
-    head.innerHTML = `<div><span class="limited-dot"></span><span>Limited Beasts</span></div><span class="comet-count">${got} / ${EVENTS.length}</span>`;
+    const n = pediaCount();
+    head.innerHTML = `<div><span class="limited-dot"></span><span>Limited Beasts</span></div><span class="comet-count">${n.found} / ${n.total}</span>`;
     grid.appendChild(head);
     const sub = document.createElement('div');
     sub.className = 'beastopedia-grid';
@@ -317,6 +318,6 @@ const LIMITED = (() => {
     grid.appendChild(sub);
   }
 
-  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
+  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, count: pediaCount, daysLeft, register };
 })();
 if (typeof window !== 'undefined') window.LIMITED = LIMITED;

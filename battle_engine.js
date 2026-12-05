@@ -288,6 +288,8 @@ const BattleEngine = (() => {
       const light = ms.find((m) => m.key === 'light') || ms[0];
       u.reach = light ? light.reach : u.reach;
       u.passives = { ...(u.passives || {}), unshakeable: true, ...(d.passive ? { [d.passive]: true } : {}) };
+      // (1.7, World 10 and 11's reward giants: what it resists, and what it hunts and hits harder.)
+      u.resist = d.resist || null; u.bane = d.bane || null;
     }
 
     /** What a giant's move `m` would go for now: { unit, x, y, dir } or null. */
@@ -405,7 +407,8 @@ const BattleEngine = (() => {
       const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o));
       const live = (o) => o && o.state !== 'dying' && o.hp > 0 && this.visible(o);
       const hit = [];
-      const strike = (o, k = 1) => { this.hurt(o, dmg * k, u, heavy); this.giantFx(u, o, m.fx); hit.push(o); };
+      const bane = (o) => (u.bane && (u.bane.roles.includes(o.role) || (o.boss && u.bane.roles.includes('boss'))) ? u.bane.k : 1);
+      const strike = (o, k = 1) => { this.hurt(o, dmg * k * bane(o), u, heavy); this.giantFx(u, o, m.fx); hit.push(o); };
       // (Its aim follows its target to the end of the wind-up, as long as that is still in reach.)
       if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam' && m.kind !== 'pounce') { c.x = c.target.x; c.y = c.target.y; }
       const dir = (() => { const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; })();
@@ -487,6 +490,7 @@ const BattleEngine = (() => {
       const area = BATTLE_DATA.enemyAttackKind(e.id) === 'area' && e.role !== 'boss' ? 0.5 : 0;
       const u = unitFrom('foe', e.id, BATTLE_DATA.enemyStats(e.id, this.level.points * (s.mul || 1)), Math.min(110, BATTLE_DATA.enemyRadius(e.id) * (elite ? 1.15 : 1) * (champ ? 1.45 : 1)), { hpMul: role.hp || 1, multi: champ ? 2 : role.multi || 1, boss: e.role === 'boss', elite, area });
       u.shooter = e.role === 'ranged' || e.role === 'caster';
+      u.role = e.role;
       u.champ = champ;
       u.weak = (s.mul || 1) < 1;
       // Its ability (battle_data.js TRAITS), on a clock of its own.
@@ -1011,6 +1015,10 @@ const BattleEngine = (() => {
       if (o.shieldUntil > this.time && !(by && by.sunderUntil > this.time)) dmg *= 0.2;
       // (1.7: a giant's: Stoneskin takes a third less; Shell up, once, badly hurt, hides for five seconds.)
       if (o.passives && o.passives.stoneskin && type !== 'dot') dmg *= 0.67;
+      // (A reward giant's resistance: to kinds of damage, or to anything fired from afar; Deflect, two fifths off shots.)
+      const fromAfar = by && by.side !== o.side && (by.reach >= SHOT_REACH || by.shooter);
+      if (o.resist && type !== 'dot' && type !== 'thorns' && ((o.resist.types && type && o.resist.types.includes(type)) || (o.resist.ranged && fromAfar))) dmg *= o.resist.k;
+      if (o.passives && o.passives.deflect && fromAfar && type !== 'dot' && type !== 'thorns') dmg *= 0.6;
       if (o.passives && o.passives.shellup) {
         if (!o.shelled && o.hp - dmg < o.maxHp * 0.3) { o.shelled = true; o.shellUntil = this.time + 5; if (o.giant) o.giant.cast = null; this.events.push({ type: 'giant', stage: 'shell', unit: o }); }
         if (o.shellUntil > this.time) dmg *= 0.1;
@@ -1034,6 +1042,7 @@ const BattleEngine = (() => {
         const ranged = by.reach >= SHOT_REACH || by.shooter;
         if (o.passives.thorns && !ranged) this.hurt(by, dmg * 0.2, o, false, 'thorns');
         if (o.passives.reflect && ranged) this.hurt(by, dmg * 0.3, o, false, 'thorns');
+        if (o.passives.deflect && ranged) this.hurt(by, dmg * 0.5, o, false, 'thorns');
       }
       o.lastHurt = this.time;
       this.events.push({ type: 'hit', unit: o, by, dmg, heavy, tag, dot: type === 'dot' });

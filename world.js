@@ -230,7 +230,8 @@ const WORLD = (() => {
     if (nav) return nav;
     nav = document.createElement('div');
     nav.id = 'merge-nav';
-    nav.innerHTML = '<div class="mn-arrow"></div><div class="mn-text"></div>';
+    // (1.7, Sam 5 Dec: the old triangle was hard to read, so a full arrow with a shaft and a broad head.)
+    nav.innerHTML = '<div class="mn-arrow"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 16h14" stroke="#1b1424" stroke-width="5.5" stroke-linecap="round"/><path d="M16 6.5 28 16 16 25.5z" fill="#1b1424" stroke="#1b1424" stroke-width="2" stroke-linejoin="round"/></svg></div><div class="mn-text"></div>';
     document.body.appendChild(nav);
     return nav;
   }

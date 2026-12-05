@@ -1250,6 +1250,8 @@ const GIANT_ART = (() => {
   const fit = (stage) => FIT[clamp(stage | 0, 1, 4) - 1];
   const battleK = (stage) => BATTLE[clamp(stage | 0, 1, 4) - 1];
   const scaleOf = (id) => (SPEC[id] && SPEC[id].scale) || 1;
-  return { draw, stageK, fit, battleK, scaleOf, SPEC, STAGE_K, act };
+  // (1.7: the drawing kit, for the titans drawn in titans_art.js.)
+  const K = { trunk, blob, stroke, ell, dot, glow, limb, vgrad, rgrad, sparkle, rock, crystal, flame, rose, flower, tufts, vine, drip, ellP, sockets, grin, capsule, hand, P, mixP, lerp, clamp, ease, smooth, hsl, dist, norm, prop, TAU, LW, ink: () => INK };
+  return { draw, stageK, fit, battleK, scaleOf, SPEC, STAGE_K, act, K };
 })();
 if (typeof window !== 'undefined') window.GIANT_ART = GIANT_ART;

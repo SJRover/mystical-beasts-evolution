@@ -7,6 +7,8 @@
 //     every upgrade and incubator, a huge pile of essence and shards, Ultimate Crates, the comet
 //     open, every world and level of battle won with stars, every enemy met, every achievement,
 //     perk and Folded Legend, the Snowman and the three Starborn owned, beasts at prestige 15;
+//     (1.7) the Land of the Giants open at its top prestige with Colossal giants on its meadow, and
+//     every titan owned;
 //   - shows a small "Sandbox" tag with a button to start again from the maxed save.
 // Run again (node tools/make_sandbox.mjs) after index.html changes.
 import fs from 'node:fs';
@@ -45,6 +47,7 @@ const sandbox = `<script>
     const prime = top('prime'), lg = top('low_gravity');
     const extras = [...ids.filter((id) => T(id).limited), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
     const comets = ids.filter((id) => T(id).comet && T(id).tier === 20).slice(0, 12);
+    const giants = ids.filter((id) => T(id).giant && !T(id).giant.titan && T(id).tier === 20).slice(0, 12);
     const branch = (prestige, list, sys) => ({ essence: 1e48, prestigeLevel: prestige, shopPurchases: {}, unlockedIncubators: [true, true, true], upgrades: { ...ups }, incubators: incubators(), beastsOnField: field(list) });
     // Battle: every world and level won with a star, every enemy met (and beaten plenty), every
     // achievement, perk and legend, every chest opened, beasts at prestige 15.
@@ -64,6 +67,7 @@ const sandbox = `<script>
     for (const p of D.PERKS) bt.perkWon[p.id] = true;
     for (const l of D.LEGEND_LIST) bt.legends[l.id] = true;
     if (typeof COMET !== 'undefined' && COMET.ACH) for (const a of COMET.ACH) bt.cach[a.id] = true;
+    if (typeof GIANT_LAND !== 'undefined' && GIANT_LAND.ACH) for (const a of GIANT_LAND.ACH) bt.cach[a.id] = true;
     for (const id of ids) bt.bestPrestige[id] = 15;
     const limited = {};
     if (typeof LIMITED !== 'undefined') for (const e of LIMITED.EVENTS) limited[e.id] = { merge6: 1000, stars: [], trash15: 100, evolve6: 1, won: now, since: now };
@@ -79,6 +83,7 @@ const sandbox = `<script>
       lowGravitySystem: branch(PRESTIGE_MAX, lg, 'low_gravity'),
       cometSystem: branch(typeof COMET !== 'undefined' ? COMET.PRESTIGE_MAX : 10, comets, 'comet'),
       cometCocoons: [], cometShards: 1e7, cometStats: {}, limited, starborn, titans, cometIntroSeen: true, cometEggBank: 0, cometUnlocked: true,
+      giantsSystem: branch(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.PRESTIGE_MAX : 10, giants, 'giants'), giantsUnlocked: true, giantIntroSeen: true, giantCocoons: [], giantEggBank: 0, giantEggBank10: 0, giantStats: {},
       shardIncubator: null, shardFeedAt: 0, inBeastHub: false, beastHubBeasts: [], lastDailySpinDate: null, maxTimeSeen: now, isTutorialCompleted: true,
       battle: bt,
     };

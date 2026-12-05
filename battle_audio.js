@@ -260,6 +260,9 @@ const BATTLE_SFX = (() => {
     if (world >= 7) { pool = (m.mutants && m.mutants.length) ? m.mutants : [...m.prime.boss, ...m.low_gravity.boss]; stretch = n - 1 + (world - 7); }
     // (1.6: World 9's own tracks once there are any: "BattleWorld9..." or "Xeno" in the name.)
     if (world >= 9 && m.xeno && m.xeno.length) { pool = m.xeno; stretch = n - 1; }
+    // (1.7: Worlds 10 and 11's own tracks once there are any, a boss level's boss track if it has one.)
+    const own = world === 10 ? m.shogunate : world === 11 ? m.asgard : null;
+    if (own && (own.casual.length || own.boss.length)) { pool = boss && own.boss.length ? own.boss : own.casual.length ? own.casual : own.boss; stretch = n - 1; }
     if (!pool || !pool.length) return;
     const file = pool[stretch % pool.length];
     audio.init();

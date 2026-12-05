@@ -708,6 +708,9 @@ const BATTLE_DATA = (() => {
     // siege of three towers, samurai aliens whose rate of attack varies, harder than World 9. Its chest
     // is a Tier 20 Cosmic comet beast (Sam: "world 10 chest can however").
     { id: 10, system: 'any', name: 'Celestial Shogunate', theme: 'shogunate', levels: 20, base: 130, gain: 2.0, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
+    // 1.7 (Sam, 4 Dec): World 11, the Nine Realms (asgard.js), also opened at 250 stars: a siege of
+    // Asgard by the gods of the North, harder than World 10. Its chest is The Architect at Tier 20.
+    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'architect_20' } },
   ];
   const BOSS_EVERY = 10;
 
@@ -729,6 +732,8 @@ const BATTLE_DATA = (() => {
     // World 10: the World 9 six at its end (comet beasts at Tier 20, Dark Matter, prestige 10), Cosmic
     // ones from level 8.
     if (world === 10) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: 20, rarity: n < 8 ? 'DARK_MATTER' : 'COSMIC', prestige: 10 } };
+    // World 11: past World 10's end, Cosmic comet beasts from the start, prestige 12 rising to 15.
+    if (world === 11) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: 20, rarity: 'COSMIC', prestige: Math.min(15, 12 + Math.floor(n / 6)) } };
     if (world === 9) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(16 + (4 * (n - 1)) / 19)), rarity: n < 10 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(12, 6 + Math.floor(n / 3)) } };
     if (world === 8) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(12 + (8 * (n - 1)) / 19)), rarity: n < 8 ? 'LEGENDARY' : n < 15 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(10, Math.floor(n / 2)) } };
     const i = (stage(world) - 1) * 40 + n;
@@ -1136,7 +1141,7 @@ const BATTLE_DATA = (() => {
     { id: 'all_ach', name: 'Grand Master', desc: 'Earn every other battle achievement.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
   ];
   /** The highest tier a boss level's premium crate can hold, by world. */
-  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20, 10: 20 };
+  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20, 10: 20, 11: 20 };
 
   /** Perks: one before a battle. */
   const PERKS = [
