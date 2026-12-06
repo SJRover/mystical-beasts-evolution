@@ -297,6 +297,10 @@ let activeTab = 'shop';
 let draggedBeast = null;
 let dragElement = null;
 let dragStartedMoving = false;
+// (1.7: where the finger is while a beast is dragged, for the trash bin: see overTrash. dragFromBin: the
+// beast was just taken back out of the bin and the finger has not left the bin yet.)
+let dragPointer = null;
+let dragFromBin = false;
 let dragStartX = 0;
 let dragStartY = 0;
 let detailsBeastId = 'sparky';
@@ -2530,6 +2534,22 @@ function dragStart(e) {
   dragStartY = rect.height / 2;
 
   dragStartedMoving = false;
+  dragPointer = null;
+  dragFromBin = false;
+}
+
+/**
+ * 1.7 (Sam, 6 Dec: "can't seem to fit giants in the trash bin"): whether a dragged beast is over the bin.
+ * It is if the finger is on the bin (or just beside it), or, as before, if the beast's middle is within
+ * 65 pixels of the bin's. A giant's middle could never get that close: a dragged beast is kept inside
+ * the meadow, whose bottom edge stops at the top of the bar, and a Colossal giant is two thirds of a
+ * phone screen across, so its middle stayed far above the bin. `bRect` is the beast's box (or null), `ptr`
+ * the finger (dragPointer: null until the beast has been moved in this drag).
+ */
+function overTrash(bin, bRect, ptr) {
+  const t = bin.getBoundingClientRect(), m = 14;
+  if (ptr && ptr.x > t.left - m && ptr.x < t.right + m && ptr.y > t.top - m && ptr.y < t.bottom + m) return true;
+  return !!bRect && Math.hypot(t.left + t.width / 2 - (bRect.left + bRect.width / 2), t.top + t.height / 2 - (bRect.top + bRect.height / 2)) < 65;
 }
 
 function dragMove(e) {
@@ -2539,6 +2559,10 @@ function dragMove(e) {
   const pageY = e.touches ? e.touches[0].clientY : e.clientY;
 
   e.preventDefault();
+  // (A beast just taken out of the bin counts as over the bin again only once the finger has left it.)
+  const here = { x: pageX, y: pageY };
+  if (dragFromBin) { const binEl = document.getElementById('trash-bin'); if (!binEl || !overTrash(binEl, null, here)) dragFromBin = false; }
+  dragPointer = dragFromBin ? null : here;
 
   const rect = playgroundRect;
 
@@ -2586,6 +2610,9 @@ function dragMove(e) {
       trashBin.classList.add('hovering-compatible');
     }
   }
+  // (1.7: and more strongly while the finger is over it, so a drop there is plainly a drop in the bin.)
+  const binNow = document.getElementById('trash-bin');
+  if (binNow) binNow.classList.toggle('drop-over', overTrash(binNow, null, dragPointer));
 
   // 1.3: kept inside the world; placed in the world's own pixels
   const ws = WORLD.worldSize();
@@ -2600,6 +2627,11 @@ function dragMove(e) {
 
 function dragEnd(e) {
   if (!draggedBeast) return;
+  // (The finger as this drag left it, then forgotten: a beast taken back out of the bin and let go of
+  // without moving must not count as dropped in the bin again.)
+  const ptr = dragPointer, fromBin = dragFromBin;
+  dragPointer = null;
+  dragFromBin = false;
 
   if (dragElement) {
     dragElement.classList.remove('dragging');
@@ -2616,7 +2648,7 @@ function dragEnd(e) {
 
   const trashBin = document.getElementById('trash-bin');
   if (trashBin) {
-    trashBin.classList.remove('hovering-compatible');
+    trashBin.classList.remove('hovering-compatible', 'drop-over');
   }
 
   const bRect = dragElement.getBoundingClientRect();
@@ -2633,13 +2665,7 @@ function dragEnd(e) {
 
   // Check drop collisions with Trash Bin
   if (trashBin) {
-    const tRect = trashBin.getBoundingClientRect();
-    const dTrash = Math.sqrt(
-      Math.pow((tRect.left + tRect.width/2) - (bRect.left + bRect.width/2), 2) +
-      Math.pow((tRect.top + tRect.height/2) - (bRect.top + bRect.height/2), 2)
-    );
-
-    if (dTrash < 65) {
+    if (!fromBin && overTrash(trashBin, bRect, ptr)) {
       trashBeast(draggedBeast);
       draggedBeast = null;
       dragElement = null;
@@ -6082,6 +6108,7 @@ function retrieveBeastFromTrash(e) {
   dragStartY = rect.height / 2;
 
   // Move the beast immediately to follow pointer
+  dragFromBin = true;
   dragMove(e);
   saveGame();
 }

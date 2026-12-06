@@ -143,7 +143,9 @@ const WORLD = (() => {
       if (dragElement) dragElement.classList.remove('dragging');
       state.beastsOnField.forEach((b) => b.dom.classList.remove('hovering-compatible'));
       document.querySelectorAll('.hovering-compatible').forEach((e) => e.classList.remove('hovering-compatible'));
+      const bin = document.getElementById('trash-bin'); if (bin) bin.classList.remove('drop-over');
       dragStartedMoving = false;
+      if (typeof dragPointer !== 'undefined') { dragPointer = null; dragFromBin = false; }
       draggedBeast = null;
       dragElement = null;
     } catch (e) { /* nothing held */ }

@@ -1842,6 +1842,13 @@ input:checked + .slider:before {
   transform: scale(1.1);
 }
 
+/* 1.7: the finger is over the bin, so letting go puts the beast in it. */
+.trash-bin-container.hovering-compatible.drop-over {
+  background: rgba(220, 53, 69, 0.4);
+  box-shadow: 0 0 24px rgba(220, 53, 69, 0.75);
+  transform: scale(1.22);
+}
+
 .trash-bin-container.hovering-compatible .trash-icon {
   fill: #ff6b6b !important;
   transform: rotate(-10deg) scale(1.1);

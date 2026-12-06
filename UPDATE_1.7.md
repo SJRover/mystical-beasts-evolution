@@ -278,4 +278,12 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   was hardened on the new engine, all 20 levels (tools/harden.mjs 11 in five groups); 11-2 and 11-8,
   which no deck won in the 24 checking games, were eased one 3% step (scratchpad floor11.mjs), then
   tools/hardjs.mjs wrote battle_hard.js. World 11 runs from x1.32 to x2.13 (Loki, 11-8).
+- **6 Dec, giants go in the trash bin.** Sam: "can't seem to fit giants in the trash bin". A drop counted
+  only when the dragged beast's middle came within 65 pixels of the bin's, but a dragged beast is kept
+  inside the meadow, whose bottom edge stops at the top of the bar, and a Colossal giant is two thirds of
+  a phone screen across, so with the meadow scrolled to its bottom its middle stayed about 180 pixels
+  away. Now a drop counts when the finger is on the bin, or the beast's middle is near it as before
+  (game.js overTrash), and the bin glows more strongly while a beast is held over it. A beast taken back
+  out of the bin counts for the bin again only once the finger has left it: before, letting go of it
+  without moving dropped it straight back in (for any beast, since it jumps to the finger on the bin).
 
