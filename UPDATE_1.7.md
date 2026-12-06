@@ -311,3 +311,7 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   held the four forms of each giant (the highest tier of each stage, as for comet beasts), but without
   the stage tag that comet beasts carry, so the four looked like one beast listed four times; each now
   carries its stage, and a titan says Titan.
+- **6 Dec, the app version is 1.7.** A Codemagic build of main (version 1.6.1) was refused by App Store
+  Connect because 1.6.1 is already approved and its version is closed to new builds (errors 90186 and
+  90062). This branch was still marked 1.6.2 from the start of the 1.6.2 work, so MARKETING_VERSION is now
+  1.7, and this commit is pushed without [skip ci] so that Codemagic builds the update for TestFlight.
