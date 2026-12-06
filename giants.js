@@ -189,7 +189,7 @@ const GIANTS = (() => {
         { key: 'light', name: 'Horn hook', kind: 'melee', every: 1.8, wind: 0.45, reach: 70, k: 1 },
         { key: 'heavy', name: 'Stampede', kind: 'pounce', every: 8, wind: 1.1, reach: 320, k: 3, r: 130, fx: { knock: 120, stun: 0.6 } },
       ],
-      how: 'Win 10 levels of World 11.',
+      how: 'Earn every star in World 10.',
       lore: 'A giant in the armoured hide of a rhinoceros, plated across the shoulders and scarred across the chest. Arrows and spells glance off its plates and go back the way they came, and its horn grows longer with every year it keeps charging.',
     },
     silverback: {
@@ -199,7 +199,7 @@ const GIANTS = (() => {
         { key: 'light', name: 'Hammer fists', kind: 'melee', every: 2, wind: 0.5, reach: 75, k: 1.1 },
         { key: 'heavy', name: 'Chest-beat', kind: 'ring', every: 9, wind: 1.3, reach: 90, k: 2.4, r: 230, fx: { stun: 1, haste: 5 } },
       ],
-      how: 'Win a level of World 11 with every one of your coins still there.',
+      how: 'Beat Odin, the Allfather (World 11, level 20), with every one of your coins still there.',
       lore: 'Half a gorilla and twice the size of any, with arms like old oaks and a saddle of silver fur. It picks out the biggest thing on the field and beats its chest at it, and the beasts behind it fight faster for the sound.',
     },
     cobra_matriarch: {

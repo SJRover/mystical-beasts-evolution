@@ -200,7 +200,7 @@
     { id: 'g_grown', group: 'giants', name: 'Fully Grown', desc: 'Grow a giant to Tier 11, grown.', count: (c) => [c.giant.bestTier, 11], reward: { geggs: 4, income: 240 } },
     { id: 'g_colossal', group: 'giants', name: 'Colossal', desc: 'Grow a giant to Tier 16, colossal.', count: (c) => [c.giant.bestTier, 16], reward: { shards: 3000, boost: { mult: 2, minutes: 180 } } },
     { id: 'g_species_5', group: 'giants', name: 'Giant-Spotter', desc: 'Find 5 kinds of egg giant.', count: (c) => [c.giant.species, 5], reward: { shards: 1000 } },
-    { id: 'g_species_all', group: 'giants', name: 'Every Giant That Walks', desc: 'Find all 16 kinds of egg giant.', count: (c) => [c.giant.species, 16], reward: { giant: 'prismarch_20' } },
+    { id: 'g_species_all', group: 'giants', name: 'Every Giant That Walks', desc: 'Find all 16 kinds of egg giant.', count: (c) => [c.giant.species, 16], reward: { giant: 'moonmaw_16', premium: 3 } }, // (Sam, 6 Dec: Tier 20s only for the hardest feats, never the same one twice; Prismarch 20 is The Complete Bestiary's.)
     { id: 'g_prestige_5', group: 'giants', name: 'Giants Ascendant', desc: 'Reach prestige 5 in the Land of the Giants.', count: (c) => [c.giant.prestige, 5], reward: { geggs: 5, premium: 2 } },
     { id: 'g_prestige_10', group: 'giants', name: 'The Titans\' Throne', desc: 'Reach prestige 10 in the Land of the Giants, the highest.', count: (c) => [c.giant.prestige, 10], reward: { giant: 'sunhollow_18', premium: 3 } },
     { id: 'g_cosmic', group: 'giants', name: 'Two Dark Mountains', desc: 'Fuse two Tier 20 Dark Matter giants into a Cosmic one.', count: (c) => [c.giant.cosmicFused, 1], reward: { income: 720, boost: { mult: 2, minutes: 360 } } },

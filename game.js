@@ -5611,7 +5611,7 @@ function cometIntro() {
       <div class="comet-intro-egg">${COMET.eggSvg()}</div>
       <div class="modal-desc" style="font-size: 14px; line-height: 1.45; text-align: left; margin-bottom: 16px;">
         <p>The rarest beasts in the universe live here. They hatch from comet eggs, which fall slowly; you can also buy them in the shop with comet shards, which buy the comet's upgrades too.</p>
-        <p>Two comet beasts of the same tier fuse into one a tier higher, as the rarer of the two. They wrap themselves in a glowing cocoon for a while first, and only a few cocoons can grow at once.</p>
+        <p>Two comet beasts of the same tier fuse into one a tier higher, as the rarer of the two, and two of the same kind have an even chance of skipping a tier, so two Tier 3s of one kind may come out as a Tier 5. They wrap themselves in a glowing cocoon for a while first, and only a few cocoons can grow at once.</p>
         <p>The comet has its own essence and prestige. Ascending clears its meadow, but every comet beast you have found stays yours for battles, and after each prestige eggs hatch at higher tiers and more cocoons can grow.</p>
         <p>At prestige 15, Prime and Low Gravity each have a Shard Incubator that turns spare beasts into shards. Comet beasts battle in Worlds 7 and 8.</p>
       </div>
@@ -5634,7 +5634,7 @@ function giantsIntro() {
       <div class="comet-intro-egg">${GIANT_LAND.eggSvg()}</div>
       <div class="modal-desc" style="font-size: 14px; line-height: 1.45; text-align: left; margin-bottom: 16px;">
         <p>Giants live here, the biggest beasts there are. They hatch from giant eggs, which fall slowly; you can also buy them in the shop with comet shards, which buy this land's upgrades too.</p>
-        <p>Two giants of the same tier fuse into one a tier higher, as the rarer of the two. They wall themselves up in a cocoon of stone for a while first, and only a few cocoons can grow at once. Two Tier 20 Dark Matter giants make a Cosmic one.</p>
+        <p>Two giants of the same tier fuse into one a tier higher, as the rarer of the two, and two of the same kind have an even chance of skipping a tier, so two Tier 3s of one kind may come out as a Tier 5. They wall themselves up in a cocoon of stone for a while first, and only a few cocoons can grow at once. Two Tier 20 Dark Matter giants make a Cosmic one.</p>
         <p>The land has its own essence and prestige. Ascending clears its meadow, but every giant you have found stays yours for battles, and after each prestige eggs hatch at higher tiers and more cocoons can grow.</p>
         <p>Giants battle in World 7 and beyond, slow and huge, each with a light move and a heavy one.</p>
       </div>
@@ -5773,7 +5773,10 @@ function hatchCometEgg(x, y, tier = 0) {
   if (['LEGENDARY', 'GODLY', 'DARK_MATTER', 'COSMIC'].includes(t.rarity)) spawnToastNotification(giant ? `⛰ ${RARITIES[t.rarity].name} giant!` : `☄ ${RARITIES[t.rarity].name} hatchling!`, `A <b>${t.name}</b> (Tier ${t.tier}) hatched from a ${giant ? 'giant' : 'comet'} egg.`, getBeastSVG(id));
   saveGame();
 }
-/** Two comet beasts of one tier go into a cocoon and come out a tier up, as the rarer of the two. */
+/**
+ * Two comet beasts of one tier go into a cocoon and come out a tier up, as the rarer of the two; two of
+ * one species have an even chance of coming out two tiers up (1.7). Giants fuse the same way.
+ */
 function startCometFusion(a, b) {
   // (1.7: a giant fuses in the Land of the Giants' way, giant_land.js.)
   const em = eggMod(eggSysOf(a.type) || eggSysOf(b.type)) || COMET;
@@ -5782,8 +5785,17 @@ function startCometFusion(a, b) {
   const ck = em.KEYS.cocoons;
   const cocoons = state[ck] || (state[ck] = []);
   if (cocoons.length >= em.cocoonSlots()) { showWarning('Every cocoon is growing', `Only ${em.cocoonSlots()} cocoons can grow at once (more with ${em.SYS === 'giants' ? 'this land\'s' : 'the comet\'s'} prestige). Wait for one to hatch.`); return; }
-  // (1.7: a tier leap, from a hatch boost: one fusion in twenty comes out two tiers up.)
-  if (liftOn('leap') && BEAST_TEMPLATES[f.to].tier < 20 && Math.random() < 0.05) {
+  // (1.7, Sam, 6 Dec: two of one species and one tier have an even chance of skipping a tier, so two
+  // Tier 3s of a kind may hatch a Tier 5. Never past Tier 20; the Dark Matter pair that makes a Cosmic is
+  // left alone, as its result is already Tier 20.)
+  const fromTier = BEAST_TEMPLATES[a.type].tier;
+  if (em.speciesOf(a.type) && em.speciesOf(a.type) === em.speciesOf(b.type) && BEAST_TEMPLATES[f.to].tier === fromTier + 1 && fromTier + 2 <= 20 && Math.random() < 0.5) {
+    const up = em.idOf(em.speciesOf(f.to), fromTier + 2);
+    if (BEAST_TEMPLATES[up]) { f.to = up; f.skip = true; }
+  }
+  // (1.7: a tier leap, from a hatch boost: one fusion in twenty comes out two tiers up. It does not add
+  // to a skip, so a cocoon never jumps three tiers.)
+  if (!f.skip && liftOn('leap') && BEAST_TEMPLATES[f.to].tier < 20 && Math.random() < 0.05) {
     const up = em.idOf(em.speciesOf(f.to), BEAST_TEMPLATES[f.to].tier + 1);
     if (BEAST_TEMPLATES[up]) { f.to = up; f.leap = true; }
   }
@@ -5800,6 +5812,7 @@ function startCometFusion(a, b) {
   const abs = getAbsolutePosition(c.x, c.y);
   if (particles) particles.spawnMerge(abs.x, abs.y, em.SYS === 'giants' ? '#ffb45a' : '#c8a8ff');
   if (audio) audio.playMerge ? audio.playMerge() : audio.playClick();
+  if (f.skip) spawnToastNotification('✨ Two of a kind!', `They skip a tier: this cocoon will hatch a Tier ${tier} ${BEAST_TEMPLATES[f.to].name}.`, getBeastSVG(f.to));
   if (f.leap) spawnToastNotification('🦋 Tier leap!', `This cocoon skips a tier and will hatch a Tier ${tier} ${BEAST_TEMPLATES[f.to].name}.`, getBeastSVG(f.to));
   mergeStats().merges++;
   saveGame();

@@ -155,7 +155,7 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - [x] 5. Achievements: Land of the Giants, Worlds 10 and 11, the Beastopedia collection. (Trials still to come.)
 - [ ] 6. play-1.6.html, release notes, checks.
 - [x] 7. World 11, the Nine Realms (Sam, 4 Dec): the gods of Norse myth, harder than World 10, open at 250 stars.
-- [ ] 8. World 11 calibration and hardening (running).
+- [x] 8. World 11 calibration and hardening (all 20 levels, on the 6 Dec pathing; x1.32 to x2.13).
 
 ## Log
 
@@ -245,3 +245,37 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   triangle, so its direction reads at a glance. World 10 plays Sam's three Shogunate tracks (the boss
   track on boss levels) and the Land of the Giants plays its own; build.js has a slot for World 11's
   tracks once there are any.
+- **6 Dec, Tier 20 rewards are the hardest to win, and none is given twice.** Sam: "some of the tier 20
+  giants are way too easy to get as rewards from achievements, plus some of the chest achievements and
+  other rewards give the same tier 20 giant". Every titan is a Tier 20 beast, and two came from easy
+  feats. Rhino Bulwark is now the reward for every star in World 10 (which gave the Tier 18 Rimewraith,
+  now the reward for ten World 11 wins). Silverback comes from a new feat, Not One Coin for the
+  Allfather (beat Odin with every coin still there). Unbroken Shieldwall, a World 11 win with no coin
+  lost, gives a Tier 16 Dusk Courser. Every Giant That Walks gave a Tier 20 Prismarch, the same as The
+  Complete Bestiary, and gives a Tier 16 Moonmaw now. World 11's chest gave the Architect 20, which
+  Every Star-Born (the comet) already gives, and gives the Ouroboros 20 instead. The Tier 20 egg giants
+  are only on the three hardest feats. The comet's Tier 20s (shipped in 1.5) stay where they were,
+  since every one of them is on a hard feat.
+- **6 Dec, two of a kind can skip a tier.** Sam: in the comet and the Land of the Giants, two beasts of
+  the same tier and the same species have an even chance of fusing two tiers up, so two Tier 3s of one
+  kind may make a Tier 5 (game.js startCometFusion; never past Tier 20, and the Dark Matter pair that
+  makes a Cosmic is untouched). A tier leap from a hatch boost does not add to a skip. Both intros say so.
+- **6 Dec, beasts go round giants.** Sam: "cuz giants are large sometimes beasts get stuck behind them
+  in battle and won't go around, so make sure beasts of all types always find a way around". A beast
+  meeting a giant of its own side used to sidestep towards the enemy's side, chosen once, often the long
+  way round a giant's body and against the push of the bodies, so the two held each other still while
+  the beast dragged the giant along. Now (battle_engine.js roundAlly) a unit's way is bent round any one
+  of its own standing across it, a giant or a beast stopped to fight, shoot or take coins, on the side it
+  is already on, by heading for the point beside it, and never into another one standing there. A giant
+  is no longer shoved along by its own beasts. In a test of a giant with four beasts behind it (240
+  battles), time stuck behind the giant fell from 1.44 to 0.18 seconds a battle, and the beasts that
+  never struck at all from 4 to none; behind a shooting beast, from 0.39 to 0.32.
+- **6 Dec, World 11 tuned, and the balance after the pathing change.** The pathing change was checked on a
+  sample of every world (54 levels, 12 games each, old engine against new): the reference six still wins
+  every World 1 to 6 level it did, a six three tiers weaker wins a little more often in Worlds 1 and 4
+  (its beasts now get their blows in), and the best deck's wins in Worlds 7 to 11 went from 38 to 40 of
+  312 games, inside the noise of a world-by-world count, so Worlds 1 to 10 keep their tuning. World 11
+  was hardened on the new engine, all 20 levels (tools/harden.mjs 11 in five groups); 11-2 and 11-8,
+  which no deck won in the 24 checking games, were eased one 3% step (scratchpad floor11.mjs), then
+  tools/hardjs.mjs wrote battle_hard.js. World 11 runs from x1.32 to x2.13 (Loki, 11-8).
+

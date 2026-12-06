@@ -3270,6 +3270,7 @@ const BATTLE = (() => {
       if (full && level.n >= 5) b.flawless = (b.flawless || 0) + 1;
       if (full && level.world === 9) b.xenoFlawless = true;
       if (full && level.world >= 10) (b.flawlessW || (b.flawlessW = {}))[level.world] = true;
+      if (full && level.world >= 10 && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
       if (!b.fastest || time < b.fastest) b.fastest = Math.round(time);
       if (level.n >= 10 && time < 40) b.blitz = true;
       // The perks' challenges (battle_data.js PERKS).
@@ -3424,16 +3425,17 @@ const BATTLE = (() => {
     { id: 'w10_10', group: 'w10', name: 'Ten Gates Fallen', desc: 'Win 10 levels of World 10.', count: (c) => [c.siege(10).clears, 10], reward: { premium: 3, eggs: 3 } },
     { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_14', shards: 3000 } },
     { id: 'w10_bosses', group: 'w10', name: 'Lords of the Shogunate', desc: 'Beat every lord of World 10.', count: (c) => [c.siege(10).bosses, c.siege(10).bossLevels], reward: { titan: 'lotus_colossus' } },
-    { id: 'w10_stars', group: 'w10', name: 'Every Star of the Shogunate', desc: 'Earn every star in World 10.', count: (c) => [c.siege(10).stars, 20], reward: { giant: 'rimewraith_18', premium: 5 } },
+    { id: 'w10_stars', group: 'w10', name: 'Every Star of the Shogunate', desc: 'Earn every star in World 10.', count: (c) => [c.siege(10).stars, 20], reward: { titan: 'rhino_bulwark', premium: 5 } },
     { id: 'w10_clear', group: 'w10', name: 'The Star Shogun Falls', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20).', count: (c) => [c.siege(10).cleared, 1], reward: { titan: 'daidara' } },
     { id: 'w10_nogiant', group: 'w10', hardest: true, name: 'The Hardest Siege', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(10).noGiant, 1], reward: { giant: 'starweaver_20', premium: 10, shards: 25000 } },
     { id: 'w11_first', group: 'w11', name: 'Over the Rainbow Bridge', desc: 'Win a level of World 11.', count: (c) => [c.siege(11).clears, 1], reward: { shards: 3000, geggs: 3 } },
-    { id: 'w11_10', group: 'w11', name: 'Ten Halls Burning', desc: 'Win 10 levels of World 11.', count: (c) => [c.siege(11).clears, 10], reward: { titan: 'rhino_bulwark', premium: 3 } },
-    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { titan: 'silverback' } },
+    { id: 'w11_10', group: 'w11', name: 'Ten Halls Burning', desc: 'Win 10 levels of World 11.', count: (c) => [c.siege(11).clears, 10], reward: { giant: 'rimewraith_18', premium: 3 } },
+    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_16', premium: 2 } },
     { id: 'w11_three', group: 'w11', name: 'Three Giants Abreast', desc: 'Win a level of World 11 with three giants in your six.', count: (c) => [c.siege(11).threeGiants, 1], reward: { geggs: 6, premium: 4 } },
     { id: 'w11_bosses', group: 'w11', name: 'Twilight of the Gods', desc: 'Beat every god of World 11.', count: (c) => [c.siege(11).bosses, c.siege(11).bossLevels], reward: { titan: 'mantis_reaver' } },
     { id: 'w11_stars', group: 'w11', name: 'Every Star of the Nine Realms', desc: 'Earn every star in World 11.', count: (c) => [c.siege(11).stars, 20], reward: { titan: 'cobra_matriarch', premium: 5 } },
     { id: 'w11_clear', group: 'w11', name: 'The Allfather Falls', desc: 'Beat Odin (World 11, level 20).', count: (c) => [c.siege(11).cleared, 1], reward: { titan: 'harpy_sovereign' } },
+    { id: 'w11_odin_flawless', group: 'w11', name: 'Not One Coin for the Allfather', desc: 'Beat Odin (World 11, level 20) with every one of your coins still there.', count: (c) => [c.siege(11).bossFlawless, 1], reward: { titan: 'silverback' } },
     { id: 'w11_nogiant', group: 'w11', hardest: true, name: 'Ragnarök Without Giants', desc: 'Beat Odin (World 11, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(11).noGiant, 1], reward: { giant: 'cairn_colossus_20', premium: 12, shards: 40000 } },
   ];
   // 1.7 (Sam, 5 Dec): collecting beasts. The first five count the Beastopedia's top line (every section);
@@ -3471,7 +3473,7 @@ const BATTLE = (() => {
         const world = D.WORLDS[w - 1], n = world ? world.levels : 20;
         const bossAt = world ? Array.from({ length: n }, (_, i) => i + 1).filter((k) => { try { const L = D.level(w, k); return !!(L.boss || (L.bossIds && L.bossIds.length)); } catch (e) { return false; } }) : [];
         return { clears: Object.keys(b.best).filter((k) => k.startsWith(w + '-')).length, stars: stars(w), bosses: bossAt.filter((k) => b.best[`${w}-${k}`]).length, bossLevels: Math.max(1, bossAt.length),
-          flawless: (b.flawlessW || {})[w] ? 1 : 0, cleared: b.best[`${w}-${n}`] ? 1 : 0, noGiant: (b.noGiant || {})[`${w}-${n}`] ? 1 : 0, threeGiants: (b.threeGiants || {})[w] ? 1 : 0 };
+          flawless: (b.flawlessW || {})[w] ? 1 : 0, bossFlawless: (b.flawlessLast || {})[w] ? 1 : 0, cleared: b.best[`${w}-${n}`] ? 1 : 0, noGiant: (b.noGiant || {})[`${w}-${n}`] ? 1 : 0, threeGiants: (b.threeGiants || {})[w] ? 1 : 0 };
       },
     };
   }

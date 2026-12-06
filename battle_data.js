@@ -710,7 +710,7 @@ const BATTLE_DATA = (() => {
     { id: 10, system: 'any', name: 'Celestial Shogunate', theme: 'shogunate', levels: 20, base: 130, gain: 2.0, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
     // 1.7 (Sam, 4 Dec): World 11, the Nine Realms (asgard.js), also opened at 250 stars: a siege of
     // Asgard by the gods of the North, harder than World 10. Its chest is The Architect at Tier 20.
-    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'architect_20' } },
+    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } }, // (The Architect 20 is Every Star-Born's: Sam, 6 Dec, no reward twice.)
   ];
   const BOSS_EVERY = 10;
 

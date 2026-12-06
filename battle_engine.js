@@ -675,6 +675,10 @@ const BattleEngine = (() => {
             // A giant is not shoved about by beasts.
             if (a.mutant && !b.mutant) wa = 0.03;
             else if (b.mutant && !a.mutant) wa = 0.97;
+            // (1.7, Sam, 6 Dec: nor is one of yours dragged along by its own beasts pushing past it; they
+            // are moved round it instead. A beast standing to fight still makes a walking giant step round.)
+            else if (same && a.giant && !b.giant && !(planted(b) && !planted(a))) wa = 0.12;
+            else if (same && b.giant && !a.giant && !(planted(a) && !planted(b))) wa = 0.88;
             // (1.7: World 10's towers never move; whatever touches one is moved instead.)
             if (a.fixed && b.fixed) continue;
             if (a.fixed) wa = 0; else if (b.fixed) wa = 1;
@@ -859,7 +863,9 @@ const BattleEngine = (() => {
       // enemy (or the more room), so it finds a space to attack from.
       let block = null;
       for (const o of this.units) {
-        if (o === u || o.side !== u.side || o.state === 'dying') continue;
+        // (1.7: one standing still in the way, or a giant, is gone round by roundAlly instead, on the
+        // shorter side; this is for one walking slower.)
+        if (o === u || o.side !== u.side || o.state === 'dying' || this.standing(o)) continue;
         const ady = (o.y - u.y) * dir, adx = o.x - u.x, touch = u.r + o.r + 10;
         if (ady > -4 && ady < touch && Math.abs(adx) < touch * 0.85 && (o.state !== 'walk' || o.speed < u.speed * 0.95 || o.stunUntil > this.time)) { block = o; break; }
       }
@@ -930,6 +936,9 @@ const BattleEngine = (() => {
         const dx = pile.x - u.x, dy = pile.y - u.y, d = Math.hypot(dx, dy) || 1;
         vx = dx / d; vy = dy / d;
       }
+      // (Walking on, the way is checked 600 ahead; in their home band, to their pile.)
+      const way = inHome ? this.roundAlly(u, pile.x, pile.y, pile.x) : this.roundAlly(u, u.x + vx * 600, u.y + vy * 600, pile.x);
+      if (way.bent) { const wx = way.x - u.x, wy = way.y - u.y, wd = Math.hypot(wx, wy) || 1; vx = wx / wd; vy = wy / wd; }
       u.x += vx * u.speed * dt * slow;
       u.y += vy * u.speed * dt * slow;
       u.y = Math.max(PILES.foe.y - 60, Math.min(PILES.you.y + 60, u.y));
@@ -960,10 +969,51 @@ const BattleEngine = (() => {
           if (score < best) { best = score; bx = px; by = py; }
         }
       }
-      const dx = bx - u.x, dy = by - u.y, d = Math.hypot(dx, dy) || 1;
+      const way = this.roundAlly(u, bx, by, tgt.x);
+      const dx = way.x - u.x, dy = way.y - u.y, d = Math.hypot(dx, dy) || 1;
       const step = Math.min(d, u.speed * dt);
       u.x = Math.max(u.r + 4, Math.min(ARENA.w - u.r - 4, u.x + (dx / d) * step));
       u.y += (dy / d) * step;
+    }
+
+    /** 1.7: one of a unit's own side it goes round rather than waits behind: a giant, or one standing still (fighting, shooting, taking coins, stunned). */
+    standing(o) { return !!o.giant || o.state === 'fight' || o.state === 'capture' || o.stunUntil > this.time; }
+
+    /**
+     * 1.7 (Sam, 6 Dec: "giants are large, sometimes beasts get stuck behind them in battle and won't go
+     * around, so make sure beasts of all types always find a way around"): the way to a spot, bent round
+     * one of your own standing across it, a giant or a beast that has stopped to fight or shoot. The one
+     * nearest ahead whose body the straight line would cross is passed on the side the unit is already on
+     * (dead behind it, the side `hint` is on), unless the wall is there, by heading for the point beside
+     * it; once level with it the way is clear. The side is kept while the same one is in the way, so a
+     * unit never dithers (the old sidestep chose once, often the long way, against the push of the bodies).
+     * A spot right beside the one standing there is walked to as before. Gives the point to head for.
+     */
+    roundAlly(u, bx, by, hint) {
+      const dx = bx - u.x, dy = by - u.y, d = Math.hypot(dx, dy);
+      if (d < 1 || u.airborne || u.burrowed) return { x: bx, y: by };
+      const vx = dx / d, vy = dy / d, px = -vy, py = vx;
+      let g = null, gt = Infinity, glat = 0;
+      for (const o of this.units) {
+        if (o === u || o.side !== u.side || o.state === 'dying' || o.burrowed || o.airborne || !this.standing(o)) continue;
+        const ox = o.x - u.x, oy = o.y - u.y, t = ox * vx + oy * vy, lat = ox * px + oy * py;
+        if (t <= 0 || t >= d || Math.abs(lat) >= (o.r + u.r) * 0.8) continue;
+        if (Math.hypot(bx - o.x, by - o.y) < o.r + u.r) continue;
+        if (t < gt) { gt = t; g = o; glat = lat; }
+      }
+      if (!g) { u.roundBy = null; return { x: bx, y: by }; }
+      const clear = g.r + u.r + 12;
+      // (A side fits if the point beside is inside the walls and not inside another standing still; if
+      // neither does, the unit walks straight on and squeezes past as before.)
+      const fits = (s) => {
+        const x = g.x + px * s * clear, y = g.y + py * s * clear;
+        return x > u.r + 6 && x < ARENA.w - u.r - 6 && !this.units.some((o) => o !== u && o !== g && o.side === u.side && o.state !== 'dying' && !o.airborne && this.standing(o) && Math.hypot(o.x - x, o.y - y) < o.r + u.r * 0.8);
+      };
+      let s = u.roundBy === g.uid ? u.roundS : 0;
+      if (!s) s = Math.abs(glat) > clear * 0.15 ? -Math.sign(glat) : Math.sign((hint - g.x) * px) || (u.uid % 2 ? 1 : -1);
+      if (!fits(s)) { if (!fits(-s)) { u.roundBy = null; return { x: bx, y: by }; } s = -s; }
+      u.roundBy = g.uid; u.roundS = s;
+      return { x: g.x + px * s * clear, y: g.y + py * s * clear, bent: true };
     }
 
     /** 1.5: whether a comet beast with Haste aura is near one of yours (its swings come 30% faster). */
