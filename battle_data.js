@@ -1127,8 +1127,9 @@ const BATTLE_DATA = (() => {
     // (1.5, Sam: late rewards that matter; comet eggs join these once the comet is built.)
     { id: 'world_7', name: 'Mutation Ended', desc: 'Clear the Universal Mutants.', test: (b) => (b.w7 || 0) >= 1, reward: { income: 360, boost: { mult: 1.5, minutes: 180 }, shards: 600 } },
     { id: 'world_8', name: 'Apex Predator', desc: 'Clear the Apex Mutants.', test: (b) => (b.w8 || 0) >= 1, reward: { income: 720, boost: { mult: 2, minutes: 180 }, shards: 1500 } },
-    { id: 'apex_bosses', name: 'Giant Slayer', desc: "Beat all eleven of World 8's giants.", test: (b) => (b.apexBosses || 0) >= 11, reward: { income: 480, boost: { mult: 1.5, minutes: 240 }, shards: 900 } },
     { id: 'mutant_bosses', name: 'Monster Hunter', desc: "Beat all ten of World 7's bosses.", test: (b) => (b.mutantBosses || 0) >= 10, reward: { income: 240, boost: { mult: 1.5, minutes: 120 }, shards: 360 } },
+    // (1.7: was a second 'Giant Slayer', the name boss_1 already has.)
+    { id: 'apex_bosses', name: 'Eleven Giants Fallen', desc: "Beat all eleven of World 8's giants.", test: (b) => (b.apexBosses || 0) >= 11, reward: { income: 480, boost: { mult: 1.5, minutes: 240 }, shards: 900 } },
     // 1.6 (Sam, 29 Nov): World 9's, three of them giving a Starborn beast (starborn.js).
     { id: 'xeno_first', name: 'First Contact', desc: 'Win your first level of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 1, reward: { shards: 300, spins: 2 } },
     { id: 'xeno_10', name: 'Beachhead', desc: 'Clear 10 levels of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 10, reward: { income: 480, boost: { mult: 2, minutes: 120 }, shards: 1000 } },
@@ -1138,7 +1139,7 @@ const BATTLE_DATA = (() => {
     { id: 'world_9', name: 'The Dominion Falls', desc: 'Clear the Xeno Dominion.', test: (b) => (b.w9 || 0) >= 1, reward: { income: 1440, boost: { mult: 2.5, minutes: 240 }, shards: 3000, starborn: 'zenith_lion' } },
     { id: 'xeno_stars', name: 'Star Charts', desc: 'Earn a star on every level of the Xeno Dominion.', test: (b) => (b.w9stars || 0) >= 20, reward: { shards: 2500, starborn: 'astraea_serpent' } },
     { id: 'xeno_pure', name: 'Old Blood', desc: 'Win every level of the Xeno Dominion without a comet beast in your six.', test: (b) => (b.w9pure || 0) >= 20, reward: { shards: 4000, starborn: 'singularity_seraph' } },
-    { id: 'all_ach', name: 'Grand Master', desc: 'Earn every other battle achievement.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
+    { id: 'all_ach', name: 'Grand Master', desc: 'Earn every achievement under Battles won, Stars, Bosses, Worlds, Feats, Foes met, Perks, the Mutant Worlds bosses and the Xeno Dominion. The Mutant Worlds stars and Old Ways, Worlds 10 and 11 and the Beastopedia do not count towards it.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
   ];
   /** The highest tier a boss level's premium crate can hold, by world. */
   const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20, 10: 20, 11: 20 };

@@ -429,7 +429,7 @@ const BATTLE = (() => {
       ${mutantWorlds ? `<div class="bt-system mutants">The Mutant Worlds</div>${mutantWorlds}` : ''}
       <div class="bt-row">
         <button class="bt-btn" id="bt-open-legends">Folded Legends <small>${legendsOwned().length}/${D.LEGEND_LIST.length}</small></button>
-        <button class="bt-btn" id="bt-open-ach">Achievements <small>${Object.keys(b.ach).length + Object.keys(b.mach || {}).length + Object.keys(b.cach || {}).length}/${D.ACHIEVEMENTS.length + MERGE_ACH.length + (typeof COMET !== 'undefined' ? COMET.ACH.length : 0)}</small></button>
+        <button class="bt-btn" id="bt-open-ach">Achievements <small>${Object.keys(b.ach).length + Object.keys(b.mach || {}).length + Object.keys(b.cach || {}).length}/${D.ACHIEVEMENTS.length + MERGE_ACH.length + (typeof COMET !== 'undefined' ? extraAch().length : 0)}</small></button>
       </div>
       <div class="bt-row">
         <button class="bt-btn" id="bt-open-wiki">Foe Wiki <small>${t.seen}/${D.ENEMY_LIST.length}</small></button>
@@ -636,7 +636,7 @@ const BATTLE = (() => {
         const ab = specialOwned(id) ? D.ABILITIES[D.abilityOf(id)] : null;
         return `<button class="bt-pick ${inDeck ? 'in' : ''} ${allowed ? '' : 'barred'} ${t.legend ? 'legend' : ''}" data-id="${id}">
           <img data-pic="${id}" alt="">
-          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : ''}</div>
+          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : t.giant && typeof GIANTS !== 'undefined' ? ` <i class="bt-prest stage">${t.giant.titan ? 'Titan' : GIANTS.STAGE_WORD[t.giant.stage]}</i>` : ''}</div>
           <div class="bt-pick-meta"><span style="color:${rarityColour(id)}">Tier ${t.tier} ${RARITIES[t.rarity].name}</span>${sy ? ` <b class="bt-synced">⇩ T${tierNow}</b>` : ''} · 💧${sy ? D.costOfTier(tierNow) : D.costOf(id)} · ${sy ? tierNow : D.cooldownOf(id)}s${allowed ? '' : ' · <b class="bt-no">not allowed here</b>'}</div>
           <div class="bt-stats">${statChips(s)}${kindChip(t.giant ? 'giant' : sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
           ${ab ? `<span class="bt-evo-chip">✦ Evolved: ${ab.icon} ${ab.name} <small>in a left slot</small></span>` : ''}</div>
@@ -3441,12 +3441,12 @@ const BATTLE = (() => {
   // 1.7 (Sam, 5 Dec): collecting beasts. The first five count the Beastopedia's top line (every section);
   // the last counts every beast apart from the giants and the limited beasts, and gives a giant.
   const COLLECT_ACH = [
-    { id: 'col_25', group: 'collect', name: 'Field Notes', desc: 'Discover 25 beasts in the Beastopedia.', count: (c) => [c.collection.found, 25], reward: { crates: 6, premium: 1 } },
+    { id: 'col_25', group: 'collect', name: 'First Pages', desc: 'Discover 25 beasts in the Beastopedia.', count: (c) => [c.collection.found, 25], reward: { crates: 6, premium: 1 } },
     { id: 'col_50', group: 'collect', name: 'A Growing Menagerie', desc: 'Discover 50 beasts in the Beastopedia.', count: (c) => [c.collection.found, 50], reward: { crates: 10, premium: 2 } },
     { id: 'col_100', group: 'collect', name: 'The Hundred-Beast Bestiary', desc: 'Discover 100 beasts in the Beastopedia.', count: (c) => [c.collection.found, 100], reward: { premium: 3, eggs: 3 } },
     { id: 'col_150', group: 'collect', name: 'Keeper of Many Kinds', desc: 'Discover 150 beasts in the Beastopedia.', count: (c) => [c.collection.found, 150], reward: { premium: 4, eggs: 5, shards: 5000 } },
     { id: 'col_175', group: 'collect', name: 'Nearly Every Page', desc: 'Discover 175 beasts in the Beastopedia.', count: (c) => [c.collection.found, 175], reward: { premium: 5, geggs: 4, shards: 10000 } },
-    { id: 'col_core', group: 'collect', hardest: true, name: 'The Complete Bestiary', desc: 'Discover every beast in the Beastopedia apart from the giants and the limited beasts. That means both solar systems, the relics, the Starborn, all fifteen comet species and every Folded Legend.', count: (c) => [c.collection.core.found, c.collection.core.total], reward: { giant: 'prismarch_20', premium: 8, shards: 25000 } },
+    { id: 'col_core', group: 'collect', hardest: true, name: 'The Whole Beastopedia', desc: 'Discover every beast in the Beastopedia apart from the giants and the limited beasts. That means both solar systems, the relics, the Starborn, all fifteen comet species and every Folded Legend.', count: (c) => [c.collection.core.found, c.collection.core.total], reward: { giant: 'prismarch_20', premium: 8, shards: 25000 } },
   ];
   /** Every achievement kept in b.cach: the comet's, the Land of the Giants', Worlds 10 and 11's and the collection's. */
   const extraAch = () => [...(typeof COMET !== 'undefined' ? COMET.ACH : []), ...(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.ACH : []), ...SIEGE_ACH, ...COLLECT_ACH];
@@ -3494,7 +3494,7 @@ const BATTLE = (() => {
     }
     if (any && typeof saveGame === 'function') saveGame();
   }
-  function cometAchHtml(groups = [['The Comet', '☄', 'comet'], ['The Land of the Giants', '⛰', 'giants'], ['The Mutant Worlds', '💀', 'hard']]) {
+  function cometAchHtml(groups = [['The Comet', '☄', 'comet']]) {
     const done = B().cach || {};
     const c = cometTotals();
     let html = '';
@@ -3742,8 +3742,9 @@ const BATTLE = (() => {
     ['Feats', '⚡', (a) => ['blitz', 'underdog', 'flawless', 'flawless_10'].includes(a.id)],
     ['Foes met', '📖', (a) => a.id.startsWith('foes_')],
     ['Perks', '🎖', (a) => a.id.startsWith('perk_')],
-    // (1.6: the giants of Worlds 7 and 8 had no group, so their two never showed; and World 9's own.)
-    ['Giants', '🐉', (a) => a.id === 'mutant_bosses' || a.id === 'apex_bosses'],
+    // (1.6: the giants of Worlds 7 and 8 had no group, so their two never showed; and World 9's own. 1.7: was
+    // headed Giants, which read as the giant beasts; the stars and Old Ways follow it, from the Comet tab.)
+    ['The Mutant Worlds: the bosses', '💀', (a) => a.id === 'mutant_bosses' || a.id === 'apex_bosses'],
     ['The Xeno Dominion', '👽', (a) => a.id.startsWith('xeno_')],
     ['Grand Master', '👑', (a) => a.id === 'all_ach'],
   ];
@@ -3791,21 +3792,27 @@ const BATTLE = (() => {
     }
     return html;
   }
+  const a0 = (list) => list[0].id;
   function openAchievements(which = 'battle') {
     const b = B();
     const t = totals();
     const mergeDone = Object.keys(b.mach || {}).length;
     const cometN = typeof COMET !== 'undefined' ? extraAch().length : 0, cometDone = Object.keys(b.cach || {}).length;
     const sh = sheet('Achievements', `${Object.keys(b.ach).length + mergeDone + cometDone} of ${D.ACHIEVEMENTS.length + MERGE_ACH.length + cometN} earned`);
-    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
+    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof GIANT_LAND !== 'undefined' ? `<button class="${which === 'giants' ? 'on' : ''}" data-w="giants">Giants</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
     const bindTabs = () => sh.body.querySelectorAll('.bt-ach-tabs button').forEach((btn) => btn.addEventListener('click', () => { click(); sh.close(); openAchievements(btn.dataset.w); }));
     if (which === 'merge') { sh.body.innerHTML = tabs + mergeAchHtml(); bindTabs(); return; }
     if (which === 'comet' && cometN) { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml(); bindTabs(); return; }
+    if (which === 'giants' && typeof GIANT_LAND !== 'undefined') { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml([['The Land of the Giants', '⛰', 'giants']]); bindTabs(); return; }
     if (which === 'limited' && typeof LIMITED !== 'undefined') { sh.body.innerHTML = tabs + LIMITED.achHtml(rewardChips); bindTabs(); return; }
     let html = tabs;
+    const extra = typeof COMET !== 'undefined';
+    if (extra) checkCometAch();
     for (const [name, icon, test] of ACH_GROUPS) {
       const list = D.ACHIEVEMENTS.filter(test);
       if (!list.length) continue;
+      // (1.7: Worlds 10 and 11 and the Beastopedia, kept with the comet's in b.cach, go before Grand Master.)
+      if (a0(list) === 'all_ach' && extra) html += cometAchHtml([['World 10: the Celestial Shogunate', '🏯', 'w10'], ['World 11: the Nine Realms', '⚡', 'w11'], ['The Beastopedia', '📖', 'collect']]);
       html += `<div class="bt-system">${name} <small>${list.filter((a) => b.ach[a.id]).length}/${list.length}</small></div><div class="bt-achs">`;
       for (const a of list) {
         const done = !!b.ach[a.id];
@@ -3819,9 +3826,8 @@ const BATTLE = (() => {
         </div>`;
       }
       html += '</div>';
+      if (a0(list) === 'mutant_bosses' && extra) html += cometAchHtml([['The Mutant Worlds: stars and the Old Ways', '💀', 'hard']]);
     }
-    // 1.7: Worlds 10 and 11, after the rest (kept with the comet's, b.cach).
-    if (typeof COMET !== 'undefined') { checkCometAch(); html += cometAchHtml([['The Beastopedia', '📖', 'collect'], ['World 10: the Celestial Shogunate', '🏯', 'w10'], ['World 11: the Nine Realms', '⚡', 'w11']]); }
     sh.body.innerHTML = html;
     bindTabs();
     sh.body.querySelectorAll('img[data-legend]').forEach((img) => LEGEND_ART.picture(img.dataset.legend, 96, !b.legends[img.dataset.legend]).then((u) => { img.src = u; }));

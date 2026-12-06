@@ -304,7 +304,7 @@
     { id: 'c_prestige_10', group: 'comet', name: 'Comet Pinnacle', desc: 'Reach comet prestige 10, the highest.', count: (c) => [c.prestige, 10], reward: { comet: 'gilded_leafwing_18' } },
     { id: 'c_cosmic', group: 'comet', name: 'Born of Two Darknesses', desc: 'Fuse two Tier 20 Dark Matter comet beasts into a Cosmic one.', count: (c) => [c.cosmicFused, 1], reward: { income: 720, boost: { mult: 2, minutes: 360 } } },
     { id: 'c_shards', group: 'comet', name: 'Shardsmith', desc: 'Make 5,000 comet shards in the Shard Incubators.', count: (c) => [c.shardsMade, 5000], reward: { eggs: 4 } },
-    { id: 'h_stars_7', group: 'hard', name: 'Untouchable', desc: 'Earn every star in World 7.', count: (c) => [c.w7stars, 20], reward: { comet: 'prism_stag_16', shards: 800 } },
+    { id: 'h_stars_7', group: 'hard', name: 'Stars of the Universal Mutants', desc: 'Earn every star in World 7.', count: (c) => [c.w7stars, 20], reward: { comet: 'prism_stag_16', shards: 800 } },
     { id: 'h_stars_8', group: 'hard', name: 'Apex of Apexes', desc: 'Earn every star in World 8.', count: (c) => [c.w8stars, 20], reward: { comet: 'eclipse_seraph_18' } },
     { id: 'h_stars_all', group: 'hard', name: 'A Star on Every Mutant', desc: 'Earn every star in both Mutant Worlds.', count: (c) => [c.w7stars + c.w8stars, 40], reward: { comet: 'astral_sage_20', boost: { mult: 2, minutes: 360 } } },
     { id: 'h_nc_dragon', group: 'hard', name: 'The Old Ways: Pyraxis', desc: 'Beat Pyraxis the Dragon (World 7, level 9) with no comet beasts in your six.', count: (c) => [c.noComet['7-9'] ? 1 : 0, 1], reward: { comet: 'onyx_wyrm_11' } },

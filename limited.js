@@ -282,7 +282,7 @@ const LIMITED = (() => {
     for (const e of EVENTS) {
       const B = BEASTS[e.beast], isLive = now() >= e.start && now() <= e.end, got = won(e);
       html += `<div class="bt-system limited-head"><span class="limited-plain">${B.name}</span> <small>${got ? 'Won' : isLive ? `Until ${e.endText} · ${daysLeft(e)} days left` : 'Ended'}</small></div>
-        <div class="limited-reward"><div class="limited-pic">${svg(e.beast)}</div><div><b class="limited-plain">${B.name}</b><span>Tier ${B.tier}, earns in any meadow and battles in every world, with the Blizzard special (enemies near it frozen for three seconds).</span></div></div><div class="bt-achs">`;
+        <div class="limited-reward"><div class="limited-pic">${svg(e.beast)}</div><div><b class="limited-plain">${B.name}</b><span>Tier ${B.tier}, earns in any meadow and battles in every world, with the Blizzard special (enemies near it frozen for three seconds). You win it by finishing all ${e.challenges.length} challenges below.</span></div></div><div class="bt-achs">`;
       for (const c of e.challenges) {
         const have = Math.min(count(e, c), c.need), done = got || have >= c.need;
         html += `<div class="bt-ach ${done ? 'done' : ''}"><div class="bt-medal"><span>❄</span></div><div class="bt-ach-body"><b>${c.text}</b>${done ? '<em class="bt-ach-got">Done</em>' : `<div class="bt-bar"><i style="width:${(have / c.need) * 100}%"></i></div><em>${have.toLocaleString()}/${c.need.toLocaleString()}</em>`}</div></div>`;

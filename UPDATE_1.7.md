@@ -287,3 +287,27 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   out of the bin counts for the bin again only once the finger has left it: before, letting go of it
   without moving dropped it straight back in (for any beast, since it jumps to the finger on the bin).
 
+- **6 Dec, the achievements tidied.** Sam: "make sure the subheadings have the correct achievements in like
+  giant, comet and so on, and rewards for achievements that require other achievements to be earnt make
+  sure they state which ones". The Battle tab's heading called Giants held the bosses of Worlds 7 and 8,
+  not the giant beasts, and the Mutant Worlds' star and Old Ways achievements sat on the Comet tab. The
+  bosses are now headed "The Mutant Worlds: the bosses" in the Battle tab, with "The Mutant Worlds: stars
+  and the Old Ways" straight after them, and Worlds 10 and 11 and the Beastopedia come before Grand
+  Master, which is last. The Comet tab holds only the comet's achievements, and a new Giants tab holds the
+  Land of the Giants'. Grand Master now names the headings it needs, and says that the Mutant Worlds stars
+  and Old Ways, Worlds 10 and 11 and the Beastopedia do not count (its test is unchanged). A limited
+  beast's card says it is won by finishing all of its challenges. Four names were used twice and are
+  renamed: World 8's giants are "Eleven Giants Fallen" (boss_1 keeps Giant Slayer), every World 7 star is
+  "Stars of the Universal Mutants" (xeno_flawless keeps Untouchable), 25 Beastopedia beasts are "First
+  Pages" (foes_50 keeps Field Notes) and the whole Beastopedia is "The Whole Beastopedia" (foes_all keeps
+  Bestiary Complete). The Achievements button counted the comet's achievements but not the giants', the
+  sieges' or the Beastopedia's, so its total was short; it now matches the sheet (115 in all).
+- **6 Dec, the giants' four forms.** Sam: "like with the comet beasts, in beastopedia i should be able to
+  click on the different 4 forms of the giant beasts and see the stats for each form at that tier, make
+  sure the four versions show up in battle choose 6 menu too". A giant's Beastopedia page now has the
+  same four stage tabs as a comet beast's (Little, Young, Grown and Colossal), each at the highest tier
+  you have of that stage, or the top of the stage if you have not grown one, and the battle stats follow
+  the tab (game.js updateCometStages). A titan has one form, so it has no tabs. The choose-6 list already
+  held the four forms of each giant (the highest tier of each stage, as for comet beasts), but without
+  the stage tag that comet beasts carry, so the four looked like one beast listed four times; each now
+  carries its stage, and a titan says Titan.
