@@ -1228,7 +1228,8 @@ const ENEMY_ART = (() => {
     const d = pose.dying || 0;
     if (d > 0) {
       ctx.globalAlpha *= clamp(1 - d * 1.15, 0, 1);
-      if (P.shadow) ctx.scale(1 + d * 0.4, 1 - d * 0.7);
+      // (1.7: a World 10 tower does not tip over; it sinks into its own base, drawn by its art.)
+      if (look.still) { /* nothing */ } else if (P.shadow) ctx.scale(1 + d * 0.4, 1 - d * 0.7);
       else { ctx.rotate(d * 1.2 * (pose.seed % 2 ? 1 : -1)); ctx.translate(0, d * 6); }
     }
     if (pose.hurt > 0 && look.plan !== 'mutant') {

@@ -323,6 +323,13 @@ class ParticleSystem {
   }
 
   loop() {
+    // (1.7: nothing to draw behind a battle, where this canvas is hidden; cleared once on the way in.)
+    if (document.body.classList.contains('bt-in-battle')) {
+      if (!this._battleCleared) { this._battleCleared = true; this.particles = []; this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
+      requestAnimationFrame(() => this.loop());
+      return;
+    }
+    this._battleCleared = false;
     this.update();
     this.draw();
     requestAnimationFrame(() => this.loop());

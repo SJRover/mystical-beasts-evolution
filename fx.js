@@ -110,7 +110,7 @@ const FX = (() => {
       const rays = el('div', 'fx-rays', stage);
       const field = cosmic ? el('div', 'fx-starfield', stage) : null;
       // (1.5: on the comet, a golden premium egg shakes and cracks open instead of a crate.)
-      const crate = el('div', 'fx-crate-shake', stage); crate.innerHTML = t && t.comet && typeof COMET !== 'undefined' ? COMET.eggSvg(true, ultimate) : crateSvg(ultimate);
+      const crate = el('div', 'fx-crate-shake', stage); crate.innerHTML = t && t.comet && typeof COMET !== 'undefined' ? COMET.eggSvg(true, ultimate) : t && t.giant && t.system === 'giants' && typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.eggSvg(true, ultimate) : crateSvg(ultimate);
       try { ART.picture('beast', beastId, false, false, 360, true, true, true); } catch (e) { /* drawn later */ }
       requestAnimationFrame(() => o.classList.add('on'));
       // Move the scene to the middle of the screen while it shakes.

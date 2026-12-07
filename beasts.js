@@ -1916,6 +1916,8 @@ const BEAST_TEMPLATES = {
 function getBeastSVG(beastId, evolved = false, infected = false) {
   const template = BEAST_TEMPLATES[beastId];
   if (!template) return '';
+  // 1.7: a giant is drawn from its own artwork (giants_art.js).
+  if (template.giant && typeof GIANTS !== 'undefined') return GIANTS.svg(beastId);
   // 1.5: a limited beast is drawn from its own artwork (limited.js).
   if (template.limited && typeof LIMITED !== 'undefined') return LIMITED.svg(beastId);
   // 1.4: a Relic is stained glass (relics.js).

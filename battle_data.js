@@ -186,6 +186,8 @@ const BATTLE_DATA = (() => {
     if (LEGENDS[id]) return { ...LEGENDS[id].stats };
     const t = BEAST_TEMPLATES[id];
     if (!t) return null;
+    // (1.7: a giant's stats come from giants.js: ATK the mean of its hits, its moves on clocks of their own.)
+    if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.stats(id, prestige);
     if (t.comet && t.comet.species) return cometStats(t, prestige);
     // (1.6: a Starborn beast's stats are its own, shaped by what it is, with a point for each prestige.)
     // (Sam, 30 Nov: no prestige, and the three strongest beasts in the game, the Seraph above all.)
@@ -224,11 +226,12 @@ const BATTLE_DATA = (() => {
   }
   /** A beast's solar system ('any' for a legend, which battles in every world). */
   // (1.5: comet beasts are the comet's, and battle only in World 7.)
-  const systemOf = (id) => (LEGENDS[id] || (BEAST_TEMPLATES[id] || {}).relic ? 'any' : (BEAST_TEMPLATES[id] || {}).system === 'low_gravity' ? 'low_gravity' : (BEAST_TEMPLATES[id] || {}).system === 'comet' ? 'comet' : 'prime');
+  const systemOf = (id) => (LEGENDS[id] || (BEAST_TEMPLATES[id] || {}).relic ? 'any' : (BEAST_TEMPLATES[id] || {}).system === 'low_gravity' ? 'low_gravity' : (BEAST_TEMPLATES[id] || {}).system === 'comet' ? 'comet' : (BEAST_TEMPLATES[id] || {}).system === 'giants' ? 'giants' : 'prime');
   /** A beast's card rests this long after it is played: its tier in seconds. */
   // (1.5: a comet beast's card rests a quarter longer, to balance its strength, Sam 24 Nov.)
   const COMET_REST = 1.25;
-  const cooldownOf = (id) => { const t = T(id) || { tier: 1 }; return t.comet ? Math.round(t.tier * COMET_REST) : t.tier; };
+  // (1.7, Sam 3 Dec: a giant rests longer than any other beast, giants.js.)
+  const cooldownOf = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.cooldownOf(id); return t.comet ? Math.round(t.tier * COMET_REST) : t.tier; };
 
   /**
    * Mana (Sam, 18 Nov, like Clash Royale's elixir and Battle Cats' wallet, so the strongest cards
@@ -244,11 +247,12 @@ const BATTLE_DATA = (() => {
   // (1.5: a comet beast costs a fifth more mana, as well as resting longer, Sam 24 Nov.)
   const COMET_MANA = 1.2;
   const cometCost = (tier) => Math.round(costOfTier(tier) * COMET_MANA);
-  const costOf = (id) => { const t = T(id) || { tier: 1 }; return t.comet ? cometCost(t.tier) : costOfTier(t.tier); };
+  // (1.7, Sam 3 Dec: and costs more mana than any other.)
+  const costOf = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.costOf(id); return t.comet ? cometCost(t.tier) : costOfTier(t.tier); };
   /** A beast's stats synced down to a tier and rarity (Sync down), at prestige 0. */
   function syncStats(id, cap) {
     const t = BEAST_TEMPLATES[id];
-    if (!t) return beastStats(id, 0);
+    if (!t || t.giant) return beastStats(id, 0);
     const tier = cap.tier ? Math.min(cap.tier, t.tier) : t.tier;
     const rarity = cap.rarity && RANKS.indexOf(t.rarity) > RANKS.indexOf(cap.rarity) ? cap.rarity : t.rarity;
     const s = share(Math.max(0, tier - 1), order(id), { atk: 1, hp: 1, spd: 1, rng: 1 });
@@ -273,6 +277,7 @@ const BATTLE_DATA = (() => {
   const AREA_COMET = new Set(['onyx_wyrm', 'quasar_phoenix', 'mind_leviathan', 'singularity_dragon', 'ouroboros']);
   const areaBeast = (id) => { const t = T(id) || {}; return AREA_LOOK.test(id) || (t.system === 'low_gravity' && AREA_BODY.has((t.svgParams || {}).body)) || !!(t.comet && AREA_COMET.has(t.comet.species)); };
   function attackKind(id, prestige = 0) {
+    if ((T(id) || {}).giant) return 'giant';
     if (areaBeast(id)) return 'area';
     const s = beastStats(id, prestige);
     if (34 + 20 * Math.max(0, s.rng - 1) >= 74) return 'ranged';
@@ -383,7 +388,7 @@ const BATTLE_DATA = (() => {
     blizzard: { name: 'Blizzard', icon: '🌨', text: 'A storm of snow round it: the enemies near it are hurt and frozen for three seconds.' },
     // 1.5: the comet beasts' specials, from Tier 10 (comet.js says which has which).
     stagger: { name: 'Stagger', icon: '💫', text: 'A huge blow that knocks even a giant back up the field and stops the move it was winding up.' },
-    anchor: { name: 'Anchor', icon: '⚓', text: 'Holds a boss for six seconds, slowed, so that it cannot start a big attack.' },
+    anchor: { name: 'Anchor', icon: '⚓', text: 'Holds a boss anywhere on the field for six seconds: the attack it was winding up stops, it cannot start another, and it moves slowly.' },
     dispel: { name: 'Dispel', icon: '✨', text: 'Cancels an attack a boss is winding up, and strips the shields and war cries from enemies near it.' },
     ward: { name: 'Ward', icon: '🔰', text: 'Shields the beasts around it: the next big blow on each, within ten seconds, does a tenth of its damage.' },
     sunder: { name: 'Sunder', icon: '🗡', text: 'For ten seconds its blows go straight through armour, shields and resistances, and the first is heavy.' },
@@ -395,7 +400,8 @@ const BATTLE_DATA = (() => {
   function abilityOf(id) {
     const t = T(id);
     if (!t) return null;
-    if (t.limited) return t.ability || null;
+    // (1.7: a giant's moves are its abilities; it has no special to tap.)
+    if (t.giant || t.limited) return t.ability || null;
     // (1.5: a comet beast has its own special from Tier 10, and none before.)
     if (t.comet) return t.tier >= 10 && typeof COMET !== 'undefined' ? COMET.BY_ID[t.comet.species].special : null;
     const s = beastStats(id, 0);
@@ -413,7 +419,8 @@ const BATTLE_DATA = (() => {
    * the middle, a Tier 20 about 60 (a Tier 1 was 20 and hard to see: Sam, 17 Nov).
    */
   // (1.5: comet beasts are half as big again as any other beast of their tier, Sam 24 Nov.)
-  const beastRadius = (id) => { const t = T(id) || { tier: 1 }, r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : t.starborn ? Math.round(r * 1.3) : r; };
+  // (1.7: a giant is bigger than all of them, 92 to 115, giants.js.)
+  const beastRadius = (id) => { const t = T(id) || { tier: 1 }; if (t.giant && typeof GIANTS !== 'undefined') return GIANTS.radiusOf(id); const r = Math.min(60, 26 + 1.8 * (t.tier - 1)); return t.comet ? Math.round(r * 1.5) : t.starborn ? Math.round(r * 1.3) : r; };
 
   // ------------------------------------------------------------------ enemies
   /**
@@ -685,12 +692,25 @@ const BATTLE_DATA = (() => {
     { id: 5, system: 'low_gravity', name: 'Ring Pirates', theme: 'rings', levels: 40, base: 25, gain: 0.7, chest: { rarity: 'GODLY', tier: 12 } },
     { id: 6, system: 'low_gravity', name: 'Eclipse Court', theme: 'eclipse', levels: 40, base: 48, gain: 0.75, chest: { rarity: 'GODLY', tier: 15 } },
     // 1.5: World 7, the Universal Mutants (mutants.js): beasts of every system, twenty boss fights.
-    { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
+    // 1.6.2 (Sam, 1 Dec): its chest was The Singularity Dragon at Tier 20, far too easy a way to one of
+    // the best beasts there is (and the "Untouchable" achievement already rewards every star here). It is
+    // now a premium crate that, opened on the comet, hatches at Tier 5 or higher; the dragon is fused.
+    { id: 7, system: 'any', name: 'Universal Mutants', theme: 'mutants', levels: 20, base: 70, gain: 1.3, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 5 } } },
     // 1.5 (Sam, 24 Nov): World 8, opened by beating World 7; a struggle even for comet beasts.
-    { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } },
+    // 1.7 (Sam, 4 Dec: "world 8 and 9 shouldnt give tier 20 cosmics, too OP, world 10 chest can"): its
+    // chest was The Ouroboros at Tier 20; now a premium crate that hatches at Tier 8 or higher on the comet.
+    { id: 8, system: 'any', name: 'Apex Mutants', theme: 'abyss', levels: 20, base: 90, gain: 1.6, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 8 } } },
     // 1.6 (Sam, 29 Nov): World 9, opened by beating World 8: intelligent aliens (xeno.js), as hard or
     // harder, won by thinking: boss fights and waves.
-    { id: 9, system: 'any', name: 'Xeno Dominion', theme: 'xeno', levels: 20, base: 110, gain: 1.8, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'architect_20' } },
+    // (1.7: its chest was The Architect at Tier 20; now a premium crate hatching at Tier 10 or higher.)
+    { id: 9, system: 'any', name: 'Xeno Dominion', theme: 'xeno', levels: 20, base: 110, gain: 1.8, chest: { rarity: 'DARK_MATTER', tier: 20, premium: { cap: 20, cometMin: 10 } } },
+    // 1.7 (Sam, 3 and 4 Dec): World 10, the Celestial Shogunate (shogunate.js), opened at 250 stars: a
+    // siege of three towers, samurai aliens whose rate of attack varies, harder than World 9. Its chest
+    // is a Tier 20 Cosmic comet beast (Sam: "world 10 chest can however").
+    { id: 10, system: 'any', name: 'Celestial Shogunate', theme: 'shogunate', levels: 20, base: 130, gain: 2.0, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
+    // 1.7 (Sam, 4 Dec): World 11, the Nine Realms (asgard.js), also opened at 250 stars: a siege of
+    // Asgard by the gods of the North, harder than World 10. Its chest is The Ouroboros at Tier 20.
+    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } }, // (The Architect is Every Star-Born's: Sam, 6 Dec, no reward twice. Every Star-Born's Architect is Tier 14: Sam, 7 Dec.)
   ];
   const BOSS_EVERY = 10;
 
@@ -709,6 +729,11 @@ const BATTLE_DATA = (() => {
     // (Tier 16 and up) from level 12, Tier 20 by the end.
     // World 9: the World 8 six grown on: comet beasts ascended from the start (Tier 16), Tier 20 by
     // the end, Godly then Dark Matter.
+    // World 10: the World 9 six at its end (comet beasts at Tier 20, Dark Matter, prestige 10), Cosmic
+    // ones from level 8.
+    if (world === 10) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: 20, rarity: n < 8 ? 'DARK_MATTER' : 'COSMIC', prestige: 10 } };
+    // World 11: past World 10's end, Cosmic comet beasts from the start, prestige 12 rising to 15.
+    if (world === 11) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: 20, rarity: 'COSMIC', prestige: Math.min(15, 12 + Math.floor(n / 6)) } };
     if (world === 9) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(16 + (4 * (n - 1)) / 19)), rarity: n < 10 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(12, 6 + Math.floor(n / 3)) } };
     if (world === 8) return { tier: 20, rarity: 'DARK_MATTER', prestige: 15, comet: { tier: Math.min(20, Math.round(12 + (8 * (n - 1)) / 19)), rarity: n < 8 ? 'LEGENDARY' : n < 15 ? 'GODLY' : 'DARK_MATTER', prestige: Math.min(10, Math.floor(n / 2)) } };
     const i = (stage(world) - 1) * 40 + n;
@@ -1102,8 +1127,9 @@ const BATTLE_DATA = (() => {
     // (1.5, Sam: late rewards that matter; comet eggs join these once the comet is built.)
     { id: 'world_7', name: 'Mutation Ended', desc: 'Clear the Universal Mutants.', test: (b) => (b.w7 || 0) >= 1, reward: { income: 360, boost: { mult: 1.5, minutes: 180 }, shards: 600 } },
     { id: 'world_8', name: 'Apex Predator', desc: 'Clear the Apex Mutants.', test: (b) => (b.w8 || 0) >= 1, reward: { income: 720, boost: { mult: 2, minutes: 180 }, shards: 1500 } },
-    { id: 'apex_bosses', name: 'Giant Slayer', desc: "Beat all eleven of World 8's giants.", test: (b) => (b.apexBosses || 0) >= 11, reward: { income: 480, boost: { mult: 1.5, minutes: 240 }, shards: 900 } },
     { id: 'mutant_bosses', name: 'Monster Hunter', desc: "Beat all ten of World 7's bosses.", test: (b) => (b.mutantBosses || 0) >= 10, reward: { income: 240, boost: { mult: 1.5, minutes: 120 }, shards: 360 } },
+    // (1.7: was a second 'Giant Slayer', the name boss_1 already has.)
+    { id: 'apex_bosses', name: 'Eleven Giants Fallen', desc: "Beat all eleven of World 8's giants.", test: (b) => (b.apexBosses || 0) >= 11, reward: { income: 480, boost: { mult: 1.5, minutes: 240 }, shards: 900 } },
     // 1.6 (Sam, 29 Nov): World 9's, three of them giving a Starborn beast (starborn.js).
     { id: 'xeno_first', name: 'First Contact', desc: 'Win your first level of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 1, reward: { shards: 300, spins: 2 } },
     { id: 'xeno_10', name: 'Beachhead', desc: 'Clear 10 levels of the Xeno Dominion.', test: (b) => (b.w9clears || 0) >= 10, reward: { income: 480, boost: { mult: 2, minutes: 120 }, shards: 1000 } },
@@ -1113,10 +1139,10 @@ const BATTLE_DATA = (() => {
     { id: 'world_9', name: 'The Dominion Falls', desc: 'Clear the Xeno Dominion.', test: (b) => (b.w9 || 0) >= 1, reward: { income: 1440, boost: { mult: 2.5, minutes: 240 }, shards: 3000, starborn: 'zenith_lion' } },
     { id: 'xeno_stars', name: 'Star Charts', desc: 'Earn a star on every level of the Xeno Dominion.', test: (b) => (b.w9stars || 0) >= 20, reward: { shards: 2500, starborn: 'astraea_serpent' } },
     { id: 'xeno_pure', name: 'Old Blood', desc: 'Win every level of the Xeno Dominion without a comet beast in your six.', test: (b) => (b.w9pure || 0) >= 20, reward: { shards: 4000, starborn: 'singularity_seraph' } },
-    { id: 'all_ach', name: 'Grand Master', desc: 'Earn every other battle achievement.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
+    { id: 'all_ach', name: 'Grand Master', desc: 'Earn every achievement under Battles won, Stars, Bosses, Worlds, Feats, Foes met, Perks, the Mutant Worlds bosses and the Xeno Dominion. The Mutant Worlds stars and Old Ways, Worlds 10 and 11 and the Beastopedia do not count towards it.', test: (b) => b.achTotal > 0 && b.achDone >= b.achTotal, reward: { legend: 'paper_kirin' } },
   ];
   /** The highest tier a boss level's premium crate can hold, by world. */
-  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20 };
+  const BOSS_CRATE_CAP = { 1: 15, 2: 15, 3: 18, 4: 15, 5: 18, 6: 20, 7: 20, 8: 20, 9: 20, 10: 20, 11: 20 };
 
   /** Perks: one before a battle. */
   const PERKS = [

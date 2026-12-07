@@ -19,13 +19,14 @@ const BATTLE = (() => {
     const b = state.battle;
     for (const k of ['best', 'stars', 'seen', 'bosses', 'chests', 'ach', 'bestPrestige', 'kills', 'legends', 'played']) b[k] = b[k] || {};
     b.decks = b.decks || { prime: [], low_gravity: [] };
-    // Premium crates won in battle and not opened yet: the highest tier each can hold.
+    // Premium crates won in battle and not opened yet: the highest tier each can hold (1.6.2: or
+    // { cap, cometMin }, World 7's chest crate, which hatches at cometMin or higher on the comet).
     b.crates = b.crates || [];
     return b;
   }
   function sysPrestige(sys) {
     if (sys === state.currentSolarSystem) return state.prestigeLevel || 0;
-    const branch = sys === 'prime' ? state.primeSystem : sys === 'comet' ? state.cometSystem : state.lowGravitySystem;
+    const branch = sys === 'prime' ? state.primeSystem : sys === 'comet' ? state.cometSystem : sys === 'giants' ? state.giantsSystem : state.lowGravitySystem;
     return (branch && branch.prestigeLevel) || 0;
   }
   /** A beast has been on your field at this prestige: its battle version is at least that. */
@@ -41,21 +42,22 @@ const BATTLE = (() => {
   // kept them, or at the prestige it lived on the meadow at, if that was higher.)
   const prestigeOf = (id) => {
     const t = D.T(id) || {};
-    if (t.starborn) return 0;
+    if (t.starborn || t.titan) return 0;
     const own = B().bestPrestige[id] || 0;
-    return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : own);
+    return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : t.giant ? Math.max(own, sysPrestige('giants')) : own);
   };
   /** Folded Legends you have won: they battle in every world, Prime and Low Gravity. */
   const legendsOwned = () => D.LEGEND_LIST.map((l) => l.id).filter((id) => B().legends[id]);
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
   // (World 7: every system's beasts.)
   // (1.6, Sam 30 Nov: the Starborn, World 9's rewards, battle only in the Mutant Worlds, like comet beasts.)
-  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && (D.T(id) || {}).starborn)), ...legendsOwned()]);
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || (D.T(id) || {}).giant))), ...legendsOwned()]);
   /**
    * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
    * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.
    */
-  const stageKey = (id) => { const c = (D.T(id) || {}).comet; return c && c.species ? `${c.species}|${c.stage}` : null; };
+  // (1.7: a giant species the same way, by its four stages.)
+  const stageKey = (id) => { const c = (D.T(id) || {}).comet || (D.T(id) || {}).giant; return c && c.species ? `${c.species}|${c.stage}` : null; };
   function stageTops(ids) {
     const top = {};
     for (const id of ids) { const k = stageKey(id); if (k && (!top[k] || D.T(top[k]).tier < D.T(id).tier)) top[k] = id; }
@@ -72,8 +74,12 @@ const BATTLE = (() => {
    * Low Gravity world) opens once you have reached that system and won World 1: waiting for the
    * end of World 3 would keep most players out of it.
    */
+  /** 1.7 (Sam, 3 Dec): World 10, the Celestial Shogunate, opens at 250 stars (there are 300 in Worlds 1 to 9). */
+  const W10_STARS = 250;
+  const starCount = () => Object.keys(B().stars).length;
   const worldOpen = (w) => {
     if (w.id === 1) return true;
+    if (w.id >= 10) return starCount() >= W10_STARS; // (World 11 too: Sam, 4 Dec)
     // 1.5 (Sam, 24 Nov): World 7 opens once Worlds 1 and 4 are won in full, early, so players see
     // the fights to come; World 8 once World 7 is won (1.5.2: the comet no longer needed).
     if (w.id === 7) return [1, 4].every((k) => cleared(`${k}-${D.WORLDS[k - 1].levels}`));
@@ -83,7 +89,7 @@ const BATTLE = (() => {
     return cleared(`${w.id - 1}-${D.WORLDS[w.id - 2].levels}`);
   };
   const cometReached = () => !!(state.cometUnlocked || (typeof COMET !== 'undefined' && COMET.unlocked && COMET.unlocked()));
-  const lockText = (w) => (w.id === 7 ? 'Defeat Worlds 1 and 4 to open' : w.id === 9 ? 'Defeat World 7 to open' : w.id === 8 ? 'Defeat World 7 to open' : w.id === 4 ? 'Reach the Low Gravity system and defeat World 1 to open' : `Defeat World ${w.id - 1} to open`);
+  const lockText = (w) => (w.id >= 10 ? `Earn ${W10_STARS} stars to open (you have ${starCount()})` : w.id === 7 ? 'Defeat Worlds 1 and 4 to open' : w.id === 9 ? 'Defeat World 7 to open' : w.id === 8 ? 'Defeat World 7 to open' : w.id === 4 ? 'Reach the Low Gravity system and defeat World 1 to open' : `Defeat World ${w.id - 1} to open`);
   /** Any level you have won stays open to play again; the next one opens when you win the one before. */
   const levelOpen = (w, n) => worldOpen(w) && (n === 1 || cleared(`${w.id}-${n}`) || cleared(`${w.id}-${n - 1}`));
   function totals() {
@@ -165,7 +171,7 @@ const BATTLE = (() => {
   // Snowman's; marked evolved or not. A low comet beast in a special slot broke the deck screen.)
   const specialOwned = (id) => { const t = BEAST_TEMPLATES[id] || {}; return t.comet || t.limited ? !!D.abilityOf(id) : evolvedOwned(id); };
   /** How a beast or enemy fights, as a little label. */
-  const KIND = { single: ['⚔️', 'Single'], area: ['💥', 'Area'], ranged: ['🎯', 'Ranged'] };
+  const KIND = { single: ['⚔️', 'Single'], area: ['💥', 'Area'], ranged: ['🎯', 'Ranged'], giant: ['🗿', 'Giant'] };
   const kindChip = (k) => `<span class="bt-kindchip ${k}">${KIND[k][0]} ${KIND[k][1]}</span>`;
   function rarityColour(id) { const t = D.T(id); return (RARITIES[t.rarity] || {}).color || '#fff'; }
   function statChips(s) {
@@ -227,12 +233,14 @@ const BATTLE = (() => {
       mutants: { sky: ['#07020f', '#3a1450'], ground: ['#3a2a3a', '#120a14'] },
       abyss: { sky: ['#020008', '#2a0a3a'], ground: ['#241a2e', '#08040c'] },
       xeno: { sky: ['#01121a', '#0e4a5a'], ground: ['#1a4a48', '#062024'] },
+      shogunate: { sky: ['#0a0414', '#5a1424'], ground: ['#2a1a22', '#0c0608'] },
+      asgard: { sky: ['#030a18', '#123a4a'], ground: ['#8a9aac', '#3a4a5a'] },
     }[w.theme];
     const sky = g.createLinearGradient(0, 0, 0, 120);
     sky.addColorStop(0, LOOK.sky[0]); sky.addColorStop(1, LOOK.sky[1]);
     g.fillStyle = sky; g.fillRect(0, 0, 240, 180);
     // Stars over the dark worlds.
-    if (['shadow', 'moon', 'rings', 'eclipse', 'invasion', 'mutants', 'abyss', 'xeno'].includes(w.theme)) for (let i = 0; i < 40; i++) { g.globalAlpha = 0.3 + r() * 0.6; g.fillStyle = '#fff'; g.fillRect(r() * 240, r() * 100, 1.5, 1.5); }
+    if (['shadow', 'moon', 'rings', 'eclipse', 'invasion', 'mutants', 'abyss', 'xeno', 'shogunate', 'asgard'].includes(w.theme)) for (let i = 0; i < 40; i++) { g.globalAlpha = 0.3 + r() * 0.6; g.fillStyle = '#fff'; g.fillRect(r() * 240, r() * 100, 1.5, 1.5); }
     g.globalAlpha = 1;
     const disc = (x, y, rad, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); };
     const glowAt = (x, y, rad, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
@@ -279,6 +287,34 @@ const BATTLE = (() => {
       g.fillStyle = '#5a6470'; g.beginPath(); g.ellipse(170, 58, 26, 9, 0, Math.PI, 0); g.fill();
       for (let i = 0; i < 7; i++) disc(125 + i * 15, 66, 2.5, i % 2 ? '#7af0ff' : '#e07aff');
       g.fillStyle = 'rgba(122,240,255,0.18)'; g.beginPath(); g.moveTo(156, 72); g.lineTo(184, 72); g.lineTo(206, 130); g.lineTo(134, 130); g.fill();
+    } else if (w.theme === 'shogunate') {
+      // World 10: a great pale moon with the floating citadel black against it, a vermilion torii, petals on the wind.
+      glowAt(184, 44, 110, 'rgba(255,110,70,0.38)');
+      glowAt(184, 44, 48, 'rgba(255,232,206,0.55)'); disc(184, 44, 32, '#ffe6c8');
+      g.fillStyle = '#140a12';
+      g.beginPath(); g.moveTo(134, 96); g.lineTo(234, 96); g.lineTo(216, 108); g.lineTo(192, 116); g.lineTo(164, 112); g.lineTo(144, 104); g.closePath(); g.fill();
+      const tiers = [[96, 30], [84, 25], [74, 20], [65, 14]];
+      for (const [y, w2] of tiers) { g.fillStyle = '#140a12'; g.fillRect(184 - w2 * 0.55, y - 10, w2 * 1.1, 10); g.beginPath(); g.moveTo(184 - w2, y - 8); g.quadraticCurveTo(184, y - 15, 184 + w2, y - 8); g.lineTo(184 + w2 * 0.66, y - 13); g.lineTo(184 - w2 * 0.66, y - 13); g.closePath(); g.fill(); }
+      g.strokeStyle = '#ffd76a'; g.lineWidth = 1.2; for (const [y, w2] of tiers) { g.beginPath(); g.moveTo(184 - w2, y - 8); g.quadraticCurveTo(184, y - 15, 184 + w2, y - 8); g.stroke(); }
+      for (const x of [146, 222]) { g.fillStyle = '#140a12'; g.fillRect(x - 6, 82, 12, 14); g.beginPath(); g.moveTo(x - 11, 83); g.quadraticCurveTo(x, 77, x + 11, 83); g.lineTo(x + 7, 79); g.lineTo(x - 7, 79); g.closePath(); g.fill(); }
+      g.fillStyle = '#d0282a'; g.fillRect(22, 74, 5, 52); g.fillRect(52, 74, 5, 52); g.fillRect(21, 82, 37, 3.5);
+      g.fillStyle = '#1a0c10'; g.beginPath(); g.moveTo(14, 72); g.quadraticCurveTo(40, 76, 66, 72); g.lineTo(64, 66); g.quadraticCurveTo(40, 70, 16, 66); g.closePath(); g.fill();
+      for (let i = 0; i < 18; i++) { g.fillStyle = i % 3 ? '#ffb8c8' : '#ffe0e8'; g.beginPath(); g.ellipse(r() * 240, 14 + r() * 150, 2.4, 1.4, r() * 3, 0, Math.PI * 2); g.fill(); }
+    } else if (w.theme === 'asgard') {
+      // World 11: the aurora over snowy peaks, Valhalla's golden roof on the heights, the rainbow bridge arcing up to it.
+      for (let k = 0; k < 3; k++) {
+        const gr = g.createLinearGradient(0, 10 + k * 12, 0, 74 + k * 10); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, k === 1 ? 'rgba(170,110,255,0.34)' : 'rgba(90,255,170,0.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.beginPath(); for (let x = 0; x <= 240; x += 20) g.lineTo(x, 18 + k * 12 + Math.sin(x * 0.03 + k * 2) * 12); for (let x = 240; x >= 0; x -= 20) g.lineTo(x, 62 + k * 10 + Math.sin(x * 0.025 + k) * 10); g.closePath(); g.fill();
+      }
+      g.fillStyle = '#1a2a3c'; g.beginPath(); g.moveTo(0, 112); g.lineTo(34, 70); g.lineTo(58, 92); g.lineTo(96, 52); g.lineTo(130, 88); g.lineTo(168, 60); g.lineTo(204, 94); g.lineTo(240, 74); g.lineTo(240, 124); g.lineTo(0, 124); g.closePath(); g.fill();
+      g.fillStyle = '#e8f2ff'; for (const [px, py] of [[34, 70], [96, 52], [168, 60], [240, 74]]) { g.beginPath(); g.moveTo(px - 10, py + 12); g.lineTo(px, py); g.lineTo(px + 10, py + 12); g.lineTo(px + 4, py + 9); g.lineTo(px, py + 13); g.lineTo(px - 4, py + 9); g.closePath(); g.fill(); }
+      RAINBOW.forEach((c2, i) => { g.strokeStyle = c2; g.globalAlpha = 0.75; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-10, 150 + i * 2.6); g.quadraticCurveTo(80, 30 + i * 2.6, 168, 84 + i * 2.6); g.stroke(); });
+      g.globalAlpha = 1;
+      g.fillStyle = '#2a1a12'; g.fillRect(150, 70, 56, 18);
+      g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(144, 72); g.lineTo(178, 50); g.lineTo(212, 72); g.closePath(); g.fill();
+      g.strokeStyle = '#8a5a10'; g.lineWidth = 0.8; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(150 + i * 5.4, 70 - i * 3.6); g.lineTo(206 - i * 5.4, 70 - i * 3.6); g.stroke(); }
+      g.fillStyle = '#ffb43a'; g.fillRect(174, 78, 8, 10);
+      for (let i = 0; i < 24; i++) { g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(r() * 240, r() * 170, 0.8 + r() * 1.4, 0, Math.PI * 2); g.fill(); }
     } else if (w.theme === 'mutants') {
       // A sick green glow, a cracked moon.
       glowAt(120, 50, 120, 'rgba(160,255,90,0.3)');
@@ -321,6 +357,20 @@ const BATTLE = (() => {
       giant('overmind', 120, 118, 92, { phase: 1 });
       giant('zorvax', 54, 178, 78, {});
       giant('kragul', 190, 178, 80, {});
+    } else if (w.theme === 'shogunate') {
+      // Lantern light on the ground, then three of World 10's: the Shogun behind, Akagane and Lady Kokonoe in front.
+      for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,150,70,0.3)'; g.beginPath(); g.ellipse(26 + i * 62, 150 + (i % 2) * 14, 18, 5, 0, 0, Math.PI * 2); g.fill(); }
+      const giant = (id, x, y, h, mut) => { const e = D.ENEMIES[id]; g.save(); g.translate(x, y); ENEMY_ART.draw(g, id, { ...pose, mut: mut || {} }, ((h / 80) * 60) / e.look.size); g.restore(); };
+      giant('hoshikage', 112, 132, 84, {});
+      giant('akagane', 52, 180, 72, {});
+      giant('kokonoe', 192, 180, 72, {});
+    } else if (w.theme === 'asgard') {
+      // Snow underfoot, then three of World 11's gods: Odin behind, Thor and Freyja in front.
+      g.fillStyle = 'rgba(232,242,255,0.22)'; g.beginPath(); g.ellipse(120, 168, 130, 26, 0, 0, Math.PI * 2); g.fill();
+      const giant = (id, x, y, h, mut) => { const e = D.ENEMIES[id]; g.save(); g.translate(x, y); ENEMY_ART.draw(g, id, { ...pose, mut: mut || {} }, ((h / 80) * 60) / e.look.size); g.restore(); };
+      giant('odin', 112, 132, 84, {});
+      giant('thor', 52, 180, 72, {});
+      giant('freyja', 192, 180, 72, {});
     } else {
       if (boss) put(boss.id, 124, 150, 78 / Math.max(1, boss.look.size || 1) * 1.15);
       if (front[1]) put(front[3] ? front[3].id : front[1].id, 62, 170, 62);
@@ -354,7 +404,7 @@ const BATTLE = (() => {
         <div class="bt-world-art" style="background-image:url(${worldArt(w)})"></div>
         <div class="bt-world-body">
           <div class="bt-world-name">World ${w.id}: ${w.name}</div>
-          <div class="bt-world-meta">${open ? `${done >= w.levels ? 'All won' : `Level ${Math.min(w.levels, done + 1)} of ${w.levels}`} · <span class="${w.system === 'low_gravity' ? 'bt-lgstar' : w.system === 'any' ? 'bt-bluestar' : 'bt-gold'}">★ ${stars}/${w.levels}</span>` : lockText(w)}</div>
+          <div class="bt-world-meta">${open ? `${done >= w.levels ? 'All won' : `Level ${Math.min(w.levels, done + 1)} of ${w.levels}`} · <span class="${w.system === 'low_gravity' ? 'bt-lgstar' : w.id === 11 ? 'bt-asgardstar' : w.id === 10 ? 'bt-shogunstar' : w.system === 'any' ? 'bt-bluestar' : 'bt-gold'}">★ ${stars}/${w.levels}</span>` : lockText(w)}</div>
           <div class="bt-bar"><i style="width:${(done / w.levels) * 100}%"></i></div>
         </div>
         <div class="bt-world-go">${open ? '▶' : '🔒'}</div>
@@ -379,7 +429,7 @@ const BATTLE = (() => {
       ${mutantWorlds ? `<div class="bt-system mutants">The Mutant Worlds</div>${mutantWorlds}` : ''}
       <div class="bt-row">
         <button class="bt-btn" id="bt-open-legends">Folded Legends <small>${legendsOwned().length}/${D.LEGEND_LIST.length}</small></button>
-        <button class="bt-btn" id="bt-open-ach">Achievements <small>${Object.keys(b.ach).length + Object.keys(b.mach || {}).length + Object.keys(b.cach || {}).length}/${D.ACHIEVEMENTS.length + MERGE_ACH.length + (typeof COMET !== 'undefined' ? COMET.ACH.length : 0)}</small></button>
+        <button class="bt-btn" id="bt-open-ach">Achievements <small>${Object.keys(b.ach).length + Object.keys(b.mach || {}).length + Object.keys(b.cach || {}).length}/${D.ACHIEVEMENTS.length + MERGE_ACH.length + (typeof COMET !== 'undefined' ? extraAch().length : 0)}</small></button>
       </div>
       <div class="bt-row">
         <button class="bt-btn" id="bt-open-wiki">Foe Wiki <small>${t.seen}/${D.ENEMY_LIST.length}</small></button>
@@ -387,7 +437,7 @@ const BATTLE = (() => {
       </div>`;
     sec.querySelectorAll('.bt-world[data-world]').forEach((btn) => btn.addEventListener('click', () => {
       const w = D.WORLDS[Number(btn.dataset.world) - 1];
-      if (!worldOpen(w)) { showWarning('World locked', w.id === 9 ? 'Defeat World 7 in full first. World 9 is a war of wits: snipers, shields, mirrors, and minds that turn your own beasts against you. Bring a mix of elements, heavy hitters and shooters.' : w.id === 8 ? 'Defeat World 7 in full first. World 8 is harder still: bring comet beasts, and ascended ones (Tier 16 and up) for its last levels.' : w.id === 7 ? 'Defeat Worlds 1 and 4 in full first. World 7 shows the fights to come: its giants are the hardest yet, so expect to need your strongest beasts from both solar systems, and later the comet.' : w.id === 4 ? 'Defeat World 1 and reach the Low Gravity system first.' : `Defeat World ${w.id - 1} first.`); return; }
+      if (!worldOpen(w)) { showWarning('World locked', w.id === 11 ? `Earn ${W10_STARS} stars in Worlds 1 to 9 first (you have ${starCount()}). World 11 is a siege of Asgard: bring down a stave hall to open Valhalla, then bring Valhalla down, while the gods of the north and their warriors march on your coins. It is harder than World 10, so bring your strongest comet beasts.` : w.id === 10 ? `Earn ${W10_STARS} stars in Worlds 1 to 9 first (you have ${starCount()}). World 10 is a siege: bring down a gate tower to open the keep, then bring down the keep, while its warriors march on your coins. Every warrior strikes to a rhythm of its own, so watch how fast each one hits.` : w.id === 9 ? 'Defeat World 7 in full first. World 9 is a war of wits: snipers, shields, mirrors, and minds that turn your own beasts against you. Bring a mix of elements, heavy hitters and shooters.' : w.id === 8 ? 'Defeat World 7 in full first. World 8 is harder still: bring comet beasts, and ascended ones (Tier 16 and up) for its last levels.' : w.id === 7 ? 'Defeat Worlds 1 and 4 in full first. World 7 shows the fights to come: its giants are the hardest yet, so expect to need your strongest beasts from both solar systems, and later the comet.' : w.id === 4 ? 'Defeat World 1 and reach the Low Gravity system first.' : `Defeat World ${w.id - 1} first.`); return; }
       click();
       openWorld(w);
     }));
@@ -423,6 +473,8 @@ const BATTLE = (() => {
     const sh = sheet(`World ${w.id}: ${w.name}`);
     if (w.system === 'low_gravity') sh.el.classList.add('lg');
     if (w.id >= 7) sh.el.classList.add('mutants');
+    if (w.id === 10) sh.el.classList.add('shogunate');
+    if (w.id === 11) sh.el.classList.add('asgard');
     const draw = () => {
       const b = B();
       let stars = 0;
@@ -450,7 +502,7 @@ const BATTLE = (() => {
         </button>`;
       }
       sh.body.innerHTML = `
-        <div class="bt-chest ${b.chests[w.id] ? 'done' : ''}"><svg class="bt-chest-icon" viewBox="0 0 48 42"><path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b8762a" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="18" width="40" height="20" rx="2" fill="#8a5420" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="16" width="40" height="5" fill="#ffd43b" stroke="#8a5a00" stroke-width="1.5"/><rect x="11" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="32" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="19" y="17" width="10" height="11" rx="2" fill="#ffe680" stroke="#8a5a00" stroke-width="1.5"/><circle cx="24" cy="21.5" r="1.8" fill="#3a2400"/><path d="M14 4 Q24 -3 34 4" fill="none" stroke="#fff6c8" stroke-width="1.5" opacity="0.6"/></svg><div><b>World chest</b><span>${w.chest.comet ? `Earn every star in this world for ${BEAST_TEMPLATES[w.chest.comet].name}, a Tier 20 Cosmic comet beast.` : `Earn every star in this world for a ${RARITIES[w.chest.rarity].name} or better, Tier ${w.chest.tier} or higher.`}</span></div><em>${chest}</em></div>
+        <div class="bt-chest ${b.chests[w.id] ? 'done' : ''}"><svg class="bt-chest-icon" viewBox="0 0 48 42"><path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b8762a" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="18" width="40" height="20" rx="2" fill="#8a5420" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="16" width="40" height="5" fill="#ffd43b" stroke="#8a5a00" stroke-width="1.5"/><rect x="11" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="32" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="19" y="17" width="10" height="11" rx="2" fill="#ffe680" stroke="#8a5a00" stroke-width="1.5"/><circle cx="24" cy="21.5" r="1.8" fill="#3a2400"/><path d="M14 4 Q24 -3 34 4" fill="none" stroke="#fff6c8" stroke-width="1.5" opacity="0.6"/></svg><div><b>World chest</b><span>${w.chest.premium ? `Earn every star in this world for a premium crate. Opened on the comet, it hatches a comet beast of Tier ${w.chest.premium.cometMin} or higher.` : w.chest.comet ? `Earn every star in this world for ${BEAST_TEMPLATES[w.chest.comet].name}, a Tier ${BEAST_TEMPLATES[w.chest.comet].tier} ${RARITIES[BEAST_TEMPLATES[w.chest.comet].rarity].name} comet beast.` : `Earn every star in this world for a ${RARITIES[w.chest.rarity].name} or better, Tier ${w.chest.tier} or higher.`}</span></div><em>${chest}</em></div>
         <div class="bt-levels">${tiles}</div>`;
       fillStills(sh.body);
       sh.body.querySelectorAll('.bt-level').forEach((btn) => btn.addEventListener('click', () => {
@@ -538,6 +590,11 @@ const BATTLE = (() => {
     // (1.5, Sam 24 Nov: pick by how they attack too: up close, from range, or on an area.)
     if (!sort.kind) sort.kind = 'all';
     if (!sort.elem) sort.elem = 'all';
+    // (1.7, Sam 3 Dec: the giants have filters of their own, by rarity and by attack; where you have
+    // none, as in Worlds 1 to 6, those filters go back to all.)
+    const giantsHere = mine.some((id) => (D.T(id) || {}).giant);
+    if (!giantsHere && sort.rarity === 'giants') sort.rarity = 'all';
+    if (!giantsHere && sort.kind === 'giant') sort.kind = 'all';
     // (The elements this level's giants are weak to, for the filter: Sam, 25 Nov.)
     const weakHere = new Set(typeof MUTANTS !== 'undefined' ? (level.bossIds || []).flatMap((bid) => Object.keys((MUTANTS.BOSSES[bid] || {}).weak || {})) : []);
     const kindOf = (id) => { const k = D.attackKind(id, prestigeOf(id)); return k === 'single' ? 'melee' : k; };
@@ -546,6 +603,8 @@ const BATTLE = (() => {
     const sh = sheet(level.boss ? `${n}. ${known || level.waves ? level.name : kindWord}` : `${w.name} ${n}`, level.boss ? (known || level.waves ? kindWord : 'Who is it? Play to find out') : D.PATTERNS[level.pattern].name);
     if (sys === 'low_gravity') sh.el.classList.add('lg');
     if (w.id >= 7) sh.el.classList.add('mutants');
+    if (w.id === 10) sh.el.classList.add('shogunate');
+    if (w.id === 11) sh.el.classList.add('asgard');
     let io = null;
     const draw = () => {
       const played = !!b.played[level.id] || cleared(level.id);
@@ -564,7 +623,7 @@ const BATTLE = (() => {
         const sp = hasSpecial(id, i);
         return `<button class="bt-slot${abil} ${t.legend ? 'legend' : ''} ${sp ? 'evo' : ''}" data-id="${id}" data-slot="${i}" style="--rc:${rarityColour(id)}"><img data-pic="${id}" ${evolvedOwned(id) ? 'data-evo="1"' : ''} alt=""><b>T${synced() && cap.tier ? Math.min(t.tier, cap.tier) : t.tier}</b>${sp ? `<em>${(D.ABILITIES[D.abilityOf(id)] || {}).icon || '✦'}</em>` : ''}${prestigeOf(id) && !synced() ? `<i>P${prestigeOf(id)}</i>` : ''}</button>`;
       }).join('');
-      let pool = mine.filter((id) => (sort.rarity === 'all' || (sort.rarity === 'comet' ? !!D.T(id).comet : D.T(id).rarity === sort.rarity)) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
+      let pool = mine.filter((id) => (sort.rarity === 'all' || (sort.rarity === 'comet' ? !!D.T(id).comet : sort.rarity === 'giants' ? !!D.T(id).giant : D.T(id).rarity === sort.rarity)) && (sort.kind === 'all' || kindOf(id) === sort.kind) && (sort.elem === 'all' || (sort.elem === 'weak' ? weakHere.has(D.T(id).element) : D.T(id).element === sort.elem)));
       pool.sort((a, c) => (sortValue(a, sort.key) - sortValue(c, sort.key)) * sort.dir);
       pool = [...pool.filter((id) => ok(id)), ...pool.filter((id) => !ok(id))];
       const list = pool.map((id) => {
@@ -577,9 +636,9 @@ const BATTLE = (() => {
         const ab = specialOwned(id) ? D.ABILITIES[D.abilityOf(id)] : null;
         return `<button class="bt-pick ${inDeck ? 'in' : ''} ${allowed ? '' : 'barred'} ${t.legend ? 'legend' : ''}" data-id="${id}">
           <img data-pic="${id}" alt="">
-          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : ''}</div>
+          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : t.giant && typeof GIANTS !== 'undefined' ? ` <i class="bt-prest stage">${t.giant.titan ? 'Titan' : GIANTS.STAGE_WORD[t.giant.stage]}</i>` : ''}</div>
           <div class="bt-pick-meta"><span style="color:${rarityColour(id)}">Tier ${t.tier} ${RARITIES[t.rarity].name}</span>${sy ? ` <b class="bt-synced">⇩ T${tierNow}</b>` : ''} · 💧${sy ? D.costOfTier(tierNow) : D.costOf(id)} · ${sy ? tierNow : D.cooldownOf(id)}s${allowed ? '' : ' · <b class="bt-no">not allowed here</b>'}</div>
-          <div class="bt-stats">${statChips(s)}${kindChip(sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
+          <div class="bt-stats">${statChips(s)}${kindChip(t.giant ? 'giant' : sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
           ${ab ? `<span class="bt-evo-chip">✦ Evolved: ${ab.icon} ${ab.name} <small>in a left slot</small></span>` : ''}</div>
           <div class="bt-pick-tick">${allowed ? (inDeck ? '✓' : '+') : '✕'}</div>
         </button>`;
@@ -612,9 +671,9 @@ const BATTLE = (() => {
         </div>
         <div class="bt-sortbar">
           <div class="bt-sorts">${SORTS.map(([k, name]) => `<button class="bt-sort ${sort.key === k ? 'on' : ''}" data-k="${k}">${name}</button>`).join('')}<button class="bt-sort dir" data-dir="1">${sort.dir < 0 ? '↓ High' : '↑ Low'}</button></div>
-          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...PICK_RANK.filter((r) => RARITIES[r] && (RANK.includes(r) || mine.some((id) => D.T(id).rarity === r)))].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}${mine.some((id) => D.T(id).comet) ? `<option value="comet" ${sort.rarity === 'comet' ? 'selected' : ''}>☄ Comet beasts</option>` : ''}</select>
+          <select class="bt-rarity-filter" aria-label="Rarity">${['all', ...PICK_RANK.filter((r) => RARITIES[r] && (RANK.includes(r) || mine.some((id) => D.T(id).rarity === r)))].map((r) => `<option value="${r}" ${sort.rarity === r ? 'selected' : ''}>${r === 'all' ? 'All rarities' : RARITIES[r].name}</option>`).join('')}${mine.some((id) => D.T(id).comet) ? `<option value="comet" ${sort.rarity === 'comet' ? 'selected' : ''}>☄ Comet beasts</option>` : ''}${giantsHere ? `<option value="giants" ${sort.rarity === 'giants' ? 'selected' : ''}>🗿 Giants</option>` : ''}</select>
           <select class="bt-rarity-filter bt-elem-filter" aria-label="Element">${[['all', 'All elements'], ...(weakHere.size ? [['weak', '★ Weak spots here']] : []), ...Object.keys(ELEMENTS).map((k) => [k, `${ELEMENT_ICON[k] || ''} ${ELEMENTS[k].name}${weakHere.has(k) ? ' ★ weak spot' : ''}`])].map(([k, name]) => `<option value="${k}" ${sort.elem === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
-          <select class="bt-rarity-filter bt-kind-filter" aria-label="Attack">${[['all', 'All attacks'], ['melee', 'Melee'], ['ranged', 'Ranged'], ['area', 'Area']].map(([k, name]) => `<option value="${k}" ${sort.kind === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
+          <select class="bt-rarity-filter bt-kind-filter" aria-label="Attack">${[['all', 'All attacks'], ['melee', 'Melee'], ['ranged', 'Ranged'], ['area', 'Area'], ...(giantsHere ? [['giant', '🗿 Giant moves']] : [])].map(([k, name]) => `<option value="${k}" ${sort.kind === k ? 'selected' : ''}>${name}</option>`).join('')}</select>
         </div>
         <div class="bt-picks">${list || '<div class="bt-dim">No beasts match.</div>'}</div>
         <div class="bt-go-bar"><button class="bt-go" ${deck.length ? '' : 'disabled'}>Battle!</button></div>`;
@@ -736,7 +795,7 @@ const BATTLE = (() => {
     // Played once (won, lost or left), a level shows who is in it.
     B().played[level.id] = true;
     const rule = level.rule ? ` · ${D.RULES[level.rule.kind].name}` : '';
-    const screen = el(`<div id="battle-screen" class="${D.WORLDS[level.world - 1].system === 'low_gravity' ? 'lg' : level.world >= 7 ? `mutants${level.world >= 9 ? ' xeno' : level.world >= 8 ? ' abyss' : ''}` : ''}">
+    const screen = el(`<div id="battle-screen" class="${D.WORLDS[level.world - 1].system === 'low_gravity' ? 'lg' : level.world >= 7 ? `mutants${level.world >= 11 ? ' asgard' : level.world >= 10 ? ' shogunate' : level.world >= 9 ? ' xeno' : level.world >= 8 ? ' abyss' : ''}` : ''}">
       <canvas id="bt-canvas"></canvas>
       <div class="bt-hud">
         <button class="bt-hud-btn" id="bt-pause" aria-label="Pause">❚❚</button>
@@ -749,7 +808,7 @@ const BATTLE = (() => {
       <div class="bt-deck">
         <div class="bt-deck-info"><span id="bt-count">0/10 on the field</span><span id="bt-star"></span></div>
         <div class="bt-mana"><div class="bt-mana-fill" id="bt-mana-fill"></div><span id="bt-mana-n">💧 0</span></div>
-        <div class="bt-cards">${battle.cards.map((c, i) => `<div class="bt-cardcell ${c.evolved ? 'evo' : ''}"><button class="bt-cardbtn" data-i="${i}" style="--rc:${rarityColour(c.id)}"><img alt=""><b>T${c.sync && c.sync.tier ? Math.min(D.T(c.id).tier, c.sync.tier) : D.T(c.id).tier}</b><i class="bt-cost">${c.cost}</i><i class="bt-kind">${KIND[D.attackKind(c.id, c.prestige)][0]}</i>${c.evolved ? `<span class="bt-special" title="${D.ABILITIES[c.ability].name}">✦ ${D.ABILITIES[c.ability].icon}</span>` : ''}<div class="bt-cd"></div><span class="bt-cd-n"></span></button><div class="bt-cs">${miniStats(c.stats)}</div></div>`).join('')}</div>
+        <div class="bt-cards">${battle.cards.map((c, i) => `<div class="bt-cardcell ${c.evolved ? 'evo' : ''}"><button class="bt-cardbtn ${(D.T(c.id) || {}).giant ? 'giant' : ''}" data-i="${i}" style="--rc:${rarityColour(c.id)}"><img alt=""><b>T${c.sync && c.sync.tier ? Math.min(D.T(c.id).tier, c.sync.tier) : D.T(c.id).tier}</b><i class="bt-cost">${c.cost}</i><i class="bt-kind">${KIND[D.attackKind(c.id, c.prestige)][0]}</i>${c.evolved ? `<span class="bt-special" title="${D.ABILITIES[c.ability].name}">✦ ${D.ABILITIES[c.ability].icon}</span>` : ''}<div class="bt-cd"></div><span class="bt-cd-n"></span></button><div class="bt-cs">${miniStats(c.stats)}</div></div>`).join('')}</div>
       </div>
     </div>`);
     document.body.appendChild(screen);
@@ -771,7 +830,7 @@ const BATTLE = (() => {
     cards.forEach((c, i) => beastPic(c.id, 128, evolvedOwned(c.id)).then((u) => { run && (run.cardEls[i].querySelector('img').src = u); }));
     Promise.all(cards.map((c) => beastPic(c.id, 256, evolvedOwned(c.id)).then((u) => loadSprite(evolvedOwned(c.id) ? c.id + '*' : c.id, u)))).then(() => { if (run) { run.ready = true; sfx('count'); } });
     bindBattleInput();
-    if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.music(level.boss, level.n, D.WORLDS[level.world - 1].system, level.world);
+    if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.music(level.boss || !!(level.bossIds && level.bossIds.length), level.n, D.WORLDS[level.world - 1].system, level.world);
     window.addEventListener('resize', resize);
     requestAnimationFrame(frame);
   }
@@ -969,6 +1028,15 @@ const BATTLE = (() => {
     if (!run) return;
     const dt = Math.min(0.1, (now - run.last) / 1000);
     run.last = now;
+    // (1.7, Sam 7 Dec: lag in Worlds 10 and 11 on a phone. Under about 40 frames a second for two
+    // seconds running, the canvas drops a quarter of its sharpness, never below 1.25, never back up.)
+    if (!run.paused && run.ready && dt > 0) {
+      run.fpsT = (run.fpsT || 0) + dt; run.fpsN = (run.fpsN || 0) + 1;
+      if (run.fpsT >= 2) {
+        if (run.fpsN / run.fpsT < 40 && run.dpr > 1.25 && !document.hidden) { run.dpr = Math.max(1.25, run.dpr - 0.25); resize(); }
+        run.fpsT = 0; run.fpsN = 0;
+      }
+    }
     if (!run.paused && run.ready) {
       if (run.countdown > 0) {
         const before = Math.ceil(run.countdown);
@@ -1084,6 +1152,7 @@ const BATTLE = (() => {
     if (a === 'eventhorizon' && ev.from) { const c = ev.from; ring(c.x, c.y, 260, '#b06aff'); ring(c.x, c.y, 140, '#2a0a4a'); ring(c.x, c.y, 60, '#ffd8a0'); burst(c.x, c.y, '#b06aff', 40, 360, 'wisp'); burst(c.x, c.y, '#ffffff', 20, 200, 'star'); run.shake = Math.max(run.shake, 16); }
     if (a === 'leap' && ev.from) { burst(ev.from.x, ev.from.y, '#d8c8a8', 10, 120, 'smoke'); ring(u.x, u.y, 140, col); burst(u.x, u.y, '#d8c8a8', 16, 200, 'smoke'); }
     if (a === 'dash') burst(u.x, u.y, '#ffffff', 14, 160, 'smoke');
+    if (a === 'anchor') for (const o of ev.targets) { (run.chains = run.chains || []).push({ pts: [{ x: u.x, y: u.y - u.r }, { x: o.x, y: o.y - o.r }], until: run.battle.time + 1.2, col: '200,168,255' }); burst(o.x, o.y - o.r, '#c8a8ff', 14, 160, 'spark'); }
   }
   /** A big call-out over the field; one near another still showing goes above it. */
   function bigText(x, y, s, col, life = 1.6) {
@@ -1134,11 +1203,24 @@ const BATTLE = (() => {
     }
     if (u.shieldUntil > now) { ctx.globalAlpha = 0.28 + 0.08 * Math.sin(t * 6); ctx.fillStyle = '#9ad8ff'; ctx.beginPath(); ctx.ellipse(x, y - R * 1.2, R * 1.5, R * 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 0.8; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = Math.max(1.5, 2.5 * z); ctx.stroke(); ctx.globalAlpha = 1; }
     if (u.buffUntil > now) { ctx.globalAlpha = 0.35; ctx.drawImage(ENEMY_ART.glowSprite('#ff6a5a'), x - R * 1.5, y - R * 2.6, R * 3, R * 3); ctx.globalAlpha = 1; }
-    if (u.slowUntil > now) { ctx.globalAlpha = 0.6; ctx.drawImage(ENEMY_ART.glowSprite('#7ab8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#bfe8ff'; ctx.font = `800 ${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('❄', x - R * 0.9, y - R * 2.3); ctx.globalAlpha = 1; }
+    if (u.anchorUntil > now) { ctx.globalAlpha = 0.5; ctx.drawImage(ENEMY_ART.glowSprite('#c8a8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#e8d8ff'; ctx.font = `800 ${Math.max(12, 18 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('⚓', x - R * 0.9, y - R * 2.3 + Math.sin(t * 3) * 2); ctx.globalAlpha = 1; }
+    else if (u.slowUntil > now) { ctx.globalAlpha = 0.6; ctx.drawImage(ENEMY_ART.glowSprite('#7ab8ff'), x - R * 1.3, y - R * 2.4, R * 2.6, R * 2.6); ctx.globalAlpha = 0.95; ctx.fillStyle = '#bfe8ff'; ctx.font = `800 ${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('❄', x - R * 0.9, y - R * 2.3); ctx.globalAlpha = 1; }
     if (u.trait === 'aura') { ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 3); ctx.strokeStyle = '#8ad8ff'; ctx.lineWidth = Math.max(1, 2 * z); ctx.beginPath(); ctx.ellipse(x, y, 180 * z, 180 * z * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
     // World 7: burning (flames licking up) and poisoned (green bubbles).
     if (u.burnUntil > now) { for (let i = 0; i < 3; i++) { const fx = x + (i - 1) * R * 0.5, k = (t * 3 + i * 0.37) % 1; ctx.globalAlpha = 0.85 * (1 - k); ctx.fillStyle = i % 2 ? '#ffb43a' : '#ff6a1a'; ctx.beginPath(); ctx.ellipse(fx, y - R * (0.6 + k * 1.4), R * 0.16 * (1 - k * 0.5), R * 0.3 * (1 - k * 0.4), 0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
     if (u.poisonUntil > now) { for (let i = 0; i < 3; i++) { const k = (t * 1.2 + i / 3) % 1; ctx.globalAlpha = 0.8 * (1 - k); ctx.strokeStyle = '#9dff4a'; ctx.lineWidth = Math.max(1, 2 * z); ctx.beginPath(); ctx.arc(x + Math.sin(t * 3 + i * 2) * R * 0.6, y - R * (1 + k * 1.6), Math.max(2, R * 0.12), 0, Math.PI * 2); ctx.stroke(); } ctx.globalAlpha = 1; }
+    // 1.7, World 10: bleeding from a steel cut (red drops), and sealed by a talisman (striking at half speed).
+    if (u.bleedUntil > now) { for (let i = 0; i < 2; i++) { const k = (t * 1.6 + i * 0.5) % 1; ctx.globalAlpha = 0.9 * (1 - k); ctx.fillStyle = '#d0102a'; ctx.beginPath(); ctx.ellipse(x + (i ? 0.4 : -0.3) * R, y - R * (1.4 - k * 1.2), Math.max(1.5, R * 0.08), Math.max(2.2, R * 0.13), 0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+    if (u.sealUntil > now) { ctx.save(); ctx.translate(x + R * 0.7, y - R * 2.1 + Math.sin(t * 4) * 2); ctx.rotate(0.2 + Math.sin(t * 3) * 0.1); const w = Math.max(6, R * 0.32), h = w * 2; ctx.fillStyle = '#f4ecd8'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = '#d0203a'; ctx.fillRect(-w * 0.3, -h * 0.3, w * 0.6, h * 0.45); ctx.strokeStyle = 'rgba(40,10,20,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.restore(); }
+    // 1.7, World 11: doomed by seiðr (a violet glow and an orb), marked by the ravens (an eye), and a fate
+    // woven by a Norn (a gold thread back to her, and a ring closing in on the moment it falls).
+    if (u.doomUntil > now) { ctx.globalAlpha = 0.4 + 0.1 * Math.sin(t * 5); ctx.drawImage(ENEMY_ART.glowSprite('#c07aff'), x - R * 1.5, y - R * 2.7, R * 3, R * 3); ctx.globalAlpha = 0.95; ctx.font = `${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🔮', x - R * 0.9, y - R * 2.2 + Math.sin(t * 4) * 2); ctx.globalAlpha = 1; }
+    if (u.omenUntil > now) { ctx.globalAlpha = 0.9; ctx.font = `${Math.max(10, 15 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('👁', x + R * 0.9, y - R * 2.4 + Math.sin(t * 3) * 2); ctx.globalAlpha = 1; }
+    if (u.fateBy && u.fateAt > now) {
+      const by = run.battle.units.find((o) => o.uid === u.fateBy), left = Math.max(0, Math.min(1, (u.fateAt - now) / 6));
+      if (by && by.state !== 'dying' && by.hp > 0) { const bx = sx(by.x), byy = sy(by.y - by.r * 1.6); ctx.strokeStyle = `rgba(255,210,74,${0.35 + 0.25 * Math.sin(t * 6)})`; ctx.lineWidth = Math.max(1, 2 * z); ctx.beginPath(); ctx.moveTo(bx, byy); ctx.quadraticCurveTo((bx + x) / 2, Math.min(byy, y) - 60 * z, x, y - R * 1.6); ctx.stroke(); }
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = Math.max(1.5, 3 * z); ctx.beginPath(); ctx.ellipse(x, y, R * (0.9 + left * 1.2), R * (0.32 + left * 0.42), 0, 0, Math.PI * 2); ctx.stroke();
+    }
     // 1.6, World 9: a beast under mind control (violet swirls), and one frozen in time.
     if (u.charmedUntil > now) {
       ctx.globalAlpha = 0.35; ctx.drawImage(ENEMY_ART.glowSprite('#e07aff'), x - R * 1.6, y - R * 2.8, R * 3.2, R * 3.2);
@@ -1166,7 +1248,9 @@ const BATTLE = (() => {
   // ------------------------------------------------------------------ World 7 (1.5): the giants on screen
   const MOVE_WORD = { drop: 'Drop pods', command: 'Orders', mindcontrol: 'Mind control', rewind: 'Rewind', stasis: 'Time stop', build: 'Build', grid: 'Laser grid', dome: 'Barrier dome', overload: 'Overload', vanish: 'Vanish', shockwave: 'Shockwave', meteor: 'Meteors', pull: 'Gravity well', sweep: 'Laser sweep', spikes: 'Spikes', burrow: 'Burrow', drain: 'Drain', grab: 'Grab', scream: 'Scream', harden: 'Harden', eggs: 'Eggs', rift: 'Rift', chain: 'Chain lightning', orbit: 'Orbs', raise: 'Raise the fallen', mark: 'Mark of doom', stampede: 'Stampede', throw: 'Goblin throw', leap: 'Leap', slam: 'Slam', swarm: 'Swarm', sting: 'Stings', lane: 'Frost lane', boulder: 'Ice boulder', tail: 'Tail swipe', brood: 'Hatchlings', charge: 'Lunge', mirror: 'Mirror', clones: 'Glass doubles', beam: 'Beam', gas: 'Poison clouds', breath: 'Fire breath', gust: 'Wing gust', roar: 'Roar', steps: 'Footsteps', blink: 'Blink' };
   const MOVE_SFX = { drop: 'm_warn', command: 'm_roar', mindcontrol: 'm_mirror', rewind: 'm_mirror', stasis: 'm_charge', build: 'm_clang', grid: 'm_charge', dome: 'm_clang', overload: 'm_charge', vanish: 'm_blink', shockwave: 'm_warn', meteor: 'm_warn', pull: 'm_charge', sweep: 'm_charge', spikes: 'm_hiss', burrow: 'm_roar', drain: 'm_mirror', grab: 'm_hiss', scream: 'm_roar', harden: 'm_clang', eggs: 'm_hiss', rift: 'm_blink', chain: 'm_charge', orbit: 'm_mirror', raise: 'm_revive', mark: 'm_warn', stampede: 'm_roar', throw: 'm_throw', leap: 'm_roar', slam: 'm_warn', breath: 'm_inhale', tail: 'm_hiss', swarm: 'm_buzz', sting: 'm_buzz', lane: 'm_freeze', boulder: 'm_warn', brood: 'm_hiss', charge: 'm_roar', mirror: 'm_mirror', clones: 'm_mirror', blink: 'm_blink', beam: 'm_charge', gas: 'm_gas', gust: 'm_warn', roar: 'm_roar' };
-  const TYPE_RGB = { plasma: '122,240,255', psychic: '224,122,255', fire: '255,122,42', frost: '154,232,255', poison: '157,255,74', crush: '255,176,90', shock: '255,242,122', acid: '200,255,42', void: '176,106,255', sonic: '255,138,216', gravity: '138,154,255' };
+  /** 1.7, World 11: the Bifröst's bands. */
+  const RAINBOW = ['#ff4a4a', '#ffa83a', '#ffe85a', '#5aff7a', '#5ab8ff', '#a86aff'];
+  const TYPE_RGB = { plasma: '122,240,255', psychic: '224,122,255', fire: '255,122,42', frost: '154,232,255', poison: '157,255,74', crush: '255,176,90', shock: '255,242,122', acid: '200,255,42', void: '176,106,255', sonic: '255,138,216', gravity: '138,154,255', steel: '232,238,248', spirit: '255,90,122', seidr: '192,122,255' };
   /** A boss's move as it starts and lands, its phases, rage, a stun that stops it. */
   function mutantFx(ev) {
     const u = ev.unit;
@@ -1214,7 +1298,7 @@ const BATTLE = (() => {
         break;
       }
       case 'throw': (run.throws = run.throws || []).push({ from: ev.from, to: ev.to, start: run.battle.time, dur: ev.dur, peon: ev.peon, spin: Math.random() * 6 }); break;
-      case 'beam': (run.beams = run.beams || []).push({ x: u.x, y: u.y - u.r * 1.4, a: ev.a, len: ev.len, w: ev.w, until: run.battle.time + 0.45, col: (TY[ev.mtype] || {}).col || '#fff27a' }); sfx('m_beam'); run.shake = Math.max(run.shake, 8); break;
+      case 'beam': (run.beams = run.beams || []).push({ x: u.x, y: u.y - u.r * 1.4, a: ev.a, len: ev.len, w: ev.w, until: run.battle.time + 0.45, col: ev.mtype === 'gungnir' ? '#ffd24a' : (TY[ev.mtype] || {}).col || '#fff27a', rainbow: ev.mtype === 'bifrost' }); sfx('m_beam'); run.shake = Math.max(run.shake, 8); break;
       case 'phase':
         run.banner = { text: ev.text, t: 2.4, max: 2.4, champ: true }; sfx('m_phase'); run.shake = Math.max(run.shake, 12); ring(u.x, u.y, u.r * 3, '#ff6a3c');
         if (ev.burst) { ring(u.x, u.y, ev.burst.r, '#9dff4a'); burst(u.x, u.y - u.r, '#9dff4a', 30, 300, 'wisp'); }
@@ -1243,6 +1327,46 @@ const BATTLE = (() => {
       case 'rewound': ring(u.x, u.y, u.r * 2.6, '#ffe08a'); burst(u.x, u.y - u.r, '#ffe08a', 26, 260, 'star'); bigText(u.x, u.y - u.r * 3, '⏪ Time rewound!', '#ffe08a', 1.5); sfx('m_revive'); break;
       case 'command': ring(u.x, u.y, 300, '#9ae8ff'); ring(u.x, u.y, 180, '#9ae8ff'); sfx('m_roar'); break;
       case 'shards': for (const o of ev.targets) run.shots.push({ x: u.x, y: u.y - u.r * 1.4, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: 0.28, arc: 40, wobble: 0, style: 'star', col: '#e8e0ff', heavy: true, side: 'foe', seed: Math.random() * 6 }); break;
+      // 1.7, World 10: the towers' defenders, the great drum, gates and falls; the warriors' beats, chains and mending.
+      case 'w10shot': {
+        const o = ev.to;
+        if (ev.style === 'slash') { run.fx.push({ kind: 'slash', x: o.x, y: o.y - o.r * 0.6, r: o.r * 1.4, a: -0.8 + Math.random() * 0.5, life: 0.28, max: 0.28, col: '#e8eef8' }); sfx('m_clang'); break; }
+        // (World 11: spears, sorcery, frost arrows, thrown axes and ravens: arc, wobble, colour.)
+        const NORSE = { spear: [40, 0, '#e8eef8'], sorcery: [20, 0.8, '#c07aff'], icearrow: [60, 0, '#9ae8ff'], axe: [50, 0, '#e8eef8'], raven: [30, 0.5, '#1a1a24'] };
+        const st = NORSE[ev.style] ? ev.style : ev.style === 'talisman' ? 'talisman' : ev.style === 'bullet' ? 'bullet' : 'arrow', nz = NORSE[st];
+        run.shots.push({ x: ev.from.x, y: ev.from.y, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: ev.dur, arc: nz ? nz[0] : st === 'arrow' ? 70 : st === 'talisman' ? 24 : 0, wobble: nz ? nz[1] : st === 'talisman' ? 0.7 : 0, style: st, col: nz ? nz[2] : st === 'talisman' ? '#ff5a7a' : '#fff6c8', heavy: ev.heavy, side: 'foe', seed: Math.random() * 6 });
+        if (st === 'raven') sfx('m_whip');
+        if (st === 'bullet') { burst(ev.from.x, ev.from.y, '#d8d0c0', 10, 140, 'smoke'); run.shake = Math.max(run.shake, 4); sfx('m_beam'); }
+        break;
+      }
+      // 1.7, World 11: Heimdall's horn, Thor's hammer, Odin's spear, Fenrir's bite, a Norn's fate falling.
+      case 'w11horn': run.banner = { text: ev.text, t: 2.6, max: 2.6, champ: true }; burst(u.x, u.y - u.r * 1.6, '#bfefff', 24, 300, 'star'); run.shake = Math.max(run.shake, 14); break;
+      case 'w11hammer': { const tx = ev.x + Math.cos(ev.a) * ev.len, ty = ev.y + Math.sin(ev.a) * ev.len; run.shots.push({ x: ev.x, y: ev.y - 40, tx, ty: ty - 40, t: 0, dur: ev.dur, arc: 0, wobble: 0, style: 'hammer', col: '#fff27a', heavy: true, side: 'foe', seed: Math.random() * 6 }); for (let k = 1; k <= 6; k++) burst(ev.x + ((tx - ev.x) * k) / 6, ev.y + ((ty - ev.y) * k) / 6, '#fff27a', 3, 160, 'spark'); run.shake = Math.max(run.shake, 14); sfx('m_beam'); break; }
+      case 'w11spear': { const tx = u.x + Math.cos(ev.a) * ev.len, ty = u.y + Math.sin(ev.a) * ev.len; run.shots.push({ x: u.x, y: u.y - u.r * 1.4, tx, ty, t: 0, dur: 0.35, arc: 0, wobble: 0, style: 'spear', col: '#ffd24a', heavy: true, size: 2.2, side: 'foe', seed: 0 }); run.shake = Math.max(run.shake, 16); sfx('m_clang'); break; }
+      case 'w11bite': { const o = ev.to; if (o) { run.fx.push({ kind: 'slash', x: o.x, y: o.y - o.r * 0.9, r: o.r * 2, a: -0.4, life: 0.35, max: 0.35, col: '#ff5a3a' }); run.fx.push({ kind: 'slash', x: o.x, y: o.y - o.r * 0.3, r: o.r * 2, a: 2.7, life: 0.35, max: 0.35, col: '#ff5a3a' }); burst(o.x, o.y - o.r, '#d0102a', 14, 220, 'spark'); } run.shake = Math.max(run.shake, 18); sfx('m_roar'); break; }
+      case 'w11fate': bigText(u.x, u.y - u.r * 2.8, ev.text, '#ffd24a', 1.3); burst(u.x, u.y - u.r, '#ffd24a', 18, 240, 'star'); ring(u.x, u.y, u.r * 2.2, '#ffd24a'); sfx('m_phase'); break;
+      case 'w10aim': (run.aims = run.aims || []).push({ u, to: ev.to, until: run.battle.time + ev.dur, dur: ev.dur }); break;
+      case 'w10drum': { const n11 = run.battle.level.world === 11, c1 = n11 ? '#bfefff' : '#ffd76a', c2 = n11 ? '#7ab8ff' : '#ff8a4a'; ring(u.x, u.y, ev.r, c1); ring(u.x, u.y, ev.r * 0.7, c2); ring(u.x, u.y, ev.r * 0.4, c1); run.shake = Math.max(run.shake, 10); sfx(n11 ? 'm_enrage' : 'm_slam'); bigText(u.x, u.y - u.r * 2.8, n11 ? '📯 Gjallarhorn!' : '🥁 DON!', c1, 1.1); break; }
+      case 'w10beat': ring(u.x, u.y, 120, '#ffd76a'); burst(u.x, u.y - u.r * 1.2, '#ffd76a', 4, 90, 'spark'); break;
+      case 'w10chain': (run.kchains = run.kchains || []).push({ u, to: ev.to, start: run.battle.time, until: run.battle.time + 0.6 }); burst(ev.from.x, ev.from.y, '#c8ccd8', 6, 120, 'smoke'); sfx('m_whip'); break;
+      case 'w10mend': for (let k = 0; k <= 5; k++) burst(u.x + ((ev.to.x - u.x) * k) / 5, u.y - u.r + ((ev.to.y - ev.to.r - u.y + u.r) * k) / 5, '#9dffb0', 2, 50, 'star'); break;
+      case 'w10gate': ring(u.x, u.y + u.r, u.r * 1.6, '#ff5a3a'); burst(u.x, u.y + u.r, '#ffb43a', 16, 200, 'spark'); run.shake = Math.max(run.shake, 8); sfx('m_roar'); break;
+      case 'w10horns': run.banner = { text: `📯 ${ev.text}`, t: 2.6, max: 2.6, champ: true }; sfx('m_enrage'); run.shake = Math.max(run.shake, 8); break;
+      case 'w10order': {
+        if (u) { ring(u.x, u.y + u.r, u.r * 1.5, '#ff5a3a'); burst(u.x, u.y + u.r, '#ffb43a', 12, 180, 'spark'); }
+        if (ev.loud) { run.banner = { text: ev.text, t: 2.4, max: 2.4 }; sfx('m_roar'); run.shake = Math.max(run.shake, 5); }
+        else if (u) bigText(u.x, u.y + u.r * 1.9, ev.text, '#ffd76a', 1.4);
+        if (ev.order === 'guard' && u) ring(u.x, u.y, u.r * 2.2, '#ffd76a');
+        if (ev.order === 'flank') (run.lanes = run.lanes || []).push({ x: ev.side === 'L' ? 105 : 895, start: run.battle.time, until: run.battle.time + 3 });
+        if (ev.order === 'assault') (run.lanes = run.lanes || []).push({ x: 500, start: run.battle.time, until: run.battle.time + 3 });
+        break;
+      }
+      case 'w10open': run.banner = { text: `⛩ ${ev.text}`, t: 2.6, max: 2.6, champ: true }; if (u) { ring(u.x, u.y + u.r, u.r * 2, '#ffd76a'); burst(u.x, u.y + u.r, '#ffd76a', 24, 240, 'star'); } sfx('m_phase'); break;
+      case 'w10fall': run.banner = { text: ev.text, t: 2.4, max: 2.4, champ: true }; burst(u.x, u.y, '#a89880', 40, 420, 'smoke'); burst(u.x, u.y - u.r, '#ff8a3a', 24, 320, 'spark'); ring(u.x, u.y, u.r * 2.6, '#ffd76a'); run.shake = Math.max(run.shake, ev.key === 'K' ? 26 : 18); sfx('m_slam'); break;
+      case 'w10gale': for (let k = 0; k < 14; k++) { const a = ev.a + (Math.random() - 0.5) * 2 * ev.spread, d = Math.random() * ev.r; burst(u.x + Math.cos(a) * d, u.y + Math.sin(a) * d, ev.col, 2, 160, 'smoke'); } run.shake = Math.max(run.shake, 6); sfx('sp_gust'); break;
+      case 'w10iai': burst(u.x + Math.cos(ev.a) * ev.len, u.y + Math.sin(ev.a) * ev.len, '#ffffff', 16, 260, 'star'); bigText(u.x, u.y - u.r * 3.2, '⚔ Iai!', '#e8eef8', 1.2); sfx('m_clang'); break;
+      case 'w10sweep': ring(u.x, u.y, ev.r, ev.col); ring(u.x, u.y, ev.r * 0.65, ev.col); run.shake = Math.max(run.shake, 8); sfx('m_whip'); break;
+      case 'w10flood': { const g0 = ev.gap - ev.gapW / 2, g1 = ev.gap + ev.gapW / 2; for (let x = 30; x < BE.ARENA.w; x += 70) if (x < g0 || x > g1) burst(x, ev.y + Math.random() * ev.h, '#9ae8ff', 3, 160, 'drop'); run.shake = Math.max(run.shake, 12); sfx('m_slam'); break; }
       default: break;
     }
   }
@@ -1285,8 +1409,19 @@ const BATTLE = (() => {
         ctx.restore();
         continue;
       }
+      // 1.7, World 11: the Bifröst left burning on the ground, a band of rainbow light along its line.
+      if (q.linger && q.kind === 'w11line') {
+        const left = Math.max(0, Math.min(1, (q.until - now) / 1.2)), n = RAINBOW.length, ca = Math.cos(q.a), sa = Math.sin(q.a);
+        ctx.lineCap = 'butt';
+        RAINBOW.forEach((c2, i) => { const off = (i - (n - 1) / 2) * (q.w / n); ctx.globalAlpha = left * (0.32 + 0.1 * Math.sin(t * 4 + i)); ctx.strokeStyle = c2; ctx.lineWidth = (q.w / n) * z * 1.05; ctx.beginPath(); ctx.moveTo(sx(q.x - sa * off), sy(q.y + ca * off)); ctx.lineTo(sx(q.x + ca * q.len - sa * off), sy(q.y + sa * q.len + ca * off)); ctx.stroke(); });
+        ctx.globalAlpha = left * 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, 3 * z); ctx.beginPath(); ctx.moveTo(sx(q.x), sy(q.y)); ctx.lineTo(sx(q.x + ca * q.len), sy(q.y + sa * q.len)); ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (Math.random() < 0.3) { const f = Math.random(); burst(q.x + ca * q.len * f, q.y + sa * q.len * f, RAINBOW[Math.floor(Math.random() * n)], 1, 60, 'star'); }
+        ctx.restore();
+        continue;
+      }
       if (q.linger && q.kind !== 'ice' && q.kind !== 'gas') {
-        const left = Math.max(0, Math.min(1, (q.until - now) / 1.2)), cx = sx(q.x), cy = sy(q.y), R = q.r * z;
+        const left = Math.max(0, Math.min(1, (q.until - now) / 1.2)), cx = sx(q.x), cy = sy(q.y), R = (q.r || 60) * z;
         if (q.kind === 'fissure') {
           // A crack of burning plasma: a glowing line, flickering, embers on it.
           const ca = Math.cos(q.a), sa = Math.sin(q.a), x0 = sx(q.x), y0 = sy(q.y), x1 = sx(q.x + ca * q.len), y1 = sy(q.y + sa * q.len);
@@ -1429,7 +1564,11 @@ const BATTLE = (() => {
         const k = (bm.until - now) / 0.45;
         const x0 = sx(bm.x), y0 = sy(bm.y), x1 = sx(bm.x + Math.cos(bm.a) * bm.len), y1 = sy(bm.y + Math.sin(bm.a) * bm.len);
         ctx.lineCap = 'round';
-        ctx.globalAlpha = 0.5 * k; ctx.strokeStyle = bm.col; ctx.lineWidth = bm.w * z; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        if (bm.rainbow) { // (World 11: the Bifröst, in bands.)
+          const n = RAINBOW.length, nx = -Math.sin(bm.a), ny = Math.cos(bm.a);
+          RAINBOW.forEach((c2, i) => { const off = (i - (n - 1) / 2) * (bm.w / n) * z; ctx.globalAlpha = 0.75 * k; ctx.strokeStyle = c2; ctx.lineWidth = (bm.w / n) * z * 1.1; ctx.beginPath(); ctx.moveTo(x0 + nx * off, y0 + ny * off); ctx.lineTo(x1 + nx * off, y1 + ny * off); ctx.stroke(); });
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+        } else { ctx.globalAlpha = 0.5 * k; ctx.strokeStyle = bm.col; ctx.lineWidth = bm.w * z; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
         ctx.globalAlpha = 0.95 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = bm.w * z * 0.3; ctx.stroke();
         ctx.globalAlpha = 1;
       }
@@ -1485,6 +1624,42 @@ const BATTLE = (() => {
         ctx.stroke(); ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = Math.max(1, 2 * z); ctx.stroke();
       }
     }
+    // 1.7, World 10: a gunner taking aim (a red line and sights, tightening), a kusarigama's chain pulling a beast in.
+    if (run.aims) {
+      run.aims = run.aims.filter((a) => a.until > now && a.to.state !== 'dying');
+      for (const a of run.aims) {
+        const k = 1 - (a.until - now) / a.dur, X = sx(a.to.x), Y = sy(a.to.y - a.to.r * 0.7), Rr = Math.max(6, a.to.r * z * (1.4 - k * 0.6));
+        ctx.globalAlpha = 0.3 + 0.6 * k; ctx.strokeStyle = '#ff3c3c'; ctx.lineWidth = Math.max(1.2, (1 + 2.5 * k) * z);
+        ctx.setLineDash([Math.max(4, 12 * z * (1 - k) + 2), Math.max(3, 6 * z)]);
+        ctx.beginPath(); ctx.moveTo(sx(a.u.x), sy(a.u.y - a.u.r * 2.2)); ctx.lineTo(X, Y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(X, Y, Rr, 0, Math.PI * 2); ctx.moveTo(X - Rr * 1.3, Y); ctx.lineTo(X + Rr * 1.3, Y); ctx.moveTo(X, Y - Rr * 1.3); ctx.lineTo(X, Y + Rr * 1.3); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // The war council's raid or charge: a column of vermilion chevrons down the lane it takes.
+    if (run.lanes) {
+      run.lanes = run.lanes.filter((l) => l.until > now);
+      for (const l of run.lanes) {
+        const age = now - l.start, a = Math.min(1, age / 0.3) * Math.min(1, (l.until - now) / 0.8), X = sx(l.x), w = Math.max(10, 34 * z);
+        ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = Math.max(3, 9 * z); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let y = 760; y < 1760; y += 120) {
+          const k = ((y - 760) / 1000 + age * 0.9) % 1;
+          ctx.globalAlpha = a * (0.45 + 0.5 * Math.sin(k * Math.PI));
+          const Y = sy(y + ((age * 260) % 120));
+          ctx.beginPath(); ctx.moveTo(X - w, Y - w * 0.6); ctx.lineTo(X, Y); ctx.lineTo(X + w, Y - w * 0.6); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (run.kchains) {
+      run.kchains = run.kchains.filter((c) => c.until > now);
+      for (const c of run.kchains) {
+        const k = (now - c.start) / 0.6, x0 = sx(c.u.x), y0 = sy(c.u.y - c.u.r * 1.2), x1 = sx(c.to.x), y1 = sy(c.to.y - c.to.r * 0.8);
+        ctx.globalAlpha = 1 - k * 0.6; ctx.strokeStyle = '#c8ccd8'; ctx.lineWidth = Math.max(1.5, 3 * z); ctx.setLineDash([Math.max(3, 7 * z), Math.max(2, 4 * z)]);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - 30 * z * (1 - k), x1, y1); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#e8eef8'; ctx.beginPath(); ctx.arc(x1, y1, Math.max(2.5, 5 * z), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+    }
     const sol = b.units.find((u) => u.kind === 'twin_sol' && u.state !== 'dying'), luna = b.units.find((u) => u.kind === 'twin_luna' && u.state !== 'dying');
     if (sol && luna && sol.linked) {
       const x0 = sx(sol.x), y0 = sy(sol.y - sol.r * 1.6), x1 = sx(luna.x), y1 = sy(luna.y - luna.r * 1.6);
@@ -1531,8 +1706,22 @@ const BATTLE = (() => {
       if (!(played && b.seen[id])) return '<div class="bt-mut-row"><b>???</b><span class="bt-dim">Play the level to learn about this enemy.</span></div>';
       return `<div class="bt-mut-row"><b>${e.name}</b>${tr ? `<div class="bt-mut-chips"><span class="bt-mchip">${tr.icon} ${tr.name}</span></div><span class="bt-dim">${tr.text}</span>` : ''}</div>`;
     }).join('') : '';
-    const rule = level.win === 'all' ? `${level.waves} waves: defeat every enemy to win. The next wave comes once the field is clear, or when the one before has been out a while. Their camp has no coin pile, so guard yours.` : 'Beat the boss to win. Their camp has no coin pile, so guard yours.';
-    return `<div class="bt-mutcard"><div class="bt-mut-rule">${rule}</div>${level.tip ? `<div class="bt-mut-tip">💡 ${level.tip}</div>` : ''}${rows}${waveRows}</div>`;
+    // (1.7, World 10's sieges: the towers' defenders, then each warrior's rhythm, once met.)
+    const SG = typeof MUTANTS !== 'undefined' && MUTANTS.SIEGE;
+    // (World 11: its stave halls, Valhalla's defenders and Asgard's own council.)
+    const siegeHead = (lv) => {
+      const n11 = lv.world === 11, gd = n11 ? 'spear' : 'archer', gate = n11 ? 'stave hall' : 'gate tower';
+      const keep = n11 ? 'Valhalla: the Gjallarhorn and the raven-keeper.' : 'The keep: the great drum and the great bow.';
+      const council = n11 ? 'Asgard watches the field as it fights. A hall under attack calls its shield wall to fight off its attackers, wolf-coats run down whichever side has fewest of your beasts, valkyries go after your shooters, huntresses answer your brawlers and frost giants march out to break your giants, and when your end of the field is left bare the whole host charges straight at your coins.' : 'The Shogunate watches the field as it fights. A tower under attack calls out guards to fight off its attackers, quick raiders run down whichever side has fewest of your beasts, it sends hunters after shooters, archers against brawlers and breakers against giants, and when your end of the field is left bare it charges straight at your coins.';
+      return `<div class="bt-mut-row"><b>The towers</b><span class="bt-dim">Left ${gate}: ${SG.DEF[(lv.siege.towers.L || {}).def || gd].name}. Right ${gate}: ${SG.DEF[(lv.siege.towers.R || {}).def || gd].name}. ${keep}</span></div><div class="bt-mut-row"><b>The war council</b><span class="bt-dim">${council}</span></div>`;
+    };
+    const siegeRows = level.win === 'keep' && SG ? siegeHead(level) + level.foes.filter((id) => D.ENEMIES[id] && D.ENEMIES[id].role !== 'tower' && !(level.bossIds || []).includes(id)).map((id) => {
+      const e = D.ENEMIES[id], tr = D.TRAITS[D.traitOf(id)];
+      if (!(played && b.seen[id])) return '<div class="bt-mut-row"><b>???</b><span class="bt-dim">Play the level to learn about this warrior.</span></div>';
+      return `<div class="bt-mut-row"><b>${e.name}</b><div class="bt-mut-chips">${SG.RHYTHM_WORD[id] ? `<span class="bt-mchip rhythm">⏱ ${SG.RHYTHM_WORD[id]}</span>` : ''}${tr ? `<span class="bt-mchip">${tr.icon} ${tr.name}</span>` : ''}</div>${tr ? `<span class="bt-dim">${tr.text}</span>` : ''}</div>`;
+    }).join('') : '';
+    const rule = level.win === 'keep' ? (level.world === 11 ? 'A siege of Asgard. Bring down either stave hall to open Valhalla, then bring Valhalla down to win.' : 'A siege. Bring down either gate tower to unbar the keep, then bring down the keep to win.') + ' Each tower has a defender who strikes the beasts near it, and sends out its own warriors on its own clock. Guard your coins.' : level.win === 'all' ? `${level.waves} waves: defeat every enemy to win. The next wave comes once the field is clear, or when the one before has been out a while. Their camp has no coin pile, so guard yours.` : 'Beat the boss to win. Their camp has no coin pile, so guard yours.';
+    return `<div class="bt-mutcard"><div class="bt-mut-rule">${rule}</div>${level.tip ? `<div class="bt-mut-tip">💡 ${level.tip}</div>` : ''}${rows}${waveRows}${siegeRows}</div>`;
   }
   /** One to five bleeding, dripping red stars: how dangerous a World 7 foe is, against World 7 only (Sam, 23 Nov). */
   const BLOOD_STAR = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" fill="#c8102e" stroke="#4a0008" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.6 18.4c-.2 2.4.4 4 .9 5.6.5-1.4.9-2.8.9-4.6zM15.4 18.8c.1 2.2.6 3.4 1.1 4.6.4-1.2.6-2.3.4-3.7z" fill="#c8102e" stroke="#4a0008" stroke-width=".9"/><circle class="drip" cx="8.5" cy="26" r="1.4" fill="#c8102e"/><circle class="drip d2" cx="16.5" cy="25" r="1.2" fill="#c8102e"/><path d="M8.6 7.4l2.2-1" stroke="#ff8a9a" stroke-width="1.3" stroke-linecap="round"/></svg>';
@@ -1540,13 +1729,33 @@ const BATTLE = (() => {
   const DEMON_STAR = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M6.2 6.4 4.4 1.2 8.8 4.6M17.8 6.4l1.8-5.2-4.4 3.4" fill="#3a0a14" stroke="#ff3a5a" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 3.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 19.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" fill="#1a0408" stroke="#ff3a5a" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.2 12.6l1.6.9M14.8 12.6l-1.6.9" stroke="#ff5a3a" stroke-width="1.6" stroke-linecap="round"/><path class="drip" d="M12 21.5c-.9 2.4-1.6 3.4-1.6 4.6a1.6 1.6 0 0 0 3.2 0c0-1.2-.7-2.2-1.6-4.6z" fill="#c8102e"/></svg>';
   const bloodHtml = (d) => { let s = ''; for (let i = 1; i <= 5; i++) s += `<span class="bt-blood ${d >= i ? 'full' : d >= i - 0.5 ? 'half' : ''}">${BLOOD_STAR}</span>`; return s; };
   const demonHtml = (d) => (d > 5 ? `<span class="bt-blood demon ${d >= 6 ? 'full' : 'half'}" title="${d >= 6 ? 'Six' : 'Five and a half'} stars: as deadly as they come">${DEMON_STAR}</span>` : '');
-  const dangerHtml = (id) => (D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
+  /** 1.7, World 10: a samurai war mask (a black helmet with a gold horned crest over a snarling vermilion face) in place of a star, one to five. */
+  const ONI_MASK = '<svg viewBox="0 0 32 34" aria-hidden="true"><path d="M15 10.4C11.4 7.4 7.6 4.2 5.2.6c1.4 4 4 7.4 7.4 10.6zM17 10.4c3.6-3 7.4-6.2 9.8-9.8-1.4 4-4 7.4-7.4 10.6z" fill="#ffd76a" stroke="#4a2a00" stroke-width=".8" stroke-linejoin="round"/><path d="M5.4 14.2 1.2 11.6l1.4 5.4zM26.6 14.2l4.2-2.6-1.4 5.4z" fill="#c8202a" stroke="#2a0608" stroke-width=".8" stroke-linejoin="round"/><path d="M5.2 14.6C5.4 7.2 26.6 7.2 26.8 14.6z" fill="#1c141e" stroke="#0a060a" stroke-width=".9"/><path d="M7.4 10.4C12 8.6 20 8.6 24.6 10.4" stroke="#3a2c40" stroke-width=".9" fill="none"/><circle cx="16" cy="10.6" r="1.6" fill="#ffd76a" stroke="#4a2a00" stroke-width=".6"/><path d="M5 14.4h22" stroke="#ffd76a" stroke-width="1.2"/><path d="M7 15.2h18c.4 6.8-2.2 12.4-9 17.2-6.8-4.8-9.4-10.4-9-17.2z" fill="#b8141e" stroke="#2a0608" stroke-width="1"/><path d="M7.8 16.4 14.6 19M24.2 16.4 17.4 19" stroke="#140206" stroke-width="2.2" stroke-linecap="round"/><path d="M9.2 18.6l4.6 1.4-4.2 1.4zM22.8 18.6l-4.6 1.4 4.2 1.4z" fill="#ffd76a" stroke="#140206" stroke-width=".6" stroke-linejoin="round"/><path d="M15 20.4l-1 2.6M17 20.4l1 2.6" stroke="#5a0610" stroke-width=".8" stroke-linecap="round"/><path d="M10 23.6c4-1.8 8-1.8 12 0-1.6 4.6-3.6 6.4-6 6.4s-4.4-1.8-6-6.4z" fill="#140206"/><path d="M11.2 23.4l1.1 3 .9-3.3M20.8 23.4l-1.1 3-.9-3.3M13.6 29.2l.6-2.2.8 2.6M18.4 29.2l-.6-2.2-.8 2.6" fill="#f4ecd8"/><path d="M9.6 23.2l-2.6 1.6M22.4 23.2l2.6 1.6M9.8 24.6 7.6 26.6M22.2 24.6l2.2 2" stroke="#f4ecd8" stroke-width=".8" stroke-linecap="round"/></svg>';
+
+  // (1.7, World 11: an iron spectacle helm with a gold brow and a mail curtain.)
+  const HELM = '<svg viewBox="0 0 32 34" aria-hidden="true"><path d="M6 25c1.6 6.4 18.4 6.4 20 0v5.4c-3 3.2-17 3.2-20 0z" fill="#4a5262" stroke="#141a24" stroke-width=".7"/><path d="M5 21C5 9 10 3 16 3s11 6 11 18v4H5z" fill="#8a96a8" stroke="#141a24" stroke-width=".9"/><path d="M16 3.4v12" stroke="#ffd24a" stroke-width="2" stroke-linecap="round"/><path d="M5 15.4h22v3.4H5z" fill="#ffd24a" stroke="#5a3a00" stroke-width=".8"/><path d="M6.6 19.2c0 4.4 3 6.4 6.4 6.4l3-2 3 2c3.4 0 6.4-2 6.4-6.4z" fill="#5a6474" stroke="#141a24" stroke-width=".8"/><ellipse cx="11.6" cy="21.2" rx="2.7" ry="1.9" fill="#06080e"/><ellipse cx="20.4" cy="21.2" rx="2.7" ry="1.9" fill="#06080e"/><circle cx="11.6" cy="21.2" r=".9" fill="#9ae8ff"/><circle cx="20.4" cy="21.2" r=".9" fill="#9ae8ff"/><path d="M15 18.8h2v8.4h-2z" fill="#ffd24a" stroke="#5a3a00" stroke-width=".5"/></svg>';
+  // (1.7, Sam 7 Dec: halves, and a sixth for the deadliest bosses, the world's own mask or helm burning,
+  // as World 8's and 9's demon star. World 10: its first four lords five, the rest past five, Hoshikage
+  // six. World 11, the harder: every god past five, Surtr and Odin six.)
+  const ONI_PAST_FIVE = {
+    shirasaya: 5.5, hone_no_o: 5.5, amatsu: 5.5, agyo: 5.5, ungyo: 5.5, hoshikage: 6,
+    heimdall: 5.5, skadi: 5.5, tyr: 5.5, loki: 5.5, freyja: 5.5, hel: 5.5, jormungandr: 5.5, thor: 5.5, fenrir: 5.5, surtr: 6, odin: 6,
+  };
+  const oniHtml = (d, pic = ONI_MASK) => {
+    const helm = pic === HELM ? 'helm' : '', word = helm ? 'helms' : 'masks';
+    let s = '';
+    for (let i = 1; i <= 5; i++) s += `<span class="bt-oni ${helm} ${d >= i ? 'full' : d >= i - 0.5 ? 'half' : ''}">${pic}</span>`;
+    if (d > 5) s += `<span class="bt-oni ${helm} demon ${d >= 6 ? 'full' : 'half'}">${pic}</span>`;
+    return `<span class="bt-onis" title="${d > 5 ? `${d >= 6 ? 'Six' : 'Five and a half'} ${word}: as deadly as they come` : `${d} of 5`}">${s}</span>`;
+  };
+  const dangerHtml = (id) => (D.ENEMIES[id].world >= 10 ? oniHtml(ONI_PAST_FIVE[id] || D.ENEMIES[id].look.oni || 3, D.ENEMIES[id].world === 11 ? HELM : ONI_MASK) : D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
 
   function events(list) {
     for (const ev of list) {
       const u = ev.unit;
       switch (ev.type) {
-        case 'deploy': sfx('deploy'); burst(u.x, u.y, colourOf(u), 14, 160, 'spark'); ring(u.x, u.y, u.r * 1.8, colourOf(u)); break;
+        case 'deploy': sfx('deploy'); burst(u.x, u.y, colourOf(u), 14, 160, 'spark'); ring(u.x, u.y, u.r * 1.8, colourOf(u)); if (u.giant) { run.shake = Math.max(run.shake, 10); ring(u.x, u.y, u.r * 2.8, '#ffe9a0'); burst(u.x, u.y, '#c8b8a0', 16, 200, 'smoke'); } break;
+        case 'giant': giantFx(ev); break;
         case 'spawn':
           sfx('spawn');
           if (D.ENEMIES[u.kind].look.shadow) burst(u.x, u.y - 10, '#6a5a8a', 8, 90, 'smoke'); else burst(u.x, u.y, '#c8b8a0', 8, 80, 'smoke');
@@ -1677,7 +1886,7 @@ const BATTLE = (() => {
   function tickFx(dt, real) {
     for (const p of run.fx) {
       p.life -= dt;
-      if (p.kind === 'ring' || p.kind === 'text' || p.kind === 'slash' || p.kind === 'claw') { if (p.vy) p.y += p.vy * dt; continue; }
+      if (p.kind === 'ring' || p.kind === 'text' || p.kind === 'slash' || p.kind === 'claw' || p.kind === 'garc') { if (p.vy) p.y += p.vy * dt; continue; }
       p.x += p.vx * dt; p.y += p.vy * dt;
       const drag = p.kind === 'smoke' || p.kind === 'wisp' ? 2.2 : 3.2;
       p.vx -= p.vx * drag * dt; p.vy -= p.vy * drag * dt;
@@ -1727,6 +1936,8 @@ const BATTLE = (() => {
       mutants: { top: '#2c1f38', mid: '#2a2236', low: '#34304a', path: 'rgba(160,255,90,0.14)', blob: ['#3a2a4a', '#2a3a2a', '#4a3a5a', '#2a4a34'], edge: '#0a0610' },
       abyss: { top: '#221634', mid: '#1c1228', low: '#2a1e3a', path: 'rgba(176,106,255,0.14)', blob: ['#2a1a3a', '#1a1028', '#3a2a4e', '#2a1a2e'], edge: '#050208' },
       xeno: { top: '#0c2630', mid: '#10363a', low: '#164644', path: 'rgba(122,240,255,0.13)', blob: ['#14404a', '#1a3450', '#205058', '#163040'], edge: '#03101a' },
+      shogunate: { top: '#160a16', mid: '#24121e', low: '#2e1a26', path: 'rgba(255,215,106,0.1)', blob: ['#2a1622', '#3a1a24', '#22141e', '#3a2230'], edge: '#060206' },
+      asgard: { top: '#1c2a3a', mid: '#2a3a4c', low: '#3a4a5e', path: 'rgba(232,242,255,0.16)', blob: ['#3a4c60', '#4a5c70', '#2a3a4e', '#5a6a80'], edge: '#0a121c' },
       eclipse: { top: '#0e0818', mid: '#1e1230', low: '#2e1c44', path: 'rgba(255,200,100,0.14)', blob: ['#2a1a40', '#3a2050', '#1a1030', '#4a2a5a'], edge: '#05030a' },
     }[theme];
     const grd = g.createLinearGradient(0, 0, 0, H);
@@ -1843,6 +2054,54 @@ const BATTLE = (() => {
             g.fillStyle = '#c8ff8a'; g.beginPath(); g.arc(tip, y - h, 5 * s, 0, Math.PI * 2); g.fill();
           }
         }
+      } else if (theme === 'shogunate') {
+        if (r() < 0.4) { // a stone lantern, lit
+          const gl = g.createRadialGradient(x, y - 46 * s, 0, x, y - 46 * s, 44 * s); gl.addColorStop(0, 'rgba(255,170,80,0.55)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gl; g.beginPath(); g.arc(x, y - 46 * s, 44 * s, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#6a6470'; g.strokeStyle = '#1a141c'; g.lineWidth = 3;
+          g.fillRect(x - 14 * s, y - 8 * s, 28 * s, 8 * s); g.strokeRect(x - 14 * s, y - 8 * s, 28 * s, 8 * s);
+          g.fillRect(x - 5 * s, y - 34 * s, 10 * s, 26 * s); g.strokeRect(x - 5 * s, y - 34 * s, 10 * s, 26 * s);
+          g.fillRect(x - 11 * s, y - 39 * s, 22 * s, 5 * s); g.strokeRect(x - 11 * s, y - 39 * s, 22 * s, 5 * s);
+          g.fillStyle = '#ffc870'; g.fillRect(x - 8 * s, y - 54 * s, 16 * s, 15 * s); g.strokeRect(x - 8 * s, y - 54 * s, 16 * s, 15 * s);
+          g.fillStyle = '#5a5460'; g.beginPath(); g.moveTo(x - 19 * s, y - 53 * s); g.quadraticCurveTo(x, y - 72 * s, x + 19 * s, y - 53 * s); g.closePath(); g.fill(); g.stroke();
+          g.beginPath(); g.arc(x, y - 67 * s, 3.5 * s, 0, Math.PI * 2); g.fill();
+        } else if (r() < 0.6) { // a cherry tree in blossom, petals fallen round it
+          g.strokeStyle = '#2a1418'; g.lineCap = 'round'; g.lineWidth = 8 * s; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 8 * s, y - 40 * s, x + 4 * s, y - 70 * s); g.stroke();
+          g.lineWidth = 4 * s; for (const [dx, dy] of [[-30, -80], [28, -86], [6, -104]]) { g.beginPath(); g.moveTo(x + 2 * s, y - 60 * s); g.lineTo(x + dx * s, y + dy * s); g.stroke(); }
+          for (let i = 0; i < 16; i++) { const a = r() * Math.PI * 2, d = r() * 34 * s; g.fillStyle = i % 3 ? 'rgba(255,170,200,0.85)' : 'rgba(255,222,234,0.9)'; g.beginPath(); g.arc(x + Math.cos(a) * d * 1.3, y - 86 * s + Math.sin(a) * d * 0.7, (10 + r() * 8) * s, 0, Math.PI * 2); g.fill(); }
+          for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(255,190,210,0.7)'; g.beginPath(); g.ellipse(x + (r() - 0.5) * 70 * s, y + (r() - 0.3) * 16 * s, 3 * s, 1.8 * s, r() * 3, 0, Math.PI * 2); g.fill(); }
+        } else { // a vermilion torii
+          g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y + 2 * s, 40 * s, 8 * s, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#c8282a'; g.strokeStyle = '#2a0a0c'; g.lineWidth = 3;
+          g.fillRect(x - 26 * s, y - 70 * s, 7 * s, 70 * s); g.strokeRect(x - 26 * s, y - 70 * s, 7 * s, 70 * s);
+          g.fillRect(x + 19 * s, y - 70 * s, 7 * s, 70 * s); g.strokeRect(x + 19 * s, y - 70 * s, 7 * s, 70 * s);
+          g.fillRect(x - 31 * s, y - 59 * s, 62 * s, 6 * s); g.strokeRect(x - 31 * s, y - 59 * s, 62 * s, 6 * s);
+          g.fillStyle = '#1a0c10'; g.beginPath(); g.moveTo(x - 42 * s, y - 71 * s); g.quadraticCurveTo(x, y - 65 * s, x + 42 * s, y - 71 * s); g.lineTo(x + 38 * s, y - 80 * s); g.quadraticCurveTo(x, y - 74 * s, x - 38 * s, y - 80 * s); g.closePath(); g.fill();
+        }
+      } else if (theme === 'asgard') {
+        if (r() < 0.55) { // a snow-laden pine
+          g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y + 2 * s, 34 * s, 8 * s, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#3a2618'; g.fillRect(x - 4 * s, y - 16 * s, 8 * s, 16 * s);
+          for (let k = 0; k < 4; k++) {
+            const w2 = (34 - k * 7) * s, yy = y - (12 + k * 22) * s;
+            g.fillStyle = k % 2 ? '#1e3a2e' : '#24443a'; g.beginPath(); g.moveTo(x - w2, yy); g.lineTo(x, yy - 34 * s); g.lineTo(x + w2, yy); g.closePath(); g.fill();
+            g.fillStyle = 'rgba(240,248,255,0.9)'; g.beginPath(); g.moveTo(x - w2 * 0.8, yy - 4 * s); g.quadraticCurveTo(x, yy - 14 * s, x + w2 * 0.8, yy - 4 * s); g.lineTo(x + w2 * 0.4, yy - 12 * s); g.lineTo(x, yy - 30 * s); g.lineTo(x - w2 * 0.4, yy - 12 * s); g.closePath(); g.fill();
+          }
+        } else if (r() < 0.6) { // a standing stone, knotwork carved down its face
+          g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y + 2 * s, 24 * s, 6 * s, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#6a7080'; g.strokeStyle = '#1a1e28'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(x - 14 * s, y); g.lineTo(x - 16 * s, y - 50 * s); g.quadraticCurveTo(x, y - 74 * s, x + 16 * s, y - 50 * s); g.lineTo(x + 14 * s, y); g.closePath(); g.fill(); g.stroke();
+          g.strokeStyle = '#c8a040'; g.lineWidth = 2.2 * s;
+          for (const sgn of [1, -1]) { g.beginPath(); for (let k = 0; k <= 24; k++) { const f = k / 24, yy = y - 8 * s - f * 48 * s, xx = x + sgn * Math.sin(f * Math.PI * 4) * 8 * s; if (k) g.lineTo(xx, yy); else g.moveTo(xx, yy); } g.stroke(); }
+          g.fillStyle = 'rgba(240,248,255,0.85)'; g.beginPath(); g.ellipse(x, y - 60 * s, 12 * s, 4 * s, 0, Math.PI, 0); g.fill();
+        } else { // a snowdrift with a lit brazier
+          const gl = g.createRadialGradient(x, y - 30 * s, 0, x, y - 30 * s, 46 * s); gl.addColorStop(0, 'rgba(255,170,80,0.5)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gl; g.beginPath(); g.arc(x, y - 30 * s, 46 * s, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(232,242,255,0.8)'; g.beginPath(); g.ellipse(x, y, 40 * s, 10 * s, 0, Math.PI, 0); g.fill();
+          g.strokeStyle = '#2a2018'; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(x - 10 * s, y - 4 * s); g.lineTo(x + 8 * s, y - 26 * s); g.moveTo(x + 10 * s, y - 4 * s); g.lineTo(x - 8 * s, y - 26 * s); g.moveTo(x, y - 4 * s); g.lineTo(x, y - 26 * s); g.stroke();
+          g.fillStyle = '#4a4a52'; g.beginPath(); g.ellipse(x, y - 27 * s, 13 * s, 5 * s, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#ffb43a'; g.beginPath(); g.moveTo(x - 9 * s, y - 29 * s); g.quadraticCurveTo(x - 4 * s, y - 52 * s, x, y - 40 * s); g.quadraticCurveTo(x + 4 * s, y - 56 * s, x + 9 * s, y - 29 * s); g.closePath(); g.fill();
+        }
       } else {
         if (r() < 0.45) { // a crater, some glowing
           g.fillStyle = 'rgba(30,15,10,0.5)'; g.beginPath(); g.ellipse(x, y, 46 * s, 22 * s, 0, 0, Math.PI * 2); g.fill();
@@ -1863,7 +2122,7 @@ const BATTLE = (() => {
     // The ends: their camp at the top, your meadow at the bottom.
     const topGrad = g.createLinearGradient(0, 0, 0, 380);
     // (Sam, 24 Nov: on Worlds 7 and 8, already dark, the full shade read as a black border above the lair: half as much there.)
-    topGrad.addColorStop(0, theme === 'mutants' || theme === 'abyss' || theme === 'xeno' ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.5)'); topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    topGrad.addColorStop(0, theme === 'mutants' || theme === 'abyss' || theme === 'xeno' || theme === 'shogunate' || theme === 'asgard' ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.5)'); topGrad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = topGrad; g.fillRect(0, 0, W, 380);
     // Your zone (where beasts can be placed): plainly blue, edged, and named (reviewer 2: it was not).
     const lowGrad = g.createLinearGradient(0, SAFE_Y, 0, H);
@@ -1878,7 +2137,7 @@ const BATTLE = (() => {
       for (let x = 0; x < W; x += 50) g.fillRect(x, 40, 30, 16);
       g.fillStyle = '#aa2a3a'; for (const x of [140, 860]) { g.fillRect(x, 0, 30, 90); }
     }
-    if (theme === 'rings' || theme === 'eclipse') { // stars over the dark
+    if (theme === 'rings' || theme === 'eclipse' || theme === 'shogunate' || theme === 'asgard') { // stars over the dark
       for (let i = 0; i < 260; i++) { g.globalAlpha = 0.25 + r() * 0.6; g.fillStyle = '#ffffff'; g.fillRect(r() * W, r() * H, 2 + r() * 2, 2 + r() * 2); }
       g.globalAlpha = 1;
     }
@@ -1908,6 +2167,48 @@ const BATTLE = (() => {
       for (let i = 0; i < 13; i++) { const a = Math.PI * (0.08 + (0.84 * i) / 12); g.fillStyle = i % 2 ? '#e07aff' : '#7af0ff'; g.beginPath(); g.arc(500 + Math.cos(a) * 330, 40 + Math.sin(a) * 72, 7, 0, Math.PI * 2); g.fill(); }
       const beam = g.createLinearGradient(0, 100, 0, 270); beam.addColorStop(0, 'rgba(122,240,255,0.35)'); beam.addColorStop(1, 'rgba(122,240,255,0)');
       g.fillStyle = beam; g.beginPath(); g.moveTo(440, 100); g.lineTo(560, 100); g.lineTo(640, 270); g.lineTo(360, 270); g.fill();
+    }
+    if (theme === 'shogunate') {
+      // World 10: a red moon over the citadel, its courtyard paved from the keep down past the gate
+      // towers, a rope of gold lanterns along its edge, clouds drifting round the rock it floats on.
+      const gl = g.createRadialGradient(820, 80, 20, 820, 80, 320); gl.addColorStop(0, 'rgba(255,110,70,0.4)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(820, 80, 320, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffdcc0'; g.beginPath(); g.arc(820, 80, 56, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(200,120,110,0.25)'; g.beginPath(); g.arc(804, 70, 14, 0, Math.PI * 2); g.arc(838, 96, 9, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.moveTo(110, 790); g.lineTo(110, 440); g.quadraticCurveTo(500, 40, 890, 440); g.lineTo(890, 790); g.closePath();
+      g.fillStyle = 'rgba(84,66,84,0.5)'; g.fill(); g.clip();
+      g.strokeStyle = 'rgba(16,8,16,0.35)'; g.lineWidth = 3;
+      for (let y = 120, row = 0; y < 800; y += 48, row++) { g.beginPath(); g.moveTo(100, y); g.lineTo(900, y); g.stroke(); for (let x = 100 + (row % 2) * 40; x < 900; x += 80) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 48); g.stroke(); } }
+      g.restore();
+      g.strokeStyle = '#c8a040'; g.lineWidth = 5; g.beginPath(); g.moveTo(110, 790); g.quadraticCurveTo(500, 830, 890, 790); g.stroke();
+      for (let i = 0; i <= 10; i++) { const x = 110 + i * 78, y = 790 + Math.sin((i / 10) * Math.PI) * 20; const lg = g.createRadialGradient(x, y + 12, 0, x, y + 12, 34); lg.addColorStop(0, 'rgba(255,170,80,0.6)'); lg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = lg; g.beginPath(); g.arc(x, y + 12, 34, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ff7a3a'; g.beginPath(); g.ellipse(x, y + 12, 8, 11, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#2a1010'; g.fillRect(x - 6, y - 1, 12, 3); g.fillRect(x - 6, y + 22, 12, 3); }
+      for (const side of [0, 1]) for (let i = 0; i < 9; i++) { const x = side ? 905 + r() * 80 : 15 + r() * 80, y = 140 + i * 80 + r() * 40; g.fillStyle = 'rgba(214,190,214,' + (0.12 + r() * 0.14).toFixed(2) + ')'; g.beginPath(); g.ellipse(x, y, 70 + r() * 50, 22 + r() * 14, 0, 0, Math.PI * 2); g.fill(); }
+    }
+    if (theme === 'asgard') {
+      // World 11: the aurora over Asgard, a snowy courtyard of flagstones from Valhalla down past the stave
+      // halls, braziers along its edge, and the Bifröst's light falling faintly across it.
+      for (let k = 0; k < 4; k++) {
+        const y0 = 10 + k * 34, col = k % 2 ? '170,110,255' : '90,255,170', gr = g.createLinearGradient(0, y0, 0, y0 + 160);
+        gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.5, `rgba(${col},0.22)`); gr.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = gr; g.beginPath(); for (let x = 0; x <= W; x += 50) g.lineTo(x, y0 + Math.sin(x * 0.006 + k * 1.9) * 40); for (let x = W; x >= 0; x -= 50) g.lineTo(x, y0 + 160 + Math.sin(x * 0.005 + k) * 40); g.closePath(); g.fill();
+      }
+      g.save();
+      g.beginPath(); g.moveTo(110, 790); g.lineTo(110, 440); g.quadraticCurveTo(500, 40, 890, 440); g.lineTo(890, 790); g.closePath();
+      g.fillStyle = 'rgba(150,166,186,0.4)'; g.fill(); g.clip();
+      g.strokeStyle = 'rgba(20,28,40,0.35)'; g.lineWidth = 3;
+      for (let y = 120, row = 0; y < 800; y += 56, row++) { g.beginPath(); g.moveTo(100, y); g.lineTo(900, y); g.stroke(); for (let x = 100 + (row % 2) * 50 + r() * 20; x < 900; x += 90 + r() * 30) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 56); g.stroke(); } }
+      for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(240,248,255,' + (0.25 + r() * 0.35).toFixed(2) + ')'; g.beginPath(); g.ellipse(110 + r() * 780, 120 + r() * 670, 30 + r() * 60, 8 + r() * 14, 0, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+      g.strokeStyle = '#c8a040'; g.lineWidth = 5; g.beginPath(); g.moveTo(110, 790); g.quadraticCurveTo(500, 830, 890, 790); g.stroke();
+      for (let i = 0; i <= 10; i += 2) {
+        const x = 110 + i * 78, y = 790 + Math.sin((i / 10) * Math.PI) * 20, lg = g.createRadialGradient(x, y - 10, 0, x, y - 10, 46); lg.addColorStop(0, 'rgba(255,170,80,0.6)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = lg; g.beginPath(); g.arc(x, y - 10, 46, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#3a3a42'; g.beginPath(); g.ellipse(x, y, 12, 5, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ffb43a'; g.beginPath(); g.moveTo(x - 8, y - 2); g.quadraticCurveTo(x, y - 30, x + 8, y - 2); g.closePath(); g.fill();
+      }
+      RAINBOW.forEach((c2, i) => { g.globalAlpha = 0.07; g.fillStyle = c2; g.beginPath(); g.moveTo(420 + i * 26, 0); g.lineTo(446 + i * 26, 0); g.lineTo(380 + i * 44, 520); g.lineTo(336 + i * 44, 520); g.closePath(); g.fill(); });
+      g.globalAlpha = 1;
     }
     if (theme === 'eclipse') { // the eclipse itself above their pile
       const gl = g.createRadialGradient(500, 60, 60, 500, 60, 260); gl.addColorStop(0, 'rgba(255,200,90,0.55)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
@@ -2167,14 +2468,18 @@ const BATTLE = (() => {
     ctx.beginPath(); ctx.ellipse(mx, my, mr, mr * 0.36, 0, 0, Math.PI * 2); ctx.strokeStyle = '#7ad8ff'; ctx.lineWidth = 2.5; ctx.stroke();
     if (run.markPulse > 0) { ctx.globalAlpha = run.markPulse; ctx.beginPath(); ctx.ellipse(mx, my, mr * (2 - run.markPulse), mr * 0.36 * (2 - run.markPulse), 0, 0, Math.PI * 2); ctx.stroke(); }
     ctx.globalAlpha = 1;
+    if (battle.siege && battle.siege.ruins.length) drawRuins(ctx, t, z);
     // Units, back to front.
     const units = [...battle.units].sort((a, c) => a.y - c.y);
     for (const u of units) { (u.side === 'you' ? drawBeast : drawFoe)(ctx, u, t); if (u.state !== 'dying' && !u.burrowed) statusFx(ctx, u, t, z); }
     for (const s of run.shots) if (s.t >= 0) drawShot(ctx, s, z, t);
     if (battle.mut) drawMutantFx(ctx, t, z);
+    if (battle.level.world >= 10 && battle.level.ambience) ambience(ctx, t, battle.level.ambience);
+    // 1.7, World 10: each tower's health, wide, under it; the keep's lock while it is barred.
+    if (battle.siege) for (const u of units) if (u.tower && u.state !== 'dying') towerBar(ctx, u, z);
     // Hearts over everyone still standing, over the top of each one's head.
     for (const u of units) {
-      if (u.state === 'dying' || u.burrowed || u.cloakUntil > battle.time || u.mutant) continue;
+      if (u.state === 'dying' || u.burrowed || u.cloakUntil > battle.time || u.mutant || u.tower) continue;
       const hgt = u.side === 'you' ? u.r * 2.85 : u.r * (D.ENEMIES[u.kind].look.plan === 'float' ? 3.0 : 3.5);
       const size = Math.max(15, Math.min(u.boss ? 42 : 30, u.r * z * (u.boss ? 0.9 : 0.85)));
       const size2 = u.champ ? Math.min(40, size * 1.25) : size;
@@ -2246,6 +2551,88 @@ const BATTLE = (() => {
     }
   }
 
+  /** 1.7, World 10: where a tower stood, its stones and burning timbers, at the tower's own scale. */
+  function drawRuins(ctx, t, z) {
+    const b = run.battle;
+    // (World 11: Valhalla's and the stave halls' own ruins, from asgard_art.js.)
+    const asg = b.level.world === 11 && typeof ASGARD_ART !== 'undefined';
+    if (!asg && typeof SHOGUN_ART === 'undefined') return;
+    const ART = asg ? ASGARD_ART : SHOGUN_ART, [keepId, gateId] = asg ? ['valhalla', 'stave_hall'] : ['tenshu_keep', 'gate_tower'];
+    for (const r of b.siege.ruins) {
+      const keep = r.key === 'K', size = D.ENEMIES[keep ? keepId : gateId].look.size, s = 1.5 * z * size * (r.drawK || 1);
+      ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0, (b.time - r.t) / BE.DYING));
+      ctx.translate(sx(r.x), sy(r.y)); ctx.scale(s, s);
+      MUTANT_ART.H.setLine(2.4 / size, '#140a10');
+      ART.ruin(ctx, keep, t);
+      ctx.restore();
+    }
+  }
+  /** 1.7, World 10: a tower's health bar under it, its name, and a lock while the keep is barred. */
+  function towerBar(ctx, u, z) {
+    const w = Math.max(70, u.r * 1.7 * z), h = Math.max(7, 11 * z), x = sx(u.x) - w / 2, y = sy(u.y) + u.r * z * 0.3, k = Math.max(0, u.hp / u.maxHp);
+    ctx.fillStyle = 'rgba(10,4,8,0.82)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    const gr = ctx.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#c8202a'); gr.addColorStop(1, '#ff8a3a');
+    ctx.fillStyle = u.barred ? '#6a6070' : gr; ctx.fillRect(x, y, w * k, h);
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    const n11 = run.battle.level.world === 11, keepName = n11 ? 'Valhalla' : 'The Keep', gateName = n11 ? 'stave hall' : 'gate tower';
+    const label = u.tower === 'K' ? (u.barred ? `🔒 ${keepName} (barred)` : keepName) : `${u.tower === 'L' ? 'Left' : 'Right'} ${gateName}`;
+    const fs = Math.max(10, 15 * z), ly = y + h + fs * 1.05;
+    ctx.font = `800 ${fs}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = fs * 0.22; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(label, sx(u.x), ly); ctx.fillStyle = u.barred ? '#d8d0e0' : '#ffe9a0'; ctx.fillText(label, sx(u.x), ly);
+  }
+  /**
+   * 1.7, World 10: each level's weather over the field (petals, embers, rain, a storm, maple leaves,
+   * foxfire, feathers, snow, moonlight, mist, fireflies, an eclipse). Worked out from the time alone.
+   */
+  function ambience(ctx, t, kind) {
+    const vw = run.vw, vh = run.vh, R = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const n = { rain: 70, storm: 90, snow: 60, petals: 36, maple: 26, embers: 40, foxfire: 14, feathers: 16, fireflies: 22, mist: 6, moon: 18, eclipse: 24, aurora: 5, bifrost: 26, ash: 50 }[kind] || 0;
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const a = R(i, 1), b2 = R(i, 2), c = R(i, 3);
+      if (kind === 'rain' || kind === 'storm') {
+        const sp = 900 + c * 500, y = ((b2 * vh + t * sp) % (vh + 60)) - 30, x = (a * vw + t * sp * 0.18) % vw;
+        ctx.strokeStyle = 'rgba(170,200,255,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y - 22); ctx.stroke();
+      } else if (kind === 'snow') {
+        const y = (b2 * vh + t * (30 + c * 40)) % vh, x = (a * vw + Math.sin(t * 0.8 + i) * 20 + vw) % vw;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.arc(x, y, 1.4 + c * 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'petals' || kind === 'maple' || kind === 'feathers') {
+        const y = ((b2 * vh + t * (40 + c * 50)) % (vh + 20)) - 10, x = (a * vw + t * (25 + c * 20) + Math.sin(t * 1.3 + i) * 30) % vw;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + c * 2) + i);
+        if (kind === 'petals') { ctx.fillStyle = c < 0.5 ? 'rgba(255,183,200,0.85)' : 'rgba(255,222,232,0.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 4 + c * 2, 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+        else if (kind === 'maple') { ctx.fillStyle = ['#e8402a', '#ff7a2a', '#c8202a'][i % 3]; ctx.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 2.4 : 6, an = (k / 10) * Math.PI * 2; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); }
+        else { ctx.fillStyle = 'rgba(30,26,40,0.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(120,110,140,0.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke(); }
+        ctx.restore();
+      } else if (kind === 'embers' || kind === 'eclipse') {
+        const y = vh - ((b2 * vh + t * (40 + c * 60)) % (vh + 20)), x = (a * vw + Math.sin(t * 2 + i) * 14 + vw) % vw, col = kind === 'eclipse' ? '#ffd76a' : c < 0.5 ? '#ff8a3a' : '#ffd06a';
+        ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 6 + i); ctx.drawImage(ENEMY_ART.glowSprite(col), x - 6, y - 6, 12, 12); ctx.fillStyle = col; ctx.fillRect(x - 1, y - 1, 2, 2); ctx.globalAlpha = 1;
+      } else if (kind === 'foxfire' || kind === 'fireflies' || kind === 'moon') {
+        const x = a * vw + Math.sin(t * (0.4 + c * 0.5) + i) * 40, y = b2 * vh + Math.cos(t * (0.3 + c * 0.4) + i * 2) * 30;
+        const col = kind === 'foxfire' ? '#7af0d8' : kind === 'fireflies' ? '#e8ff7a' : '#fff0d8', s = kind === 'foxfire' ? 26 : kind === 'moon' ? 10 : 14;
+        const on = kind === 'fireflies' ? Math.max(0, Math.sin(t * 2 + i * 1.7)) : 0.6 + 0.3 * Math.sin(t * 3 + i);
+        ctx.globalAlpha = on * (kind === 'moon' ? 0.5 : 0.85); ctx.drawImage(ENEMY_ART.glowSprite(col), x - s, y - s, s * 2, s * 2); ctx.globalAlpha = 1;
+      } else if (kind === 'ash') { // (World 11: grey ash falling, the odd ember in it)
+        const y = (b2 * vh + t * (24 + c * 30)) % vh, x = (a * vw + Math.sin(t * 0.6 + i) * 26 + vw) % vw;
+        ctx.fillStyle = c < 0.15 ? 'rgba(255,140,60,0.85)' : 'rgba(150,140,140,0.7)'; ctx.fillRect(x, y, 2 + c * 2.5, 2 + c * 2);
+      } else if (kind === 'bifrost') { // (sparks of rainbow light drifting)
+        const x = (a * vw + t * (10 + c * 14)) % vw, y = b2 * vh + Math.sin(t * (0.5 + c) + i) * 20;
+        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 3 + i); ctx.drawImage(ENEMY_ART.glowSprite(RAINBOW[i % RAINBOW.length]), x - 9, y - 9, 18, 18); ctx.globalAlpha = 1;
+      } else if (kind === 'aurora') { // (green and violet curtains across the top)
+        const y0 = vh * (0.02 + a * 0.18), hh = vh * (0.08 + c * 0.08), col = i % 2 ? '170,110,255' : '90,255,170';
+        const gr = ctx.createLinearGradient(0, y0, 0, y0 + hh); gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.5, `rgba(${col},0.13)`); gr.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = gr; ctx.beginPath(); for (let xx = 0; xx <= vw; xx += 30) ctx.lineTo(xx, y0 + Math.sin(xx * 0.006 + t * 0.4 + i * 1.7) * hh * 0.4); for (let xx = vw; xx >= 0; xx -= 30) ctx.lineTo(xx, y0 + hh + Math.sin(xx * 0.005 + t * 0.35 + i) * hh * 0.4); ctx.closePath(); ctx.fill();
+      } else if (kind === 'mist') {
+        const y = (b2 * 0.9 + 0.05) * vh, x = ((a * vw + t * (12 + c * 10)) % (vw + 600)) - 300;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, 280); gr.addColorStop(0, 'rgba(220,210,230,0.16)'); gr.addColorStop(1, 'rgba(220,210,230,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, 300, 90, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (kind === 'storm' && (Math.sin(t * 0.7) > 0.985 || Math.sin(t * 1.13 + 2) > 0.992)) { ctx.fillStyle = 'rgba(220,230,255,0.22)'; ctx.fillRect(0, 0, vw, vh); }
+    if (kind === 'eclipse') { const gr = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,0,6,0.45)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, vw, vh); }
+    if (kind === 'moon') { ctx.fillStyle = 'rgba(180,190,255,0.06)'; ctx.fillRect(0, 0, vw, vh); }
+    ctx.restore();
+  }
+
   /** A shot in flight, drawn by its kind. */
   function drawShot(ctx, s, z, t) {
     const k = Math.min(1, s.t / s.dur);
@@ -2258,7 +2645,7 @@ const BATTLE = (() => {
     const [px, py] = at(Math.max(0, k - 0.06));
     const ang = Math.atan2(y - py, x - px);
     const big = s.heavy ? 1.6 : 1;
-    const R = Math.max(3, 7 * z * big);
+    const R = Math.max(3, 7 * z * big * (s.size || 1));
     const glowAt = (gx, gy, r, col, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(ENEMY_ART.glowSprite(col), gx - r, gy - r, r * 2, r * 2); ctx.globalAlpha = 1; };
     const trail = (col, n, r0) => { for (let i = 1; i <= n; i++) { const [tx, ty] = at(Math.max(0, k - i * 0.05)); ctx.globalAlpha = 0.5 * (1 - i / (n + 1)); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, r0 * (1 - i / (n + 2)), 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; };
     ctx.save();
@@ -2284,9 +2671,70 @@ const BATTLE = (() => {
         const [x0, y0] = [sx(s.x), sy(s.y)], [x1, y1] = [sx(s.tx), sy(s.ty)];
         const col = s.style === 'beam' ? '#fff2b0' : s.col;
         ctx.lineCap = 'round';
-        ctx.globalAlpha = a * 0.45; ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, 16 * z * big); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, 4 * z * big); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.globalAlpha = a * 0.45; ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, 16 * z * big * (s.size || 1)); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, 4 * z * big * (s.size || 1)); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         glowAt(x1, y1, R * 3, col, a);
+        break;
+      }
+      case 'talisman': {
+        // 1.7, World 10: an onmyoji's paper charm, fluttering, its red seal glowing.
+        ctx.translate(x, y); ctx.rotate(ang + Math.sin(s.t * 18 + s.seed) * 0.5);
+        glowAt(0, 0, R * 2.4, '#ff5a7a', 0.5);
+        ctx.fillStyle = '#f4ecd8'; ctx.fillRect(-R * 0.55, -R * 1.1, R * 1.1, R * 2.2);
+        ctx.fillStyle = '#d0203a'; ctx.fillRect(-R * 0.3, -R * 0.6, R * 0.6, R * 0.9);
+        break;
+      }
+      // 1.7, World 11: a thrown spear (Odin's is gold and huge), a bolt of seiðr, a frost arrow, a spinning
+      // axe, a raven flapping at its mark, and Thor's hammer turning end over end in a crackle of lightning.
+      case 'spear': {
+        const L = 46 * z * big * (s.size || 1);
+        ctx.translate(x, y); ctx.rotate(ang);
+        if (s.size > 1) glowAt(0, 0, L * 0.8, s.col, 0.5);
+        ctx.strokeStyle = s.size > 1 ? '#8a5a10' : '#6a4a2a'; ctx.lineWidth = Math.max(1.5, 3 * z * big); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L * 0.55, 0); ctx.stroke();
+        ctx.fillStyle = s.size > 1 ? '#ffd24a' : '#d8dee8'; ctx.strokeStyle = '#1a1e28'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(L * 0.5, -L * 0.1); ctx.lineTo(L, 0); ctx.lineTo(L * 0.5, L * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+        break;
+      }
+      case 'sorcery': glowAt(x, y, R * 3, '#c07aff', 0.85); trail('#a86aff', 6, R * 0.8); ctx.fillStyle = '#f0e0ff'; ctx.beginPath(); ctx.arc(x, y, R * 0.55, 0, Math.PI * 2); ctx.fill(); break;
+      case 'icearrow': {
+        const L = 26 * z * big;
+        trail('rgba(170,230,255,0.7)', 4, R * 0.5);
+        ctx.translate(x, y); ctx.rotate(ang);
+        ctx.strokeStyle = '#bfefff'; ctx.lineWidth = Math.max(1.2, 2.2 * z); ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L * 0.6, 0); ctx.stroke();
+        ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.moveTo(L * 0.5, -L * 0.18); ctx.lineTo(L, 0); ctx.lineTo(L * 0.5, L * 0.18); ctx.closePath(); ctx.fill();
+        glowAt(L * 0.8, 0, R * 1.6, '#9ae8ff', 0.6);
+        break;
+      }
+      case 'axe': {
+        const S = R * 1.6;
+        ctx.translate(x, y); ctx.rotate(s.t * 16);
+        ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = Math.max(1.5, 2.6 * z); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-S, 0); ctx.lineTo(S, 0); ctx.stroke();
+        ctx.fillStyle = '#d8dee8'; ctx.strokeStyle = '#1a1e28'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(S * 0.6, -S * 0.1); ctx.quadraticCurveTo(S * 1.3, -S * 0.7, S * 1.2, 0); ctx.quadraticCurveTo(S * 1.3, S * 0.7, S * 0.6, S * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+        break;
+      }
+      case 'raven': {
+        const S = R * 1.4, flap = Math.sin(s.t * 40 + s.seed);
+        ctx.translate(x, y); ctx.rotate(ang);
+        ctx.fillStyle = '#14141c';
+        ctx.beginPath(); ctx.ellipse(0, 0, S, S * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+        for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(-S * 0.2, 0); ctx.quadraticCurveTo(-S * 0.4, sg * S * (0.9 + flap * 0.6), -S * 1.1, sg * S * (1.2 + flap * 0.7)); ctx.lineTo(S * 0.3, sg * S * 0.2); ctx.closePath(); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(-S, 0); ctx.lineTo(-S * 1.6, -S * 0.3); ctx.lineTo(-S * 1.6, S * 0.3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#3a3a44'; ctx.beginPath(); ctx.moveTo(S, -S * 0.12); ctx.lineTo(S * 1.5, 0); ctx.lineTo(S, S * 0.12); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e8e8f8'; ctx.beginPath(); ctx.arc(S * 0.75, -S * 0.12, Math.max(1, S * 0.08), 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'hammer': {
+        const S = R * 2.4;
+        glowAt(x, y, S * 2, '#fff27a', 0.7);
+        ctx.strokeStyle = 'rgba(255,250,200,0.9)'; ctx.lineWidth = Math.max(1, 2 * z);
+        ctx.beginPath(); ctx.moveTo(x, y); for (let i = 1; i <= 4; i++) ctx.lineTo(x + Math.cos(s.seed + i * 1.7 + s.t * 30) * S * 0.7 * i / 2, y + Math.sin(s.seed + i * 2.3) * S * 0.7 * i / 2); ctx.stroke();
+        ctx.translate(x, y); ctx.rotate(s.t * 18);
+        ctx.fillStyle = '#5a3a20'; ctx.fillRect(-S * 0.12, 0, S * 0.24, S * 1.1);
+        ctx.fillStyle = '#9aa2b0'; ctx.strokeStyle = '#1a1e28'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.rect(-S * 0.75, -S * 0.42, S * 1.5, S * 0.62); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#c8a040'; ctx.beginPath(); ctx.moveTo(-S * 0.75, -S * 0.11); ctx.lineTo(S * 0.75, -S * 0.11); ctx.stroke();
         break;
       }
       case 'cannonball': trail('rgba(90,90,90,0.8)', 5, R * 1.1); ctx.fillStyle = '#1a1a22'; ctx.beginPath(); ctx.arc(x, y, R * 1.2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.arc(x - R * 0.4, y - R * 0.4, R * 0.35, 0, Math.PI * 2); ctx.fill(); break;
@@ -2364,7 +2812,125 @@ const BATTLE = (() => {
    * quick ones and hoppers pounce at the enemy, tough ones lean back and ram, fliers swoop, and
    * swimmers roll into it. Ranged beasts rise as their shot gathers and kick back as it goes.
    */
+  /**
+   * 1.7: how each giant's moves look in flight (giants.js says what they do): its colour, and for a
+   * shot its style, size and arc.
+   */
+  const GIANT_LOOK = {
+    rumblebelly: { col: '#ff8a5c', light: { style: 'rock', size: 2.6, arc: 0.3 } },
+    mournroot: { col: '#b8ff6a' }, bogwader: { col: '#9ae8ff' }, pallid_saint: { col: '#ffd86a' }, lampwight: { col: '#7affd8' },
+    cinderhusk: { col: '#ff9a4a', light: { style: 'fireball', size: 1.6, col: '#ffb040' }, heavy: { style: 'fireball', size: 2.6, col: '#ff6a2a' } },
+    briarbone: { col: '#ff5a7a' }, stormstilt: { col: '#ffe84a', light: { style: 'holy', size: 1.4, arc: 0.02, col: '#ffe84a' } },
+    geode_crawler: { col: '#c8a0ff' }, sunhollow: { col: '#ffd02a', light: { style: 'fireball', size: 1.3, arc: 0.12, col: '#ffe08a' } },
+    drumgut: { col: '#d07aff' }, moonmaw: { col: '#8a5aff' }, rimewraith: { col: '#7ae8ff', light: { style: 'star', size: 2.2, arc: 0.18, col: '#e0f8ff' } },
+    dusk_courser: { col: '#ff7ab8' },
+    cairn_colossus: { col: '#ffc04a' }, starweaver: { col: '#8a7aff', light: { style: 'holy', size: 1.3, arc: 0.04, col: '#ffffff' } }, prismarch: { col: '#ff9ad8' },
+  };
+  const giantKey = (u) => { const g = (D.T(u.kind) || {}).giant || {}; return g.titan ? u.kind : g.species; };
+  /** The ground under a heavy move as it winds up, in gold: where it will land. */
+  function giantWarn(ctx, u, c, z, t) {
+    const m = c.m, k = Math.min(1, c.k / c.wind), col = (GIANT_LOOK[giantKey(u)] || {}).col || '#ffe9a0';
+    const X = sx(u.x), Y = sy(u.y), dir = Math.atan2(c.y - u.y, c.x - u.x);
+    ctx.save();
+    const path = (s) => {
+      ctx.beginPath();
+      if (m.kind === 'ring' || m.kind === 'heal') ctx.arc(X, Y, Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      else if (m.kind === 'slam' || m.kind === 'lob' || m.kind === 'meteor' || m.kind === 'pounce') ctx.arc(sx(c.x), sy(c.y), Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      else if (m.kind === 'sweep' || m.kind === 'cone') { ctx.moveTo(X, Y); ctx.arc(X, Y, Math.max(1, (u.r + m.reach) * z * s), dir - m.arc / 2, dir + m.arc / 2); ctx.closePath(); }
+      else if (m.kind === 'beam') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z, ca = Math.cos(dir), sa = Math.sin(dir); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); }
+    };
+    if (['melee', 'throw', 'barrage', 'gulp'].includes(m.kind)) { ctx.restore(); return; }
+    ctx.globalAlpha = 0.16 + 0.14 * k; ctx.fillStyle = m.kind === 'heal' ? '#9affb0' : col; path(1); ctx.fill();
+    ctx.globalAlpha = 0.3 + 0.25 * k; path(k); ctx.fill();
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * (8 + k * 12)); ctx.strokeStyle = m.kind === 'heal' ? '#d8ffe0' : '#fff2c0'; ctx.lineWidth = Math.max(1.5, 3 * z);
+    ctx.setLineDash([10 * z, 7 * z]); path(1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+  /** A giant, drawn every frame (giants_art.js): walking, winding a move up and striking, aimed at its target. */
+  function drawGiant(ctx, u, t) {
+    const T0 = D.T(u.kind), z = run.cam.zoom, g = T0.giant;
+    const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
+    const c = u.giant && u.giant.cast;
+    // (moving: on its way, not fighting; the Dusk Courser gallops then.)
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk' };
+    // (A pounce: how high it is in the air; its body rises, its shadow stays on the ground.)
+    const lift = c && c.m.kind === 'pounce' && !c.struck ? c.lift || 0 : 0;
+    if (lift) pose.lift = lift * z;
+    if (c) {
+      const wind = c.k < c.wind;
+      pose.move = c.m.key; pose.ph = wind ? 'wind' : 'rec'; pose.k = wind ? c.k / c.wind : Math.min(1, (c.k - c.wind) / c.rec);
+      pose.aim = { x: (c.x - u.x) * z, y: (c.y - u.y) * z };
+      if (wind && c.m.key !== 'light') giantWarn(ctx, u, c, z, t);
+    } else if (u.target && u.target.state !== 'dying') pose.aim = { x: (u.target.x - u.x) * z, y: (u.target.y - u.y) * z };
+    let alpha = 1, scl = 1;
+    if (u.state === 'dying') { const d = Math.min(1, u.dyingT / BE.DYING); alpha = 1 - d; scl = 1 - d * 0.25; }
+    const size = (u.r * 2.4 * z * GIANT_ART.battleK(st)) / GIANT_ART.stageK(st);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx(u.x), sy(u.y)); ctx.scale(scl, scl);
+    // (In the air, two fading copies of it trail behind along its leap.)
+    if (lift && c.lx != null && c.span > 20) {
+      const dx = (c.lx - c.sx) / c.span, dy = (c.ly - c.sy) / c.span;
+      for (const [back, a] of [[110, 0.14], [55, 0.28]]) {
+        ctx.save(); ctx.globalAlpha = alpha * a; ctx.translate(-dx * back * z, -dy * back * z);
+        GIANT_ART.draw(ctx, sp, st, { ...pose, lift: pose.lift * 0.8, ghost: true }, size);
+        ctx.restore();
+      }
+    }
+    GIANT_ART.draw(ctx, sp, st, pose, size);
+    if (u._hurt > 0) { const S = u.r * 2.4 * z; ctx.globalAlpha = alpha * u._hurt * 0.4; ctx.drawImage(ENEMY_ART.glowSprite('#ffffff'), -S * 0.45, -S * 0.85, S * 0.9, S * 0.8); }
+    // Shell up: a shimmering dome over it.
+    if (u.shellUntil > run.battle.time) { const S = u.r * z; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 8); ctx.strokeStyle = '#bfffe8'; ctx.lineWidth = Math.max(2, 5 * z); ctx.beginPath(); ctx.ellipse(0, -S * 0.9, S * 1.3, S * 1.2, 0, Math.PI, Math.PI * 2); ctx.stroke(); ctx.globalAlpha *= 0.4; ctx.fillStyle = '#bfffe8'; ctx.fill(); }
+    ctx.restore();
+  }
+  /** A giant's moves on the screen: shots, slams, rings, sweeps and beams. */
+  function giantFx(ev) {
+    const u = ev.unit, m = ev.move;
+    const look = GIANT_LOOK[giantKey(u)] || {}, col = look.col || colourOf(u);
+    switch (ev.stage) {
+      case 'shot': {
+        const L = look[m.key] || {};
+        const from = { x: u.x, y: u.y - u.r * 1.7 };
+        if (ev.to) {
+          const o = ev.to, d = Math.hypot(o.x - from.x, o.y - from.y);
+          run.shots.push({ x: from.x, y: from.y, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: ev.dur, arc: (L.arc != null ? L.arc : 0.15) * d, wobble: 0, style: L.style || 'rock', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: Math.random() * 6, size: L.size || 1.6 });
+        } else if (m.kind === 'meteor') {
+          run.shots.push({ x: ev.x + 160, y: ev.y - 1100, tx: ev.x, ty: ev.y, t: 0, dur: ev.dur, arc: 0, wobble: 0, style: 'fireball', col: '#ffe08a', heavy: true, side: 'you', seed: 0, size: 3.4 });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, col: '#ffe08a', col2: '#fff2c0' });
+        } else {
+          run.shots.push({ x: from.x, y: from.y, tx: ev.x, ty: ev.y, t: 0, dur: ev.dur, arc: 280, wobble: 0, style: L.style || 'bubble', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: 0, size: L.size || 1.8 });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, col, col2: '#fff2c0' });
+        }
+        burst(from.x, from.y, L.col || col, m.key === 'light' ? 5 : 10, 120, 'spark');
+        break;
+      }
+      case 'strike': {
+        const heavy = m.key !== 'light';
+        switch (m.kind) {
+          case 'ring': ring(u.x, u.y, m.r * 1.15, col); ring(u.x, u.y, m.r * 0.7, '#ffffff'); burst(u.x, u.y, col, 20, 260, 'spark'); burst(u.x, u.y, '#c8b8a0', 10, 140, 'smoke'); break;
+          case 'slam': ring(ev.x, ev.y, m.r * 1.2, '#ffe9a0'); ring(ev.x, ev.y, m.r * 0.7, col); burst(ev.x, ev.y, '#a87a48', 18, 260, 'chip'); burst(ev.x, ev.y, '#c8b8a0', 14, 160, 'smoke'); break;
+          case 'pounce': ring(ev.x, ev.y, m.r * 1.15, col); ring(ev.x, ev.y, m.r * 0.6, '#ffd8a8'); burst(ev.x, ev.y, '#c8b8a0', 16, 200, 'smoke'); burst(ev.x, ev.y, col, 14, 260, 'spark'); burst(ev.x, ev.y, '#ffb05a', 8, 180, 'star'); break;
+          case 'sweep': case 'cone': run.fx.push({ kind: 'garc', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.4, max: 0.4, col: m.kind === 'cone' ? '#ffffff' : col, rainbow: giantKey(u) === 'prismarch' }); break;
+          case 'beam': run.shots.push({ x: u.x, y: u.y - u.r * 1.8, tx: ev.x, ty: ev.y, t: 0, dur: 0.5, arc: 0, wobble: 0, style: 'beam', col: '#fff2b0', heavy: true, side: 'you', seed: 0, size: 3 }); burst(ev.x, ev.y, '#ffe04a', 16, 240, 'star'); break;
+          case 'heal': ring(u.x, u.y, m.r, '#9affb0'); for (const o of ev.targets || []) burst(o.x, o.y - o.r, '#9affb0', 5, 90, 'star'); break;
+          case 'melee': case 'gulp': if (heavy && ev.targets && ev.targets[0]) ring(ev.targets[0].x, ev.targets[0].y, ev.targets[0].r * 2, col); break;
+          default: break;
+        }
+        if (heavy && m.kind !== 'throw' && m.kind !== 'barrage' && m.kind !== 'lob' && m.kind !== 'meteor') {
+          bigText(u.x, u.y - u.r * 2.6, `${m.name}!`, col, 1);
+          run.shake = Math.max(run.shake, m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce' ? 12 : 6);
+          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
+        }
+        break;
+      }
+      case 'gulped': bigText(u.x, u.y - u.r * 2.6, 'Gulp!', '#b08aff', 1.2); if (ev.target) burst(ev.target.x, ev.target.y - ev.target.r, '#8a5aff', 14, 160, 'wisp'); break;
+      case 'shell': bigText(u.x, u.y - u.r * 2.6, 'Shell up!', '#bfffe8', 1.1); ring(u.x, u.y, u.r * 1.8, '#bfffe8'); break;
+      default: break;
+    }
+  }
+
   function drawBeast(ctx, u, t) {
+    if ((D.T(u.kind) || {}).giant && typeof GIANT_ART !== 'undefined') { drawGiant(ctx, u, t); return; }
     const sk = evolvedOwned(u.kind) ? u.kind + '*' : u.kind;
     const img = run.sprites[sk];
     if (!img) return;
@@ -2560,7 +3126,7 @@ const BATTLE = (() => {
       t: t + u.uid * 0.37, walk: (run.walk.get(u.uid) || 0) % 1, walkRaw: run.walk.get(u.uid) || 0, atk: ph, heavy: heavyNow,
       hurt: u._hurt || 0, dying: u.state === 'dying' ? Math.min(1, u.dyingT / BE.DYING) : 0,
       capture: u.state === 'capture', seed: u.uid, ranged: shoots(u),
-      mut: u.mutant || u.hatchAt || u.xeno ? MUTANTS.pose(run.battle, u) : null,
+      mut: u.mutant || u.hatchAt || u.xeno || u.w10 ? MUTANTS.pose(run.battle, u) : null,
     };
     ctx.save();
     ctx.translate(sx(u.x), sy(u.y));
@@ -2592,11 +3158,20 @@ const BATTLE = (() => {
       if (p.kind === 'ring') {
         ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1.5, 5 * z * a);
         ctx.beginPath(); ctx.ellipse(sx(p.x), sy(p.y), p.r * z * (1 - a * 0.7), p.r * z * (1 - a * 0.7) * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (p.kind === 'garc') {
+        // (1.7: a giant's sweep or cone: an arc of light swept out in front of it, fading.)
+        const X = sx(p.x), Y = sy(p.y), R = p.r * z * (1.05 - a * 0.25);
+        ctx.globalAlpha = a * 0.5; ctx.fillStyle = p.col;
+        if (p.rainbow) { const gr = ctx.createRadialGradient(X, Y, R * 0.2, X, Y, R); ['#ff5a5a', '#ffe04a', '#6ae06a', '#5ab0ff', '#b07aff'].forEach((c, i) => gr.addColorStop(0.2 + i * 0.2, c)); ctx.fillStyle = gr; }
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 6 * z * a);
+        ctx.beginPath(); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.stroke();
+        ctx.globalAlpha = 1;
       } else if (p.kind === 'marker') {
         const k = 1 - a, X = sx(p.x), Y = sy(p.y), R = p.r * z;
-        ctx.globalAlpha = 0.18 + 0.32 * k; ctx.fillStyle = '#ff3c3c';
+        ctx.globalAlpha = 0.18 + 0.32 * k; ctx.fillStyle = p.col || '#ff3c3c';
         ctx.beginPath(); ctx.ellipse(X, Y, R * k, R * k * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.65 + 0.3 * Math.sin(k * 30); ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = Math.max(1.5, 3 * z);
+        ctx.globalAlpha = 0.65 + 0.3 * Math.sin(k * 30); ctx.strokeStyle = p.col2 || '#ff5c5c'; ctx.lineWidth = Math.max(1.5, 3 * z);
         ctx.setLineDash([8 * z, 6 * z]); ctx.beginPath(); ctx.ellipse(X, Y, R, R * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       } else if (p.kind === 'text') {
@@ -2636,26 +3211,29 @@ const BATTLE = (() => {
   }
 
   // ------------------------------------------------------------------ the HUD
+  // (1.7, Sam 7 Dec: lag. The HUD wrote the clock, the star line and every card's timer each frame,
+  // which makes a phone lay the bars out again sixty times a second; now only what has changed.)
+  const put = (node, key, v, how = 'textContent') => { if (!node || node['_' + key] === v) return; node['_' + key] = v; if (how === 'html') node.innerHTML = v; else if (how === 'text') node.textContent = v; else node.style.setProperty(how, v); };
   function hud() {
     const b = run.battle;
     const time = b.result ? b.endAt : b.time;
-    const clock = run.screen.querySelector('#bt-clock');
+    const H = run.hudEls || (run.hudEls = { clock: run.screen.querySelector('#bt-clock'), star: run.screen.querySelector('#bt-star'), count: run.screen.querySelector('#bt-count'), tip: run.screen.querySelector('#bt-tip'), fill: run.screen.querySelector('#bt-mana-fill'), mana: run.screen.querySelector('#bt-mana-n') });
     const under = time <= b.level.starTime;
     // The clock is battle time: at 2× it runs twice as fast, and says so.
-    clock.innerHTML = `${fmt(time)}${run.speed > 1 ? ' <small>2×</small>' : ''}`;
-    run.screen.querySelector('#bt-star').innerHTML = `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`;
-    run.screen.querySelector('#bt-count').textContent = `${b.yours.length}/${b.cap} on the field${b.cap > b.maxYours ? ' · home guard' : ''}`;
+    put(H.clock, 'v', `${fmt(time)}${run.speed > 1 ? ' <small>2×</small>' : ''}`, 'html');
+    put(H.star, 'v', `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`, 'html');
+    put(H.count, 'v', `${b.yours.length}/${b.cap} on the field${b.cap > b.maxYours ? ' · home guard' : ''}`, 'text');
     const now = performance.now();
-    run.screen.querySelector('#bt-tip').classList.toggle('on', now < run.tipUntil || now < run.toastUntil);
+    H.tip.classList.toggle('on', now < run.tipUntil || now < run.toastUntil);
     // Mana: the bar, with a mark every ten.
-    run.screen.querySelector('#bt-mana-fill').style.width = `${(b.mana / b.manaMax) * 100}%`;
-    run.screen.querySelector('#bt-mana-n').textContent = `💧 ${Math.floor(b.mana)}/${b.manaMax}`;
+    put(H.fill, 'w', `${((b.mana / b.manaMax) * 100).toFixed(1)}%`, 'width');
+    put(H.mana, 'v', `💧 ${Math.floor(b.mana)}/${b.manaMax}`, 'text');
     run.cardEls.forEach((btn, i) => {
       const c = b.cards[i];
       const left = Math.max(0, c.ready - b.time);
       const frac = left / c.cooldown;
-      btn.style.setProperty('--cd', `${(frac * 360).toFixed(0)}deg`);
-      btn.querySelector('.bt-cd-n').textContent = left > 0 ? Math.ceil(left) : '';
+      put(btn, 'cd', `${(frac * 360).toFixed(0)}deg`, '--cd');
+      put(btn._cdn || (btn._cdn = btn.querySelector('.bt-cd-n')), 'v', left > 0 ? String(Math.ceil(left)) : '', 'text');
       btn.classList.toggle('ready', left <= 0 && b.mana >= c.cost && b.yours.length < b.cap && !b.result && run.countdown <= 0);
       btn.classList.toggle('poor', b.mana < c.cost);
       btn.classList.toggle('full', b.yours.length >= b.cap);
@@ -2708,10 +3286,17 @@ const BATTLE = (() => {
       if (starNow) b.stars[level.id] = true;
       if (starNow && typeof LIMITED !== 'undefined') LIMITED.noteStar(level.id);
       if (level.world >= 7 && !battle.cards.some((c) => (BEAST_TEMPLATES[c.id] || {}).comet)) (b.noComet || (b.noComet = {}))[level.id] = true;
+      // (1.7: for Worlds 10 and 11's achievements: won with no giant in the six, and with three.)
+      const giantsIn = battle.cards.filter((c) => (BEAST_TEMPLATES[c.id] || {}).giant).length;
+      if (level.world >= 10 && !giantsIn) (b.noGiant || (b.noGiant = {}))[level.id] = true;
+      if (level.world >= 10 && giantsIn >= 3) (b.threeGiants || (b.threeGiants = {}))[level.world] = true;
       if (level.boss) b.bosses[level.id] = true;
       const full = battle.piles.you >= battle.pileMax.you;
       if (full && level.n >= 5) b.flawless = (b.flawless || 0) + 1;
       if (full && level.world === 9) b.xenoFlawless = true;
+      // (1.7, Sam 7 Dec: only from level 11 on, the second half; a new key, so a win kept on an early level does not count.)
+      if (full && level.world >= 10 && level.n >= 11) (b.flawlessLate || (b.flawlessLate = {}))[level.world] = true;
+      if (full && level.world >= 10 && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
       if (!b.fastest || time < b.fastest) b.fastest = Math.round(time);
       if (level.n >= 10 && time < 40) b.blitz = true;
       // The perks' challenges (battle_data.js PERKS).
@@ -2727,9 +3312,9 @@ const BATTLE = (() => {
       if (first) {
         const cps = typeof calculateTotalCps === 'function' ? calculateTotalCps() : 0;
         const ess = Math.max(150 * level.n * level.world * level.world, cps * 60 * D.clearMinutes(level.world, level.n));
-        grant({ essence: ess, premium: level.boss ? 1 : 0, cap: D.BOSS_CRATE_CAP[level.world], shards: level.world === 7 ? 20 + 5 * level.n : level.world === 8 ? 40 + 8 * level.n : level.world === 9 ? 70 + 12 * level.n : 0 }, rewards, '', level);
+        grant({ essence: ess, premium: level.boss ? 1 : 0, cap: D.BOSS_CRATE_CAP[level.world], shards: level.world === 7 ? 20 + 5 * level.n : level.world === 8 ? 40 + 8 * level.n : level.world === 9 ? 70 + 12 * level.n : level.world === 10 ? 100 + 15 * level.n : level.world === 11 ? 130 + 18 * level.n : 0 }, rewards, '', level);
       }
-      if (newStar && level.world >= 7) grant({ shards: level.world >= 9 ? 160 : level.world === 8 ? 100 : 60 }, rewards, '', level);
+      if (newStar && level.world >= 7) grant({ shards: level.world >= 11 ? 260 : level.world >= 10 ? 220 : level.world >= 9 ? 160 : level.world === 8 ? 100 : 60 }, rewards, '', level);
       if (newStar) {
         const s = totals().stars;
         while (Math.floor(s / 5) > (b.starGifts || 0)) { b.starGifts = (b.starGifts || 0) + 1; grant({ spins: 1 }, rewards, '5 stars', level); }
@@ -2752,7 +3337,7 @@ const BATTLE = (() => {
     const next = level.n < w.levels ? level.n + 1 : null;
     const m = el(`<div class="bt-modal"><div class="bt-panel ${won ? 'won' : 'lost'}">
       <h2>${won ? 'Victory!' : r.retreated ? 'Retreated' : 'Defeat'}</h2>
-      ${first && level.n === w.levels && (level.world === 3 || level.world === 6 || level.world >= 7) ? `<div class="bt-finale">${level.world === 3 ? 'You have beaten every world of the Prime solar system!' : level.world === 6 ? 'You have beaten every world of the Low Gravity solar system!' : level.world === 9 ? 'You have beaten the Overmind and the Xeno Dominion. Nothing under any star is stronger than your beasts.' : level.world === 8 ? 'You have beaten the World-Eater and the Apex Mutants!' : 'You have beaten the Universal Mutants! Worlds 8 and 9 are open.'}</div>` : ''}
+      ${first && level.n === w.levels && (level.world === 3 || level.world === 6 || level.world >= 7) ? `<div class="bt-finale">${level.world === 3 ? 'You have beaten every world of the Prime solar system!' : level.world === 6 ? 'You have beaten every world of the Low Gravity solar system!' : level.world === 11 ? 'You have brought down Odin and Valhalla itself. The Nine Realms bow to your beasts.' : level.world === 10 ? 'You have brought down the Shogun and his citadel. The Celestial Shogunate bows to your beasts.' : level.world === 9 ? 'You have beaten the Overmind and the Xeno Dominion. Nothing under any star is stronger than your beasts.' : level.world === 8 ? 'You have beaten the World-Eater and the Apex Mutants!' : 'You have beaten the Universal Mutants! Worlds 8 and 9 are open.'}</div>` : ''}
       <div class="bt-result-star ${starNow ? 'on' : ''}">★</div>
       <div class="bt-dim">${won ? `Won in ${fmt(time)}` : battle.piles.you <= 0 ? 'They took your coin pile.' : 'You retreated.'} · star under ${fmt(level.starTime)}${starNow ? (newStar ? ': earned!' : '') : ''}</div>
       ${legends.map((id) => `<div class="bt-legend-new"><img data-legend="${id}" alt=""><div><small>New Folded Legend</small><b>${D.LEGENDS[id].name}, ${D.LEGENDS[id].title}</b><span>Tier ${D.LEGENDS[id].tier} ${RARITIES[D.LEGENDS[id].rarity].name}</span></div></div>`).join('')}
@@ -2793,11 +3378,16 @@ const BATTLE = (() => {
   const crateRoom = () => !state.inBeastHub && typeof cratesOnField === 'function' && typeof MAX_FIELD_CRATES !== 'undefined' && cratesOnField() < MAX_FIELD_CRATES;
 
   /** Pay out a reward and note it for the results. */
+  /** 1.7 (Sam, 5 Dec): whether a boost reward is a hatch boost now (you are playing the comet or the Land of the Giants). */
+  const hatchLiftNow = () => typeof grantHatchLift === 'function' && typeof isEggSys === 'function' && isEggSys(state.currentSolarSystem);
   function grant(rw, notes, why = '', level = null) {
     if (rw.essence) { state.essence += rw.essence; notes.push(`+${formatNumber(rw.essence)} essence`); }
     // 1.5: hours of your income at once, and an essence boost for a while.
     if (rw.income) { const cps = typeof calculateTotalCps === 'function' ? calculateTotalCps() : 0; const ess = Math.max(1e6, cps * 60 * rw.income); state.essence += ess; notes.push(`+${formatNumber(ess)} essence (${rw.income >= 60 ? `${rw.income / 60} hours` : `${rw.income} minutes`} of your income)`); }
-    if (rw.boost) {
+    if (rw.boost && hatchLiftNow()) {
+      const mins = Math.max(60, rw.boost.minutes), L = HATCH_LIFTS[grantHatchLift(null, mins)];
+      notes.push(`${L.icon} ${L.name} for ${mins === 60 ? 'an hour' : `${Math.round(mins / 60)} hours`}, so ${L.text}`);
+    } else if (rw.boost) {
       const now = Date.now(), live = (state.rewardBoostUntil || 0) > now;
       state.rewardBoostMult = Math.max(live ? state.rewardBoostMult || 1 : 1, rw.boost.mult);
       state.rewardBoostUntil = Math.max(now, state.rewardBoostUntil || 0) + rw.boost.minutes * 60000;
@@ -2823,9 +3413,19 @@ const BATTLE = (() => {
     if (rw.starborn && typeof STARBORN !== 'undefined') { STARBORN.grant(rw.starborn); notes.push(`${BEAST_TEMPLATES[rw.starborn].name} joins you`); }
     if (rw.eggs) { state.cometEggBank = (state.cometEggBank || 0) + rw.eggs; notes.push(`+${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''} (${typeof COMET !== 'undefined' && COMET.inComet() ? 'falling now' : 'waiting on the comet'})`); }
     if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with`); }
+    // 1.7: giant eggs (they wait in the Land of the Giants), a giant from the eggs, a titan.
+    if (rw.geggs) { state.giantEggBank = (state.giantEggBank || 0) + rw.geggs; notes.push(`+${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''} (${state.currentSolarSystem === 'giants' && !state.inBeastHub ? 'falling now' : 'waiting in the Land of the Giants'})`); }
+    if (rw.giant && BEAST_TEMPLATES[rw.giant] && typeof deliverCometBeast === 'function') { const t = BEAST_TEMPLATES[rw.giant]; deliverCometBeast(rw.giant); notes.push(`${t.name}, a Tier ${t.tier} ${RARITIES[t.rarity].name} giant, joins you to battle with`); }
+    if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
-    if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
+    if (rw.chest && rw.chest.chest.premium) {
+      // (1.6.2: World 7's, a premium crate in the spawner bar that hatches high on the comet.)
+      const p = rw.chest.chest.premium;
+      B().crates.push({ cap: p.cap, cometMin: p.cometMin });
+      if (typeof updatePremiumCratesDisplay === 'function') updatePremiumCratesDisplay();
+      notes.push(`World chest: a premium crate, in your spawner bar. Opened on the comet, it hatches a comet beast of Tier ${p.cometMin} or higher`);
+    } else if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
       const id = rw.chest.chest.comet;
       deliverCometBeast(id);
       notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), yours to battle with`);
@@ -2841,6 +3441,41 @@ const BATTLE = (() => {
     }
   }
 
+  /**
+   * 1.7: Worlds 10 and 11's achievements (Sam, 4 Dec: rewards of giants, shards, eggs and premium
+   * crates; the hardest in the game are each world's last boss beaten with no giant in your six).
+   * Kept with the comet's (b.cach) and shown on the Battle tab under their worlds.
+   */
+  const SIEGE_ACH = [
+    { id: 'w10_first', group: 'w10', name: 'Through the Outer Gate', desc: 'Win a level of World 10.', count: (c) => [c.siege(10).clears, 1], reward: { shards: 2000, geggs: 2 } },
+    { id: 'w10_10', group: 'w10', name: 'Ten Gates Fallen', desc: 'Win 10 levels of World 10.', count: (c) => [c.siege(10).clears, 10], reward: { premium: 3, eggs: 3 } },
+    { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_1', shards: 3000 } },
+    { id: 'w10_bosses', group: 'w10', name: 'Lords of the Shogunate', desc: 'Beat every lord of World 10.', count: (c) => [c.siege(10).bosses, c.siege(10).bossLevels], reward: { titan: 'lotus_colossus' } },
+    { id: 'w10_stars', group: 'w10', name: 'Every Star of the Shogunate', desc: 'Earn every star in World 10.', count: (c) => [c.siege(10).stars, 20], reward: { titan: 'rhino_bulwark', premium: 5 } },
+    { id: 'w10_clear', group: 'w10', name: 'The Star Shogun Falls', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20).', count: (c) => [c.siege(10).cleared, 1], reward: { titan: 'daidara' } },
+    { id: 'w10_nogiant', group: 'w10', hardest: true, name: 'The Hardest Siege', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(10).noGiant, 1], reward: { giant: 'starweaver_20', premium: 10, shards: 25000 } },
+    { id: 'w11_first', group: 'w11', name: 'Over the Rainbow Bridge', desc: 'Win a level of World 11.', count: (c) => [c.siege(11).clears, 1], reward: { shards: 3000, geggs: 3 } },
+    { id: 'w11_10', group: 'w11', name: 'Ten Halls Burning', desc: 'Win 10 levels of World 11.', count: (c) => [c.siege(11).clears, 10], reward: { giant: 'rimewraith_18', premium: 3 } },
+    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_1', premium: 2 } },
+    { id: 'w11_three', group: 'w11', name: 'Three Giants Abreast', desc: 'Win a level of World 11 with three giants in your six.', count: (c) => [c.siege(11).threeGiants, 1], reward: { geggs: 6, premium: 4 } },
+    { id: 'w11_bosses', group: 'w11', name: 'Twilight of the Gods', desc: 'Beat every god of World 11.', count: (c) => [c.siege(11).bosses, c.siege(11).bossLevels], reward: { titan: 'mantis_reaver' } },
+    { id: 'w11_stars', group: 'w11', name: 'Every Star of the Nine Realms', desc: 'Earn every star in World 11.', count: (c) => [c.siege(11).stars, 20], reward: { titan: 'cobra_matriarch', premium: 5 } },
+    { id: 'w11_clear', group: 'w11', name: 'The Allfather Falls', desc: 'Beat Odin (World 11, level 20).', count: (c) => [c.siege(11).cleared, 1], reward: { titan: 'harpy_sovereign' } },
+    { id: 'w11_odin_flawless', group: 'w11', name: 'Not One Coin for the Allfather', desc: 'Beat Odin (World 11, level 20) with every one of your coins still there.', count: (c) => [c.siege(11).bossFlawless, 1], reward: { titan: 'silverback' } },
+    { id: 'w11_nogiant', group: 'w11', hardest: true, name: 'Ragnarök Without Giants', desc: 'Beat Odin (World 11, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(11).noGiant, 1], reward: { giant: 'cairn_colossus_20', premium: 12, shards: 40000 } },
+  ];
+  // 1.7 (Sam, 5 Dec): collecting beasts. The first five count the Beastopedia's top line (every section);
+  // the last counts every beast apart from the giants and the limited beasts, and gives a giant.
+  const COLLECT_ACH = [
+    { id: 'col_25', group: 'collect', name: 'First Pages', desc: 'Discover 25 beasts in the Beastopedia.', count: (c) => [c.collection.found, 25], reward: { crates: 6, premium: 1 } },
+    { id: 'col_50', group: 'collect', name: 'A Growing Menagerie', desc: 'Discover 50 beasts in the Beastopedia.', count: (c) => [c.collection.found, 50], reward: { crates: 10, premium: 2 } },
+    { id: 'col_100', group: 'collect', name: 'The Hundred-Beast Bestiary', desc: 'Discover 100 beasts in the Beastopedia.', count: (c) => [c.collection.found, 100], reward: { premium: 3, eggs: 3 } },
+    { id: 'col_150', group: 'collect', name: 'Keeper of Many Kinds', desc: 'Discover 150 beasts in the Beastopedia.', count: (c) => [c.collection.found, 150], reward: { premium: 4, eggs: 5, shards: 5000 } },
+    { id: 'col_175', group: 'collect', name: 'Nearly Every Page', desc: 'Discover 175 beasts in the Beastopedia.', count: (c) => [c.collection.found, 175], reward: { premium: 5, geggs: 4, shards: 10000 } },
+    { id: 'col_core', group: 'collect', hardest: true, name: 'The Whole Beastopedia', desc: 'Discover every beast in the Beastopedia apart from the giants and the limited beasts. That means both solar systems, the relics, the Starborn, all fifteen comet species and every Folded Legend.', count: (c) => [c.collection.core.found, c.collection.core.total], reward: { giant: 'prismarch_20', premium: 8, shards: 25000 } },
+  ];
+  /** Every achievement kept in b.cach: the comet's, the Land of the Giants', Worlds 10 and 11's and the collection's. */
+  const extraAch = () => [...(typeof COMET !== 'undefined' ? COMET.ACH : []), ...(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.ACH : []), ...SIEGE_ACH, ...COLLECT_ACH];
   /** 1.5: the comet's achievements (comet.js COMET.ACH): what they count, from saved totals. */
   function cometTotals() {
     const b = B(), cs = state.cometStats || {};
@@ -2851,6 +3486,21 @@ const BATTLE = (() => {
       reached: state.cometUnlocked || state.currentSolarSystem === 'comet' ? 1 : 0, fusions: cs.fusions || 0, shardsMade: cs.shardsMade || 0, cosmicFused: cs.cosmicFused || 0,
       bestTier: cs.bestGrown || 0, species: new Set(ids.map((id) => BEAST_TEMPLATES[id].comet.species)).size,
       prestige: cp, w7stars: stars(7), w8stars: stars(8), noComet: b.noComet || {},
+      collection: typeof beastCollection === 'function' ? beastCollection() : { found: 0, total: 1, core: { found: 0, total: 1 } },
+      // 1.7: the Land of the Giants, counted as the comet is.
+      giant: (() => {
+        const gs = state.giantStats || {};
+        const gids = state.unlockedBeasts.filter((id) => { const t = BEAST_TEMPLATES[id]; return t && t.giant && t.giant.species && t.system === 'giants'; });
+        return { reached: state.giantIntroSeen || state.currentSolarSystem === 'giants' ? 1 : 0, fusions: gs.fusions || 0, cosmicFused: gs.cosmicFused || 0, bestTier: gs.bestGrown || 0,
+          species: new Set(gids.map((id) => BEAST_TEMPLATES[id].giant.species)).size, prestige: state.currentSolarSystem === 'giants' ? state.prestigeLevel || 0 : (state.giantsSystem || {}).prestigeLevel || 0 };
+      })(),
+      // 1.7: a siege world's wins, stars, lords, coins kept, and its last level won with no giant.
+      siege: (w) => {
+        const world = D.WORLDS[w - 1], n = world ? world.levels : 20;
+        const bossAt = world ? Array.from({ length: n }, (_, i) => i + 1).filter((k) => { try { const L = D.level(w, k); return !!(L.boss || (L.bossIds && L.bossIds.length)); } catch (e) { return false; } }) : [];
+        return { clears: Object.keys(b.best).filter((k) => k.startsWith(w + '-')).length, stars: stars(w), bosses: bossAt.filter((k) => b.best[`${w}-${k}`]).length, bossLevels: Math.max(1, bossAt.length),
+          flawless: (b.flawlessLate || {})[w] ? 1 : 0, bossFlawless: (b.flawlessLast || {})[w] ? 1 : 0, cleared: b.best[`${w}-${n}`] ? 1 : 0, noGiant: (b.noGiant || {})[`${w}-${n}`] ? 1 : 0, threeGiants: (b.threeGiants || {})[w] ? 1 : 0 };
+      },
     };
   }
   function checkCometAch() {
@@ -2858,28 +3508,30 @@ const BATTLE = (() => {
     const done = B().cach || (B().cach = {});
     const c = cometTotals();
     let any = false;
-    for (const a of COMET.ACH) {
+    for (const a of extraAch()) {
       if (done[a.id]) continue;
       const [have, need] = a.count(c);
       if (have < need) continue;
       done[a.id] = Date.now(); any = true;
       const notes = [];
       grant(a.reward, notes, a.name);
-      if (typeof spawnToastNotification === 'function') spawnToastNotification('🏅 ' + a.name, notes.join('. '), a.reward.comet ? COMET.svg(a.reward.comet) : '');
+      const pic = a.reward.comet ? COMET.svg(a.reward.comet) : (a.reward.giant || a.reward.titan) && typeof GIANTS !== 'undefined' ? GIANTS.svg(a.reward.giant || a.reward.titan) : '';
+      if (typeof spawnToastNotification === 'function') spawnToastNotification('🏅 ' + a.name, notes.join('. '), pic);
     }
     if (any && typeof saveGame === 'function') saveGame();
   }
-  function cometAchHtml() {
+  function cometAchHtml(groups = [['The Comet', '☄', 'comet']]) {
     const done = B().cach || {};
     const c = cometTotals();
     let html = '';
-    for (const [name, icon, group] of [['The Comet', '☄', 'comet'], ['The Mutant Worlds', '💀', 'hard']]) {
-      const list = COMET.ACH.filter((a) => a.group === group);
+    for (const [name, icon, group] of groups) {
+      const list = extraAch().filter((a) => a.group === group);
+      if (!list.length) continue;
       html += `<div class="bt-system">${name} <small>${list.filter((a) => done[a.id]).length}/${list.length}</small></div><div class="bt-achs">`;
       for (const a of list) {
         const got = !!done[a.id];
         const [have, need] = a.count(c);
-        html += `<div class="bt-ach ${got ? 'done' : ''}">
+        html += `<div class="bt-ach ${got ? 'done' : ''} ${a.hardest ? 'grand' : ''}">
           <div class="bt-medal"><span>${icon}</span></div>
           <div class="bt-ach-body"><b>${a.name}</b><span>${a.desc}</span>
             ${got ? '<em class="bt-ach-got">Earned</em>' : `<div class="bt-bar"><i style="width:${Math.min(100, (have / need) * 100)}%"></i></div><em>${Math.min(have, need).toLocaleString()}/${need.toLocaleString()}</em>`}</div>
@@ -2895,7 +3547,8 @@ const BATTLE = (() => {
   function mergeTotals() {
     const s = state.mergeStats || {};
     const boss = ['shadow_fiend', 'shadow_fiend_evolved', 'void_parasite', 'void_parasite_evolved'];
-    const all = Object.values(BEAST_TEMPLATES).filter((t) => !t.relic && !t.comet && !boss.includes(t.id));
+    // (1.7: the two solar systems only, as "Every Beast" says; the giants' 320 tiers had crept in.)
+    const all = Object.values(BEAST_TEMPLATES).filter((t) => ['prime', 'low_gravity'].includes(t.system || 'prime') && !t.relic && !boss.includes(t.id));
     return [
       { merges: s.merges || 0, mergesOf: s.mergesOf || {}, mutations: s.mutations || 0, cures: s.cures || 0, evolved: s.evolved || 0 },
       { discovered: all.filter((t) => state.unlockedBeasts.includes(t.id)).length, allBeasts: all.length, prestige: Math.max(state.prestigeLevel || 0, (state.primeSystem && state.primeSystem.prestigeLevel) || 0) },
@@ -3063,7 +3716,7 @@ const BATTLE = (() => {
   function openFoe(id) {
     const e = D.ENEMIES[id];
     const s = D.enemyStats(id, D.levelPoints(e.world, e.debut));
-    const roles = { grunt: 'Foot soldier', tank: 'Tough', runner: 'Fast', ranged: 'Shoots from afar', caster: 'Magic from afar', brute: 'Hits hard', swarm: 'Comes in crowds', boss: 'Boss: hits three at once', mutant: 'Giant: many attacks of its own' };
+    const roles = { grunt: 'Foot soldier', tank: 'Tough', runner: 'Fast', ranged: 'Shoots from afar', caster: 'Magic from afar', brute: 'Hits hard', swarm: 'Comes in crowds', boss: 'Boss: hits three at once', mutant: 'Giant: many attacks of its own', tower: 'Tower: its defender strikes the beasts near it' };
     const kills = B().kills[id] || 0;
     const m = el(`<div class="bt-modal"><div class="bt-panel bt-foe-card">
       <img src="${ENEMY_ART.still(id, 240)}" alt="">
@@ -3072,6 +3725,7 @@ const BATTLE = (() => {
       <div class="bt-dim">World ${e.world}: ${D.WORLDS[e.world - 1].name} · first seen at level ${e.debut} · ${roles[e.role]}</div>
       <div>${kindChip(D.enemyAttackKind(id))}${D.traitOf(id) ? ` <span class="bt-kindchip trait">${D.TRAITS[D.traitOf(id)].icon} ${D.TRAITS[D.traitOf(id)].name}</span>` : ''}</div>
       ${D.traitOf(id) ? `<div class="bt-dim">${D.TRAITS[D.traitOf(id)].text}</div>` : ''}
+      ${typeof MUTANTS !== 'undefined' && MUTANTS.SIEGE && MUTANTS.SIEGE.RHYTHM_WORD[id] ? `<div class="bt-rhythm">⏱ Rhythm: ${MUTANTS.SIEGE.RHYTHM_WORD[id]}</div>` : ''}
       ${e.role === 'mutant' ? (() => { const n = MUTANTS.bossNotes(id), mv = [...new Set(MUTANTS.BOSSES[id].moves.map((x) => x.name || MOVE_WORD[x.kind]).filter(Boolean))]; return `<div class="bt-mut-chips">${n.weak ? `<span class="bt-mchip weak">Weak to ${n.weak}</span>` : ''}${n.resist ? `<span class="bt-mchip resist">Resists ${n.resist}</span>` : ''}${n.type ? `<span class="bt-mchip">${n.type.icon} ${n.type.name}</span>` : ''}</div><div class="bt-dim">Its attacks: ${mv.join(', ')}.</div>${n.armour ? `<div class="bt-dim">${n.armour}</div>` : ''}${n.twin ? `<div class="bt-dim">${n.twin}</div>` : ''}`; })() : ''}
       <p>${e.note}</p>
       <div class="bt-stats">${statChips(s)}</div>
@@ -3114,8 +3768,9 @@ const BATTLE = (() => {
     ['Feats', '⚡', (a) => ['blitz', 'underdog', 'flawless', 'flawless_10'].includes(a.id)],
     ['Foes met', '📖', (a) => a.id.startsWith('foes_')],
     ['Perks', '🎖', (a) => a.id.startsWith('perk_')],
-    // (1.6: the giants of Worlds 7 and 8 had no group, so their two never showed; and World 9's own.)
-    ['Giants', '🐉', (a) => a.id === 'mutant_bosses' || a.id === 'apex_bosses'],
+    // (1.6: the giants of Worlds 7 and 8 had no group, so their two never showed; and World 9's own. 1.7: was
+    // headed Giants, which read as the giant beasts; the stars and Old Ways follow it, from the Comet tab.)
+    ['The Mutant Worlds: the bosses', '💀', (a) => a.id === 'mutant_bosses' || a.id === 'apex_bosses'],
     ['The Xeno Dominion', '👽', (a) => a.id.startsWith('xeno_')],
     ['Grand Master', '👑', (a) => a.id === 'all_ach'],
   ];
@@ -3127,9 +3782,12 @@ const BATTLE = (() => {
     if (rw.spins) out.push(`<span class="bt-rw"><i>🎡</i>${rw.spins}</span>`);
     if (rw.essence) out.push(`<span class="bt-rw"><i>✨</i>${formatNumber(rw.essence)}</span>`);
     if (rw.income) out.push(`<span class="bt-rw"><i>✨</i>${rw.income >= 60 ? `${rw.income / 60}h` : `${rw.income}m`} income</span>`);
-    if (rw.boost) out.push(`<span class="bt-rw premium"><i>⚡</i>x${rw.boost.mult} ${rw.boost.minutes >= 60 ? `${rw.boost.minutes / 60}h` : `${rw.boost.minutes}m`}</span>`);
+    if (rw.boost && hatchLiftNow()) out.push(`<span class="bt-rw premium"><i>🥚</i>Hatch boost ${Math.max(1, Math.round(rw.boost.minutes / 60))}h</span>`);
+    else if (rw.boost) out.push(`<span class="bt-rw premium"><i>⚡</i>x${rw.boost.mult} ${rw.boost.minutes >= 60 ? `${rw.boost.minutes / 60}h` : `${rw.boost.minutes}m`}</span>`);
     if (rw.shards) out.push(`<span class="bt-rw premium"><i>${typeof COMET !== 'undefined' ? COMET.shardSvg() : '☄'}</i>${formatNumber(rw.shards)} shards</span>`);
     if (rw.eggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''}</span>`);
+    if (rw.geggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''}</span>`);
+    for (const gid of [rw.giant, rw.titan]) if (gid && BEAST_TEMPLATES[gid] && typeof GIANTS !== 'undefined') { const t = BEAST_TEMPLATES[gid]; out.push(`<span class="bt-rw legend comet-rw giant-rw ${got ? '' : 'hidden'}">${GIANTS.svg(gid)}<b>${t.name.replace(/^The /, '')}</b><small>${t.titan ? 'Titan' : `T${t.tier} ${GIANTS.STAGE_WORD[t.giant.stage]}`}</small></span>`); }
     if (rw.comet && BEAST_TEMPLATES[rw.comet] && typeof COMET !== 'undefined') { const t = BEAST_TEMPLATES[rw.comet]; out.push(`<span class="bt-rw legend comet-rw ${got ? '' : 'hidden'}">${COMET.svg(rw.comet)}<b>${t.name.replace(/^The /, '')}</b><small>T${t.tier} ${COMET.STAGE_WORD[t.comet.stage]}</small></span>`); }
     if (rw.starborn && BEAST_TEMPLATES[rw.starborn] && typeof STARBORN !== 'undefined') out.push(`<span class="bt-rw legend comet-rw starborn-rw ${got ? '' : 'hidden'}">${STARBORN.svg(rw.starborn)}<b>${BEAST_TEMPLATES[rw.starborn].name.replace(/^The /, '')}</b></span>`);
     if (rw.legend) out.push(`<span class="bt-rw legend"><img data-legend="${rw.legend}" alt="">${D.LEGENDS[rw.legend].name.replace(/^The /, '')}</span>`);
@@ -3160,21 +3818,27 @@ const BATTLE = (() => {
     }
     return html;
   }
+  const a0 = (list) => list[0].id;
   function openAchievements(which = 'battle') {
     const b = B();
     const t = totals();
     const mergeDone = Object.keys(b.mach || {}).length;
-    const cometN = typeof COMET !== 'undefined' ? COMET.ACH.length : 0, cometDone = Object.keys(b.cach || {}).length;
+    const cometN = typeof COMET !== 'undefined' ? extraAch().length : 0, cometDone = Object.keys(b.cach || {}).length;
     const sh = sheet('Achievements', `${Object.keys(b.ach).length + mergeDone + cometDone} of ${D.ACHIEVEMENTS.length + MERGE_ACH.length + cometN} earned`);
-    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
+    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof GIANT_LAND !== 'undefined' ? `<button class="${which === 'giants' ? 'on' : ''}" data-w="giants">Giants</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
     const bindTabs = () => sh.body.querySelectorAll('.bt-ach-tabs button').forEach((btn) => btn.addEventListener('click', () => { click(); sh.close(); openAchievements(btn.dataset.w); }));
     if (which === 'merge') { sh.body.innerHTML = tabs + mergeAchHtml(); bindTabs(); return; }
     if (which === 'comet' && cometN) { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml(); bindTabs(); return; }
+    if (which === 'giants' && typeof GIANT_LAND !== 'undefined') { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml([['The Land of the Giants', '⛰', 'giants']]); bindTabs(); return; }
     if (which === 'limited' && typeof LIMITED !== 'undefined') { sh.body.innerHTML = tabs + LIMITED.achHtml(rewardChips); bindTabs(); return; }
     let html = tabs;
+    const extra = typeof COMET !== 'undefined';
+    if (extra) checkCometAch();
     for (const [name, icon, test] of ACH_GROUPS) {
       const list = D.ACHIEVEMENTS.filter(test);
       if (!list.length) continue;
+      // (1.7: Worlds 10 and 11 and the Beastopedia, kept with the comet's in b.cach, go before Grand Master.)
+      if (a0(list) === 'all_ach' && extra) html += cometAchHtml([['World 10: the Celestial Shogunate', '🏯', 'w10'], ['World 11: the Nine Realms', '⚡', 'w11'], ['The Beastopedia', '📖', 'collect']]);
       html += `<div class="bt-system">${name} <small>${list.filter((a) => b.ach[a.id]).length}/${list.length}</small></div><div class="bt-achs">`;
       for (const a of list) {
         const done = !!b.ach[a.id];
@@ -3188,6 +3852,7 @@ const BATTLE = (() => {
         </div>`;
       }
       html += '</div>';
+      if (a0(list) === 'mutant_bosses' && extra) html += cometAchHtml([['The Mutant Worlds: stars and the Old Ways', '💀', 'hard']]);
     }
     sh.body.innerHTML = html;
     bindTabs();
@@ -3289,7 +3954,9 @@ const BATTLE = (() => {
         try { beastopediaLegends(); } catch (e) { console.error(e); }
         // (1.5: the comet's section last of all, after the Legends.)
         const grid = document.getElementById('beastopedia-grid');
-        if (grid) grid.querySelectorAll('[data-comet]').forEach((x) => grid.appendChild(x));
+        // (1.7, Sam 7 Dec: the comet's, then the Starborn, then the giants, at the very bottom.)
+        const tail = (sel) => grid.querySelectorAll(sel).forEach((x) => grid.appendChild(x));
+        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); }
         return r;
       };
       renderBeastopedia.battleHooked = true;
@@ -3309,7 +3976,7 @@ const BATTLE = (() => {
             if (!id || !D.canBattle(id)) { box.innerHTML = ''; }
             else {
               const p = prestigeOf(id);
-              box.innerHTML = `<div class="bt-details-title">Battle${p ? ` · Prestige ${p}` : ''} · <b class="bt-mana-cost">💧 ${D.costOf(id)} mana</b> · recharges in ${D.cooldownOf(id)}s</div><div class="bt-stats">${statChips(D.beastStats(id, p))}${kindChip(D.attackKind(id, p))}</div>`;
+              box.innerHTML = `<div class="bt-details-title">Battle${p ? ` · Prestige ${p}` : ''} · <b class="bt-mana-cost">💧 ${D.costOf(id)} mana</b> · recharges in ${D.cooldownOf(id)}s</div><div class="bt-stats">${statChips(D.beastStats(id, p))}${kindChip(D.attackKind(id, p))}</div>${(D.T(id) || {}).giant && typeof GIANTS !== 'undefined' ? GIANTS.movesHtml(id, p) : ''}`;
             }
           }
         } catch (e) { console.error(e); }
@@ -3320,5 +3987,5 @@ const BATTLE = (() => {
     renderTab();
   }
 
-  return { init, renderTab, start, openWorld, openLevel, openWiki, openAchievements, openHow, openLegends, openLegend, noteOwned, B, totals, get run() { return run; }, closeSheets, checkMergeAch, checkCometAch };
+  return { init, renderTab, start, openWorld, openLevel, openWiki, openAchievements, openHow, openLegends, openLegend, noteOwned, B, totals, legendCount: () => ({ found: legendsOwned().length, total: D.LEGEND_LIST.length }), get run() { return run; }, closeSheets, checkMergeAch, checkCometAch };
 })();

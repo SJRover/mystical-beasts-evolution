@@ -63,8 +63,8 @@ const BattleEngine = (() => {
         const stats = sync ? BATTLE_DATA.syncStats(c.id, sync) : BATTLE_DATA.beastStats(c.id, c.prestige || 0);
         const tier = sync && sync.tier ? Math.min(sync.tier, BATTLE_DATA.T(c.id).tier) : BATTLE_DATA.T(c.id).tier;
         return {
-          id: c.id, prestige: c.prestige || 0, stats, sync, cooldown: ((BATTLE_DATA.T(c.id) || {}).comet ? Math.round(tier * BATTLE_DATA.COMET_REST) : tier) * (opts.rest || 1) * (kind === 'slow' ? 2 : 1), ready: 0,
-          cost: (BATTLE_DATA.T(c.id) || {}).comet ? BATTLE_DATA.cometCost(tier) : BATTLE_DATA.costOfTier(tier),
+          id: c.id, prestige: c.prestige || 0, stats, sync, cooldown: ((BATTLE_DATA.T(c.id) || {}).giant ? BATTLE_DATA.cooldownOf(c.id) : (BATTLE_DATA.T(c.id) || {}).comet ? Math.round(tier * BATTLE_DATA.COMET_REST) : tier) * (opts.rest || 1) * (kind === 'slow' ? 2 : 1), ready: 0,
+          cost: (BATTLE_DATA.T(c.id) || {}).giant ? BATTLE_DATA.costOf(c.id) : (BATTLE_DATA.T(c.id) || {}).comet ? BATTLE_DATA.cometCost(tier) : BATTLE_DATA.costOfTier(tier),
           // An evolved form: its special, once a battle, and one of it on the field at a time.
           evolved: !!c.evolved, ability: c.evolved ? BATTLE_DATA.abilityOf(c.id) : null, abilityUsed: false, unit: null,
           // (by look; a synced one keeps its kind. 1.5: an area beast that shoots bursts for a third.)
@@ -95,7 +95,7 @@ const BattleEngine = (() => {
       // level won by beating its bosses (no coin pile at their end).
       this.zones = [];
       this.mut = typeof MUTANTS !== 'undefined' && level.world >= 7;
-      this.bossFight = level.win === 'bosses' || level.win === 'all';
+      this.bossFight = level.win === 'bosses' || level.win === 'all' || level.win === 'keep';
       this.deployed = 0;
       this.hurry = 0;
       this.maxTierUsed = 0;
@@ -106,6 +106,8 @@ const BattleEngine = (() => {
       this.wild = !this.mut && level.world <= 6;
       // Bombs lobbed and on their way down (the Lobs bombs trait): where, when, how hard.
       this.shells = [];
+      // 1.7: shots a giant has thrown, on their way to their targets.
+      this.bolts = [];
     }
 
     get yours() { return this.units.filter((u) => u.side === 'you' && u.state !== 'dying'); }
@@ -142,7 +144,9 @@ const BattleEngine = (() => {
       const friends = this.units.filter((o) => o.side === u.side && o.state !== 'dying');
       const near = (list, R, x = u.x, y = u.y) => list.filter((o) => Math.hypot(o.x - x, o.y - y) - o.r <= R);
       const reach = { blast: 190, freeze: 200, gust: 230, quake: 210, gravity: 220, starfall: 450, volley: u.reach * 1.6 + 120, leap: 480, dash: 520, stagger: u.reach + 140, anchor: 700, blizzard: 260, solarflare: 300, constellation: 650, eventhorizon: 700 }[c.ability];
-      if (reach && !near(foes, reach).length) { this.events.push({ type: 'special-miss', unit: u }); return false; }
+      // (1.6.2: Anchor reaches a boss anywhere on the field, so it never misses while one is there.)
+      const bosses = c.ability === 'anchor' ? this.units.filter((o) => o.side !== u.side && o.boss && o.state !== 'dying' && o.hp > 0) : [];
+      if (reach && !bosses.length && !near(foes, reach).length) { this.events.push({ type: 'special-miss', unit: u }); return false; }
       // (Dispel needs a boss winding up a move within 800, or an enemy near it with a shield or a war cry.)
       const winding = foes.filter((f) => f.cast && f.cast.stage === 'wind' && Math.hypot(f.x - u.x, f.y - u.y) - f.r <= 800);
       if (c.ability === 'dispel' && !winding.length && !near(foes, 300).some((f) => f.buffUntil > this.time || f.shieldUntil > this.time || f.mirrorShield > this.time || f.hardenUntil > this.time)) { this.events.push({ type: 'special-miss', unit: u }); return false; }
@@ -177,8 +181,14 @@ const BattleEngine = (() => {
           break;
         }
         case 'anchor': {
-          const o = foes.filter((f) => f.boss && Math.hypot(f.x - u.x, f.y - u.y) - f.r <= 700)[0] || nearest(foes, 700, 1)[0];
-          if (o) { o.anchorUntil = now + 6; o.slowUntil = Math.max(o.slowUntil, now + 6); hit.push(o); }
+          // 1.6.2: a boss anywhere on the field, the one winding a move up first, else the nearest; with no
+          // boss, the nearest enemy within 700. A giant's wind-up stops, and it starts nothing for six seconds.
+          const dist = (o) => Math.hypot(o.x - u.x, o.y - u.y);
+          const o = bosses.filter((f) => f.cast && f.cast.stage === 'wind').sort((a, b) => dist(a) - dist(b))[0] || bosses.sort((a, b) => dist(a) - dist(b))[0] || nearest(foes, 700, 1)[0];
+          if (o) {
+            o.anchorUntil = now + 6; o.slowUntil = Math.max(o.slowUntil, now + 6); hit.push(o);
+            if (o.mutant && typeof MUTANTS !== 'undefined' && MUTANTS.anchor) MUTANTS.anchor(this, o);
+          }
           break;
         }
         case 'dispel':
@@ -247,6 +257,9 @@ const BattleEngine = (() => {
       // 1.5: a comet beast's passive, always on (comet.js).
       const ct = (BATTLE_DATA.T(c.id) || {}).comet;
       if (ct && typeof COMET !== 'undefined') u.passives = { [COMET.BY_ID[ct.species].passive]: true };
+      // 1.7: a giant (giants.js): no basic blows, its moves each on a clock of its own; it lumbers, and
+      // nothing can knock it back, hold it or pin it (it can still be stunned).
+      if ((BATTLE_DATA.T(c.id) || {}).giant && typeof GIANTS !== 'undefined') this.makeGiant(u, c.id, c.prestige || 0);
       this.mana -= c.cost;
       if (this.firstDeployAt == null) this.firstDeployAt = this.time;
       let x = Math.max(r + 10, Math.min(ARENA.w - r - 10, xFrac * ARENA.w));
@@ -262,6 +275,202 @@ const BattleEngine = (() => {
       this.maxTierUsed = Math.max(this.maxTierUsed, (BATTLE_DATA.T(c.id) || { tier: 1 }).tier);
       this.events.push({ type: 'deploy', unit: u });
       return u;
+    }
+
+    /** 1.7: unit u becomes giant `id` (giants.js). */
+    makeGiant(u, id, prestige) {
+      const ms = GIANTS.moves(id, prestige);
+      const d = GIANTS.dataOf(id) || {};
+      u.giant = { id, moves: ms.map((m) => ({ ...m, readyAt: this.time + (m.key === 'light' ? 0.4 : Math.min(3, m.every * 0.35)) })), cast: null };
+      u.noBasic = true;
+      u.baseSpeed = u.speed = GIANTS.speedOf(id);
+      // (It stops for its light move's reach; its others go off whenever something is in theirs.)
+      const light = ms.find((m) => m.key === 'light') || ms[0];
+      u.reach = light ? light.reach : u.reach;
+      u.passives = { ...(u.passives || {}), unshakeable: true, ...(d.passive ? { [d.passive]: true } : {}) };
+      // (1.7, World 10 and 11's reward giants: what it resists, and what it hunts and hits harder.)
+      u.resist = d.resist || null; u.bane = d.bane || null;
+    }
+
+    /** What a giant's move `m` would go for now: { unit, x, y, dir } or null. */
+    giantAim(u, m, foes, friends) {
+      const edge = (o) => Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r;
+      const inReach = foes.filter((o) => edge(o) <= m.reach);
+      const byNear = (a, b) => edge(a) - edge(b);
+      const at = (o) => ({ unit: o, x: o.x, y: o.y });
+      switch (m.kind) {
+        case 'ring': {
+          const near = foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r).sort(byNear)[0];
+          return near ? { unit: near, x: u.x, y: u.y } : null;
+        }
+        case 'heal': {
+          const hurt = friends.filter((o) => o.hp < o.maxHp * 0.85 && Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r);
+          return hurt.length ? { unit: null, x: u.x, y: u.y } : null;
+        }
+        case 'meteor': { const far = inReach.sort((a, b) => edge(b) - edge(a))[0]; return far ? at(far) : null; }
+        // (A pounce goes for the nearest that is not already at its claws, if there is one.)
+        case 'pounce': { const o = inReach.filter((q) => edge(q) > 60).sort(byNear)[0] || inReach.sort(byNear)[0]; return o ? at(o) : null; }
+        case 'gulp': {
+          // (Something small enough to swallow, if one is in reach; else the nearest, to bite.)
+          const lim = m.pts * 3 * 2.5;
+          const small = inReach.filter((o) => !o.boss && !o.mutant && o.hp <= lim).sort(byNear)[0];
+          const o = small || inReach.sort(byNear)[0];
+          return o ? at(o) : null;
+        }
+        case 'slam': {
+          const o = inReach.sort(byNear)[0];
+          if (!o) return null;
+          // (Its fists come down on the target, or as far towards it as its arms reach.)
+          const d = Math.hypot(o.x - u.x, o.y - u.y) || 1, far = Math.min(d, u.r + m.reach);
+          return { unit: o, x: u.x + ((o.x - u.x) / d) * far, y: u.y + ((o.y - u.y) / d) * far };
+        }
+        default: { const o = inReach.sort(byNear)[0]; return o ? at(o) : null; }
+      }
+    }
+
+    /**
+     * 1.7: a giant's turn. While a move winds up or strikes it stands still and does nothing else (and
+     * returns true); otherwise a move whose clock is up and that has something in its reach starts
+     * (the heavy first). Badly hurt with Shell up, it hides in its shell.
+     */
+    giantTick(u, dt) {
+      const now = this.time, G = u.giant;
+      if (u.passives.mend && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * (now - u.lastHurt > 2 ? 0.012 : 0.004) * dt);
+      if (u.shellUntil > now) { u.state = 'fight'; return true; }
+      if (G.cast) {
+        const c = G.cast;
+        // (Slowed, it winds up slower; a war drum's haste, faster.)
+        c.k += dt * (u.slowUntil > now ? 0.6 : 1) * (u.hasteUntil > now ? 1.3 : 1);
+        if (c.m.kind === 'pounce' && !c.struck) this.giantLeap(u, c);
+        if (!c.struck && c.k >= c.wind) { c.struck = true; this.giantStrike(u, c); }
+        if (c.k >= c.wind + c.rec) G.cast = null;
+        u.state = 'fight';
+        return true;
+      }
+      const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o) && !(o.charmedUntil > now && o.side === 'you'));
+      const friends = this.units.filter((o) => o.side === u.side && o.state !== 'dying');
+      const order = { heavy: 0, third: 1, light: 2 };
+      for (const m of [...G.moves].sort((a, b) => order[a.key] - order[b.key])) {
+        if (now < m.readyAt) continue;
+        const aim = this.giantAim(u, m, foes, friends);
+        if (!aim) continue;
+        m.readyAt = now + m.every;
+        G.cast = { m, k: 0, wind: m.wind, rec: 0.3 + m.wind * 0.3, target: aim.unit, x: aim.x, y: aim.y, dx: aim.x - u.x, dy: aim.y - u.y, struck: false, start: now };
+        if (aim.unit) u.target = aim.unit;
+        u.state = 'fight';
+        this.events.push({ type: 'giant', stage: 'wind', unit: u, move: m, x: aim.x, y: aim.y });
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * 1.7: a pounce in the air. For the first 40% of the wind-up it crouches, its aim following its
+     * target; then it leaps, from where it stood to just short of where its target was, landing as
+     * the wind-up ends. c.lift, how high it is, is for drawing.
+     */
+    giantLeap(u, c) {
+      const CROUCH = 0.4, live = c.target && c.target.state !== 'dying' && c.target.hp > 0;
+      if (c.sx == null) { c.sx = u.x; c.sy = u.y; }
+      if (c.k < c.wind * CROUCH) { if (live) { c.x = c.target.x; c.y = c.target.y; } c.lift = 0; return; }
+      if (c.lx == null) {
+        const dx = c.x - c.sx, dy = c.y - c.sy, d = Math.hypot(dx, dy) || 1;
+        const stop = Math.max(0, d - u.r * 0.5 - (live ? c.target.r : 30) * 0.5);
+        c.lx = Math.max(u.r + 4, Math.min(ARENA.w - u.r - 4, c.sx + (dx / d) * stop));
+        c.ly = Math.max(PILES.foe.y, Math.min(PILES.you.y, c.sy + (dy / d) * stop));
+        c.span = Math.hypot(c.lx - c.sx, c.ly - c.sy);
+      }
+      const q = Math.min(1, (c.k - c.wind * CROUCH) / (c.wind * (1 - CROUCH))), e = q * q * (3 - 2 * q);
+      u.x = c.sx + (c.lx - c.sx) * e; u.y = c.sy + (c.ly - c.sy) * e;
+      c.lift = Math.sin(Math.PI * q) * Math.min(150, 50 + c.span * 0.35);
+    }
+
+    /** What a giant's move does to one enemy beyond its damage. */
+    giantFx(u, o, fx) {
+      if (!fx || !o || o.state === 'dying') return;
+      const now = this.time;
+      if (fx.stun) { o.stunUntil = Math.max(o.stunUntil, now + fx.stun); o.frozen = false; }
+      if (fx.slow) o.slowUntil = Math.max(o.slowUntil, now + fx.slow);
+      if (fx.burn) { o.burnUntil = now + fx.burn; o.burnDps = Math.max(o.burnDps || 0, u.light * 0.5); }
+      if (fx.taunt && !o.mutant) { o.tauntBy = u; o.tauntUntil = now + fx.taunt; }
+      if (fx.knock && !o.boss && !o.mutant && !(o.passives && o.passives.unshakeable)) {
+        const d = Math.hypot(o.x - u.x, o.y - u.y) || 1;
+        o.x = Math.max(o.r + 4, Math.min(ARENA.w - o.r - 4, o.x + ((o.x - u.x) / d) * fx.knock));
+        o.y = Math.max(PILES.foe.y - 40, Math.min(PILES.you.y + 40, o.y + ((o.y - u.y) / d) * fx.knock));
+      }
+    }
+
+    /** The moment a giant's move lands. */
+    giantStrike(u, c) {
+      const m = c.m, now = this.time, heavy = m.key !== 'light';
+      const dmg = m.pts * 3 * (u.buffUntil > now ? u.buff : 1) * (u.sapUntil > now ? 0.67 : 1);
+      const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o));
+      const live = (o) => o && o.state !== 'dying' && o.hp > 0 && this.visible(o);
+      const hit = [];
+      const bane = (o) => (u.bane && (u.bane.roles.includes(o.role) || (o.boss && u.bane.roles.includes('boss'))) ? u.bane.k : 1);
+      const strike = (o, k = 1) => { this.hurt(o, dmg * k * bane(o), u, heavy); this.giantFx(u, o, m.fx); hit.push(o); };
+      // (Its aim follows its target to the end of the wind-up, as long as that is still in reach.)
+      if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam' && m.kind !== 'pounce') { c.x = c.target.x; c.y = c.target.y; }
+      const dir = (() => { const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; })();
+      const inArc = (o, reach, arc) => { const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1; return d - u.r - o.r <= reach && (dx * dir.x + dy * dir.y) / d >= Math.cos(arc / 2); };
+      let at = { x: c.x, y: c.y };
+      switch (m.kind) {
+        case 'melee': if (live(c.target) && Math.hypot(c.target.x - u.x, c.target.y - u.y) - u.r - c.target.r <= m.reach + 30) strike(c.target); break;
+        case 'gulp': {
+          const o = c.target;
+          if (!live(o) || Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r > m.reach + 30) break;
+          if (!o.boss && !o.mutant && o.hp <= dmg * 2.5) {
+            hit.push(o); this.hurt(o, o.hp + 1, u, true);
+            u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.08);
+            this.events.push({ type: 'giant', stage: 'gulped', unit: u, target: o });
+          } else strike(o);
+          break;
+        }
+        case 'throw': case 'barrage': {
+          const list = m.kind === 'barrage' ? foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r <= m.reach).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, m.n || 3) : live(c.target) ? [c.target] : [];
+          for (const o of list) {
+            const d = Math.hypot(o.x - u.x, o.y - u.y);
+            const dur = Math.max(0.18, d / (m.kind === 'barrage' ? 750 : 950));
+            this.bolts.push({ to: o, by: u, at: now + dur, dmg, heavy, fx: m.fx, side: u.side });
+            this.events.push({ type: 'giant', stage: 'shot', unit: u, move: m, to: o, dur });
+          }
+          break;
+        }
+        case 'lob': case 'meteor': {
+          const dur = m.kind === 'meteor' ? 0.8 : 0.9;
+          this.shells.push({ x: c.x, y: c.y, at: now + dur, dmg, by: u, side: u.side, r: m.r, heavy, fx: m.fx, giant: m.kind });
+          this.events.push({ type: 'giant', stage: 'shot', unit: u, move: m, x: c.x, y: c.y, dur });
+          break;
+        }
+        case 'ring': at = { x: u.x, y: u.y }; for (const o of foes) if (Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) strike(o); break;
+        case 'slam': for (const o of foes) if (Math.hypot(o.x - c.x, o.y - c.y) - o.r <= m.r) strike(o); break;
+        case 'pounce': {
+          // (It lands claws first, a little in front of itself, on everything there.)
+          c.lift = 0;
+          at = { x: u.x + dir.x * u.r * 0.6, y: u.y + dir.y * u.r * 0.6 };
+          for (const o of foes) if (Math.hypot(o.x - at.x, o.y - at.y) - o.r <= m.r) strike(o);
+          break;
+        }
+        case 'sweep': case 'cone': for (const o of foes) if (inArc(o, m.reach, m.arc)) strike(o); break;
+        case 'beam': {
+          const L = u.r + m.reach;
+          at = { x: u.x + dir.x * L, y: u.y + dir.y * L };
+          for (const o of foes) {
+            const px = o.x - u.x, py = o.y - u.y, along = px * dir.x + py * dir.y;
+            if (along < 0 || along > L + o.r) continue;
+            if (Math.abs(px * dir.y - py * dir.x) <= (m.w || 40) + o.r) strike(o);
+          }
+          break;
+        }
+        case 'heal': {
+          at = { x: u.x, y: u.y };
+          for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * (m.fx.heal || 0.15) * (o === u ? 0.5 : 1)); hit.push(o); }
+          break;
+        }
+      }
+      // A war drum: the beasts round it fight faster for a while.
+      if (m.fx && m.fx.haste) for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) <= (m.r || 220) + 60) o.hasteUntil = now + m.fx.haste;
+      this.events.push({ type: 'giant', stage: 'strike', unit: u, move: m, x: at.x, y: at.y, dir, targets: hit });
     }
 
     spawnFoe(s) {
@@ -281,6 +490,7 @@ const BattleEngine = (() => {
       const area = BATTLE_DATA.enemyAttackKind(e.id) === 'area' && e.role !== 'boss' ? 0.5 : 0;
       const u = unitFrom('foe', e.id, BATTLE_DATA.enemyStats(e.id, this.level.points * (s.mul || 1)), Math.min(110, BATTLE_DATA.enemyRadius(e.id) * (elite ? 1.15 : 1) * (champ ? 1.45 : 1)), { hpMul: role.hp || 1, multi: champ ? 2 : role.multi || 1, boss: e.role === 'boss', elite, area });
       u.shooter = e.role === 'ranged' || e.role === 'caster';
+      u.role = e.role;
       u.champ = champ;
       u.weak = (s.mul || 1) < 1;
       // Its ability (battle_data.js TRAITS), on a clock of its own.
@@ -409,9 +619,16 @@ const BattleEngine = (() => {
       if (this.shells.length) {
         for (const sh of this.shells.filter((q) => q.at <= this.time)) {
           this.events.push({ type: 'boom', x: sh.x, y: sh.y, r: sh.r });
-          for (const o of this.units) if (o.side !== sh.side && o.state !== 'dying' && !o.burrowed && Math.hypot(o.x - sh.x, o.y - sh.y) - o.r <= sh.r) this.hurt(o, sh.dmg, sh.by, sh.heavy);
+          for (const o of this.units) if (o.side !== sh.side && o.state !== 'dying' && !o.burrowed && Math.hypot(o.x - sh.x, o.y - sh.y) - o.r <= sh.r) { this.hurt(o, sh.dmg, sh.by, sh.heavy); if (sh.fx && sh.by) this.giantFx(sh.by, o, sh.fx); }
         }
         this.shells = this.shells.filter((q) => q.at > this.time);
+      }
+      if (this.bolts.length) {
+        for (const bo of this.bolts.filter((q) => q.at <= this.time)) {
+          const o = bo.to;
+          if (o && o.state !== 'dying' && o.hp > 0 && this.visible(o)) { this.hurt(o, bo.dmg, bo.by, bo.heavy); if (bo.fx) this.giantFx(bo.by, o, bo.fx); }
+        }
+        this.bolts = this.bolts.filter((q) => q.at > this.time);
       }
       if (this.mut) MUTANTS.step(this, dt);
       if (this.result) return;
@@ -458,6 +675,13 @@ const BattleEngine = (() => {
             // A giant is not shoved about by beasts.
             if (a.mutant && !b.mutant) wa = 0.03;
             else if (b.mutant && !a.mutant) wa = 0.97;
+            // (1.7, Sam, 6 Dec: nor is one of yours dragged along by its own beasts pushing past it; they
+            // are moved round it instead. A beast standing to fight still makes a walking giant step round.)
+            else if (same && a.giant && !b.giant && !(planted(b) && !planted(a))) wa = 0.12;
+            else if (same && b.giant && !a.giant && !(planted(a) && !planted(b))) wa = 0.88;
+            // (1.7: World 10's towers never move; whatever touches one is moved instead.)
+            if (a.fixed && b.fixed) continue;
+            if (a.fixed) wa = 0; else if (b.fixed) wa = 1;
             a.x -= nx * push * wa; a.y -= ny * push * wa;
             b.x += nx * push * (1 - wa); b.y += ny * push * (1 - wa);
             for (const u of [a, b]) {
@@ -470,7 +694,8 @@ const BattleEngine = (() => {
     }
 
     /** Whether a unit can be seen and hit: not underground, not invisible. */
-    visible(o) { return !o.burrowed && !o.airborne && !(o.cloakUntil > this.time); }
+    // (1.7: World 10's keep is not a target while its gate is barred.)
+    visible(o) { return !o.burrowed && !o.airborne && !(o.cloakUntil > this.time) && !o.barred; }
 
     /** An enemy's ability on its clock: cloaking, healing, summoning. */
     traitTick(u) {
@@ -512,12 +737,14 @@ const BattleEngine = (() => {
       if (u.mutant && MUTANTS.think(this, u, dt)) return;
       // (1.5: comet passives. Unshakeable is never stunned; Frostproof is never frozen or slowed.)
       if (u.passives) {
-        if (u.passives.unshakeable) { u.stunUntil = -1; u.frozen = false; }
+        if (u.passives.unshakeable && !u.giant) { u.stunUntil = -1; u.frozen = false; }
         if (u.passives.frostproof) { u.slowUntil = -1; if (u.frozen) { u.frozen = false; u.stunUntil = -1; } }
       }
       // Stunned or frozen: nothing until it wears off (the blow it was winding up waits too).
       if (u.stunUntil > this.time) return;
       u.frozen = false;
+      // 1.7: a giant's moves, on their clocks (giantTick); while one is under way it does nothing else.
+      if (u.giant && !(u.charmedUntil > this.time) && this.giantTick(u, dt)) return;
       // 1.6 (World 9): a beast under an alien's mind control fights its own side until it wears off;
       // the rest of your beasts do not strike back at it.
       if (u.charmedUntil > this.time && u.side === 'you') {
@@ -572,7 +799,7 @@ const BattleEngine = (() => {
       for (const o of foes) {
         const d = Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r;
         // (1.6: a beast would rather strike something else in reach than a drone its master protects.)
-        const s = d + (o.puppetOn ? 80 : 0);
+        const s = d + (o.puppetOn ? 80 : 0) - (u.tauntBy === o && u.tauntUntil > this.time ? 600 : 0);
         if (d <= u.reach && s < bs) { bs = s; bd = d; best = o; }
       }
       if (best) {
@@ -595,7 +822,8 @@ const BattleEngine = (() => {
           const dx = best.x - u.x, dy = best.y - u.y, dd = Math.hypot(dx, dy) || 1, st = Math.min(bd - 4, u.baseSpeed * 0.5 * dt);
           u.x += (dx / dd) * st; u.y += (dy / dd) * st;
         }
-        u.swing -= dt * (u.slowUntil > this.time ? 0.6 : 1) * (u.side === 'you' && this.hasteNear(u) ? 1.3 : 1) * (u.swingRate || 1);
+        // (1.7, World 10: a beast sealed by a talisman strikes at half speed.)
+        u.swing -= dt * (u.slowUntil > this.time ? 0.6 : 1) * (u.side === 'you' && this.hasteNear(u) ? 1.3 : 1) * (u.hasteUntil > this.time ? 1.4 : 1) * (u.sealUntil > this.time ? 0.5 : 1) * (u.swingRate || 1);
         if (u.swing <= 0) {
           u.swing += 1;
           if (!u.noBasic) this.attack(u, foes);
@@ -604,6 +832,8 @@ const BattleEngine = (() => {
       }
       u.target = null;
       u.swing = Math.max(0, u.swing - dt);
+      // (1.7: taunted by a giant, it goes for that giant.)
+      if (u.tauntUntil > this.time && u.tauntBy && u.tauntBy.state !== 'dying' && u.tauntBy.hp > 0) { u.state = 'walk'; u.capturing = false; this.approach(u, u.tauntBy, dt, foes); u.y = Math.max(PILES.foe.y - 60, Math.min(PILES.you.y + 60, u.y)); return; }
       // (1.5: a sniper or a bomb-lobber stays at its camp by its own coins, waiting for something in range.)
       // (For 20 to 30 seconds at most: then on like the rest, so a camp never holds a battle up for good.)
       if (u.campY && u.side === 'foe' && u.y >= u.campY) {
@@ -633,7 +863,9 @@ const BattleEngine = (() => {
       // enemy (or the more room), so it finds a space to attack from.
       let block = null;
       for (const o of this.units) {
-        if (o === u || o.side !== u.side || o.state === 'dying') continue;
+        // (1.7: one standing still in the way, or a giant, is gone round by roundAlly instead, on the
+        // shorter side; this is for one walking slower.)
+        if (o === u || o.side !== u.side || o.state === 'dying' || this.standing(o)) continue;
         const ady = (o.y - u.y) * dir, adx = o.x - u.x, touch = u.r + o.r + 10;
         if (ady > -4 && ady < touch && Math.abs(adx) < touch * 0.85 && (o.state !== 'walk' || o.speed < u.speed * 0.95 || o.stunUntil > this.time)) { block = o; break; }
       }
@@ -704,6 +936,9 @@ const BattleEngine = (() => {
         const dx = pile.x - u.x, dy = pile.y - u.y, d = Math.hypot(dx, dy) || 1;
         vx = dx / d; vy = dy / d;
       }
+      // (Walking on, the way is checked 600 ahead; in their home band, to their pile.)
+      const way = inHome ? this.roundAlly(u, pile.x, pile.y, pile.x) : this.roundAlly(u, u.x + vx * 600, u.y + vy * 600, pile.x);
+      if (way.bent) { const wx = way.x - u.x, wy = way.y - u.y, wd = Math.hypot(wx, wy) || 1; vx = wx / wd; vy = wy / wd; }
       u.x += vx * u.speed * dt * slow;
       u.y += vy * u.speed * dt * slow;
       u.y = Math.max(PILES.foe.y - 60, Math.min(PILES.you.y + 60, u.y));
@@ -734,10 +969,51 @@ const BattleEngine = (() => {
           if (score < best) { best = score; bx = px; by = py; }
         }
       }
-      const dx = bx - u.x, dy = by - u.y, d = Math.hypot(dx, dy) || 1;
+      const way = this.roundAlly(u, bx, by, tgt.x);
+      const dx = way.x - u.x, dy = way.y - u.y, d = Math.hypot(dx, dy) || 1;
       const step = Math.min(d, u.speed * dt);
       u.x = Math.max(u.r + 4, Math.min(ARENA.w - u.r - 4, u.x + (dx / d) * step));
       u.y += (dy / d) * step;
+    }
+
+    /** 1.7: one of a unit's own side it goes round rather than waits behind: a giant, or one standing still (fighting, shooting, taking coins, stunned). */
+    standing(o) { return !!o.giant || o.state === 'fight' || o.state === 'capture' || o.stunUntil > this.time; }
+
+    /**
+     * 1.7 (Sam, 6 Dec: "giants are large, sometimes beasts get stuck behind them in battle and won't go
+     * around, so make sure beasts of all types always find a way around"): the way to a spot, bent round
+     * one of your own standing across it, a giant or a beast that has stopped to fight or shoot. The one
+     * nearest ahead whose body the straight line would cross is passed on the side the unit is already on
+     * (dead behind it, the side `hint` is on), unless the wall is there, by heading for the point beside
+     * it; once level with it the way is clear. The side is kept while the same one is in the way, so a
+     * unit never dithers (the old sidestep chose once, often the long way, against the push of the bodies).
+     * A spot right beside the one standing there is walked to as before. Gives the point to head for.
+     */
+    roundAlly(u, bx, by, hint) {
+      const dx = bx - u.x, dy = by - u.y, d = Math.hypot(dx, dy);
+      if (d < 1 || u.airborne || u.burrowed) return { x: bx, y: by };
+      const vx = dx / d, vy = dy / d, px = -vy, py = vx;
+      let g = null, gt = Infinity, glat = 0;
+      for (const o of this.units) {
+        if (o === u || o.side !== u.side || o.state === 'dying' || o.burrowed || o.airborne || !this.standing(o)) continue;
+        const ox = o.x - u.x, oy = o.y - u.y, t = ox * vx + oy * vy, lat = ox * px + oy * py;
+        if (t <= 0 || t >= d || Math.abs(lat) >= (o.r + u.r) * 0.8) continue;
+        if (Math.hypot(bx - o.x, by - o.y) < o.r + u.r) continue;
+        if (t < gt) { gt = t; g = o; glat = lat; }
+      }
+      if (!g) { u.roundBy = null; return { x: bx, y: by }; }
+      const clear = g.r + u.r + 12;
+      // (A side fits if the point beside is inside the walls and not inside another standing still; if
+      // neither does, the unit walks straight on and squeezes past as before.)
+      const fits = (s) => {
+        const x = g.x + px * s * clear, y = g.y + py * s * clear;
+        return x > u.r + 6 && x < ARENA.w - u.r - 6 && !this.units.some((o) => o !== u && o !== g && o.side === u.side && o.state !== 'dying' && !o.airborne && this.standing(o) && Math.hypot(o.x - x, o.y - y) < o.r + u.r * 0.8);
+      };
+      let s = u.roundBy === g.uid ? u.roundS : 0;
+      if (!s) s = Math.abs(glat) > clear * 0.15 ? -Math.sign(glat) : Math.sign((hint - g.x) * px) || (u.uid % 2 ? 1 : -1);
+      if (!fits(s)) { if (!fits(-s)) { u.roundBy = null; return { x: bx, y: by }; } s = -s; }
+      u.roundBy = g.uid; u.roundS = s;
+      return { x: g.x + px * s * clear, y: g.y + py * s * clear, bent: true };
     }
 
     /** 1.5: whether a comet beast with Haste aura is near one of yours (its swings come 30% faster). */
@@ -747,7 +1023,8 @@ const BattleEngine = (() => {
 
     attack(u, foes) {
       u.swings++;
-      const heavy = u.forceHeavy || u.swings % this.heavyEvery === 0 || (u.side === 'foe' && u.swings % 5 === 0);
+      // (1.7: a World 10 warrior's rhythm says which of its blows are heavy.)
+      const heavy = u.forceHeavy || (!u.rhythm && (u.swings % this.heavyEvery === 0 || (u.side === 'foe' && u.swings % 5 === 0)));
       u.forceHeavy = false;
       const dmg = u.light * (heavy ? 5 : 1) * (u.buffUntil > this.time ? u.buff : 1) * (u.sapUntil > this.time ? 0.67 : 1) * (u.shotMul || 1);
       u.lastSwing = this.time;
@@ -786,6 +1063,16 @@ const BattleEngine = (() => {
     hurt(o, dmg, by, heavy, type = null) {
       if (o.state === 'dying') return;
       if (o.shieldUntil > this.time && !(by && by.sunderUntil > this.time)) dmg *= 0.2;
+      // (1.7: a giant's: Stoneskin takes a third less; Shell up, once, badly hurt, hides for five seconds.)
+      if (o.passives && o.passives.stoneskin && type !== 'dot') dmg *= 0.67;
+      // (A reward giant's resistance: to kinds of damage, or to anything fired from afar; Deflect, two fifths off shots.)
+      const fromAfar = by && by.side !== o.side && (by.reach >= SHOT_REACH || by.shooter);
+      if (o.resist && type !== 'dot' && type !== 'thorns' && ((o.resist.types && type && o.resist.types.includes(type)) || (o.resist.ranged && fromAfar))) dmg *= o.resist.k;
+      if (o.passives && o.passives.deflect && fromAfar && type !== 'dot' && type !== 'thorns') dmg *= 0.6;
+      if (o.passives && o.passives.shellup) {
+        if (!o.shelled && o.hp - dmg < o.maxHp * 0.3) { o.shelled = true; o.shellUntil = this.time + 5; if (o.giant) o.giant.cast = null; this.events.push({ type: 'giant', stage: 'shell', unit: o }); }
+        if (o.shellUntil > this.time) dmg *= 0.1;
+      }
       if (o.side === 'foe' && this.units.some((a) => a.trait === 'aura' && a !== o && a.state !== 'dying' && a.side === 'foe' && Math.hypot(a.x - o.x, a.y - o.y) < 180)) dmg *= 0.75;
       let tag = null;
       if (this.mut) { const m = MUTANTS.modify(this, o, dmg, by, heavy, type); dmg = m.dmg; tag = m.tag; }
@@ -805,6 +1092,7 @@ const BattleEngine = (() => {
         const ranged = by.reach >= SHOT_REACH || by.shooter;
         if (o.passives.thorns && !ranged) this.hurt(by, dmg * 0.2, o, false, 'thorns');
         if (o.passives.reflect && ranged) this.hurt(by, dmg * 0.3, o, false, 'thorns');
+        if (o.passives.deflect && ranged) this.hurt(by, dmg * 0.5, o, false, 'thorns');
       }
       o.lastHurt = this.time;
       this.events.push({ type: 'hit', unit: o, by, dmg, heavy, tag, dot: type === 'dot' });

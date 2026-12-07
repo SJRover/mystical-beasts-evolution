@@ -810,11 +810,12 @@ const ART = (() => {
     if (cache.has(key)) return Promise.resolve(cache.get(key));
     if (pending.has(key)) return pending.get(key);
     // 1.5: a comet beast is painted straight from its artwork (comet.js), between frames.
+    // (1.7: a giant, a titan too, from giants_art.js; before, the battle cards showed a stand-in robot.)
     const bt = kind === 'beast' && typeof BEAST_TEMPLATES !== 'undefined' && BEAST_TEMPLATES[id];
-    const ct = bt && (bt.comet || bt.limited);
-    if (ct && (bt.limited ? typeof LIMITED !== 'undefined' : typeof COMET !== 'undefined')) {
+    const lib = !bt ? null : bt.giant ? (typeof GIANTS !== 'undefined' && typeof GIANT_ART !== 'undefined' ? GIANTS : null) : bt.limited ? (typeof LIMITED !== 'undefined' ? LIMITED : null) : bt.comet ? (typeof COMET !== 'undefined' ? COMET : null) : null;
+    if (lib) {
       const job = new Promise((resolve) => queuePaint(() => {
-        const c = (bt.limited ? LIMITED : COMET).canvasFor(id, bucket, glow);
+        const c = lib.canvasFor(id, bucket, glow);
         const done = (url) => { cache.set(key, url); pending.delete(key); resolve(url); };
         if (c.toBlob && typeof URL !== 'undefined' && URL.createObjectURL) c.toBlob((b) => done(b ? URL.createObjectURL(b) : c.toDataURL('image/png')), 'image/png');
         else done(c.toDataURL('image/png'));
@@ -965,6 +966,7 @@ if (typeof getBeastSVG === 'function') {
     // (1.5: a comet beast is drawn from its own artwork, comet.js.)
     const t = typeof BEAST_TEMPLATES !== 'undefined' && BEAST_TEMPLATES[beastId];
     if (t && t.comet && typeof COMET !== 'undefined') return COMET.svg(beastId);
+    if (t && t.giant && typeof GIANTS !== 'undefined') return GIANTS.svg(beastId);
     if (t && t.limited && typeof LIMITED !== 'undefined') return LIMITED.svg(beastId);
     return ART.inline(beastId, evolved, infected);
   };

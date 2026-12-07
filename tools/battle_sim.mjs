@@ -16,7 +16,7 @@ const ctx = vm.createContext({ console, Math });
 ctx.window = ctx;
 const calibrate = process.argv.includes('--calibrate');
 ctx.state = { prestigeLevel: 0, upgrades: {} };
-for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'shogunate.js', 'asgard.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const { BATTLE_DATA: D, BattleEngine: BE, BEAST_TEMPLATES: T } = vm.runInContext('({ BATTLE_DATA, BattleEngine, BEAST_TEMPLATES })', ctx);
 
 const args = process.argv.slice(2);
@@ -24,7 +24,8 @@ const onlyWorld = Number(args.find((a) => /^\d+$/.test(a))) || 0;
 const weaker = args.includes('--weaker') ? Number(args[args.indexOf('--weaker') + 1]) : 3;
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
 
-const RANK = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER'];
+// (1.7: COSMIC, the comet beasts' rarity above Dark Matter, which World 10's six brings.)
+const RANK = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'COSMIC'];
 /** The collection a player is expected to have by a level (battle_data.js expect). */
 export const progress = (world, n) => D.expect(world, n);
 /** The game's data, for other tools (scratch checks of difficulty). */
@@ -158,12 +159,13 @@ if (isMain && calibrate) {
         // the bot must still win one game in five.)
         // (World 8, Sam 24 Nov: a struggle even with comet beasts: from the most the bot beats to 115%.)
         // (World 9, Sam 29 Nov: as hard as World 8 or harder: from 105%.)
-        const lo = w.id >= 9 ? 1.05 : w.id >= 8 ? 1.0 : 0.95;
+        // (World 10, Sam 3 Dec: harder than World 9: from 110%.)
+        const lo = w.id >= 10 ? 1.1 : w.id >= 9 ? 1.05 : w.id >= 8 ? 1.0 : 0.95;
         let p = most * (lo + (0.15 * (n - 1)) / (w.levels - 1)), eased = 0;
         while (!beats(lv, deck, p, 1, 5) && p > 2) { p *= 0.95; eased++; }
         const times = [0, 1, 2, 3, 4].map((variant) => play({ ...lv, points: p }, deck, { variant })).filter((r) => r.result === 'won').map((r) => r.time).sort((x, y) => x - y);
         points[lv.id] = +p.toFixed(2);
-        stars[lv.id] = Math.min(240, Math.max(60, Math.ceil(((times[0] || 180) * 0.95) / 5) * 5));
+        stars[lv.id] = Math.min(w.id >= 10 ? 300 : 240, Math.max(60, Math.ceil(((times[0] || 180) * 0.95) / 5) * 5));
         console.log(`${lv.id.padEnd(5)} ${lv.name.padEnd(34)} most ${most.toFixed(1).padStart(6)} set ${p.toFixed(1).padStart(6)}${eased ? ' eased ' + eased : ''}  wins ${times.length}/5  star ${stars[lv.id]}s`);
       }
       continue;

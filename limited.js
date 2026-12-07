@@ -282,7 +282,7 @@ const LIMITED = (() => {
     for (const e of EVENTS) {
       const B = BEASTS[e.beast], isLive = now() >= e.start && now() <= e.end, got = won(e);
       html += `<div class="bt-system limited-head"><span class="limited-plain">${B.name}</span> <small>${got ? 'Won' : isLive ? `Until ${e.endText} · ${daysLeft(e)} days left` : 'Ended'}</small></div>
-        <div class="limited-reward"><div class="limited-pic">${svg(e.beast)}</div><div><b class="limited-plain">${B.name}</b><span>Tier ${B.tier}, earns in any meadow and battles in every world, with the Blizzard special (enemies near it frozen for three seconds).</span></div></div><div class="bt-achs">`;
+        <div class="limited-reward"><div class="limited-pic">${svg(e.beast)}</div><div><b class="limited-plain">${B.name}</b><span>Tier ${B.tier}, earns in any meadow and battles in every world, with the Blizzard special (enemies near it frozen for three seconds). You win it by finishing all ${e.challenges.length} challenges below.</span></div></div><div class="bt-achs">`;
       for (const c of e.challenges) {
         const have = Math.min(count(e, c), c.need), done = got || have >= c.need;
         html += `<div class="bt-ach ${done ? 'done' : ''}"><div class="bt-medal"><span>❄</span></div><div class="bt-ach-body"><b>${c.text}</b>${done ? '<em class="bt-ach-got">Done</em>' : `<div class="bt-bar"><i style="width:${(have / c.need) * 100}%"></i></div><em>${have.toLocaleString()}/${c.need.toLocaleString()}</em>`}</div></div>`;
@@ -292,12 +292,13 @@ const LIMITED = (() => {
     return html;
   }
   /** The Beastopedia's Limited section (game.js renderBeastopedia). */
+  // (Won through the challenges or had some other way: Sam, 24 Nov, an unlocked one counted 0 of 1.)
+  const pediaCount = () => ({ found: EVENTS.filter((e) => won(e) || state.unlockedBeasts.includes(e.beast)).length, total: EVENTS.length });
   function beastopedia(grid) {
     const head = document.createElement('div');
     head.className = 'beastopedia-section-head limited-section-head';
-    // (Won through the challenges or had some other way: Sam, 24 Nov, an unlocked one counted 0 of 1.)
-    const got = EVENTS.filter((e) => won(e) || state.unlockedBeasts.includes(e.beast)).length;
-    head.innerHTML = `<div><span class="limited-dot"></span><span>Limited Beasts</span></div><span class="comet-count">${got} / ${EVENTS.length}</span>`;
+    const n = pediaCount();
+    head.innerHTML = `<div><span class="limited-dot"></span><span>Limited Beasts</span></div><span class="comet-count">${n.found} / ${n.total}</span>`;
     grid.appendChild(head);
     const sub = document.createElement('div');
     sub.className = 'beastopedia-grid';
@@ -317,6 +318,6 @@ const LIMITED = (() => {
     grid.appendChild(sub);
   }
 
-  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, daysLeft, register };
+  return { BEASTS, EVENTS, live, won, note, unnote, noteStar, starState, draw, canvasFor, svg, banner, achHtml, beastopedia, count: pediaCount, daysLeft, register };
 })();
 if (typeof window !== 'undefined') window.LIMITED = LIMITED;

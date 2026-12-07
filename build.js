@@ -12,13 +12,16 @@ if (!fs.existsSync(destDir)) {
 // boss track if it says boss, victory and defeat music for the end of a battle; everything else
 // is a Prime battle track.
 // 1.5: World 7's own tracks (Sam: "BattleWorld7Music..."), by "world7" or "mutant" in the name.
-const music = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], xeno: [], victory: [], defeat: [] };
+// 1.7: World 10's ("shogunate" or "world10" in the name) and World 11's ("asgard", "ninerealms" or "world11"), casual and boss.
+const music = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], xeno: [], shogunate: { casual: [], boss: [] }, asgard: { casual: [], boss: [] }, victory: [], defeat: [] };
 for (const f of fs.readdirSync(__dirname).sort()) {
   const n = f.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!f.toLowerCase().endsWith('.mp3') || !(n.includes('battle') || n.includes('victory') || n.includes('defeat'))) continue;
   if (n.includes('victory') || n.includes('win')) { music.victory.push(f); continue; }
   if (n.includes('defeat') || n.includes('lose')) { music.defeat.push(f); continue; }
   // (1.6: World 9's, by "world9" or "xeno" in the name.)
+  if (n.includes('world10') || n.includes('shogunate')) { music.shogunate[n.includes('boss') ? 'boss' : 'casual'].push(f); continue; }
+  if (n.includes('world11') || n.includes('asgard') || n.includes('ninerealms')) { music.asgard[n.includes('boss') ? 'boss' : 'casual'].push(f); continue; }
   if (n.includes('world9') || n.includes('xeno')) { music.xeno.push(f); continue; }
   if (n.includes('world7') || n.includes('mutant')) { music.mutants.push(f); continue; }
   const sys = n.includes('lowgravity') ? 'low_gravity' : 'prime';

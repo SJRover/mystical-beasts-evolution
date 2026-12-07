@@ -77,7 +77,28 @@ const PRESTIGE_TARGETS = [
 ];
 // 1.5: prestige 15 is the highest in each solar system (16 biomes, prestige 0 to 15).
 const PRESTIGE_MAX = 15;
-const prestigeMaxHere = () => (state.currentSolarSystem === 'comet' && typeof COMET !== 'undefined' ? COMET.PRESTIGE_MAX : PRESTIGE_MAX);
+/*
+ * 1.7: the egg worlds, where beasts hatch from eggs and grow by fusing in cocoons: the Interstellar
+ * Comet (comet.js) and the Land of the Giants (giant_land.js, Sam 4 Dec: "just like how it works with
+ * the comet world"). Both modules have the same shape; eggMod gives the one for a world, or null.
+ */
+const isEggSys = (sys) => sys === 'comet' || sys === 'giants';
+const eggMod = (sys = state.currentSolarSystem) => (sys === 'comet' && typeof COMET !== 'undefined' ? COMET : sys === 'giants' && typeof GIANT_LAND !== 'undefined' ? GIANT_LAND : null);
+/** The egg world being played now (not the Beast Hub), or null. */
+const eggHere = () => (state.inBeastHub ? null : eggMod());
+/** An egg world's saved field (cocoons, bank, bank10, stats, intro, unlocked, branch). */
+const eggKey = (sys, k) => { const m = eggMod(sys); return m && m.KEYS ? m.KEYS[k] : null; };
+/** Which egg world a beast hatches in (an egg giant, a comet beast), or null. */
+const eggSysOf = (id) => { const t = BEAST_TEMPLATES[id]; return !t ? null : t.comet ? 'comet' : t.giant && t.giant.species && t.system === 'giants' ? 'giants' : null; };
+// (The comet's module given the shape the Land of the Giants has.)
+if (typeof COMET !== 'undefined') Object.assign(COMET, {
+  SYS: 'comet', START: 'nebula_jelly_1', NAME: 'the Interstellar Comet', ICON: '☄',
+  KEYS: { branch: 'cometSystem', cocoons: 'cometCocoons', bank: 'cometEggBank', bank10: 'cometEggBank10', stats: 'cometStats', intro: 'cometIntroSeen', unlocked: 'cometUnlocked' },
+  isEgg: COMET.isComet, here: COMET.inComet,
+  speciesOf: (id) => (BEAST_TEMPLATES[id] && BEAST_TEMPLATES[id].comet ? BEAST_TEMPLATES[id].comet.species : null),
+  stageOfId: (id) => (BEAST_TEMPLATES[id] && BEAST_TEMPLATES[id].comet ? BEAST_TEMPLATES[id].comet.stage : 0),
+});
+const prestigeMaxHere = () => { const m = eggMod(); return m ? m.PRESTIGE_MAX : PRESTIGE_MAX; };
 const atPrestigeMax = () => (state.prestigeLevel || 0) >= prestigeMaxHere();
 
 // Upgrade details
@@ -175,8 +196,8 @@ const UPGRADE_CONFIGS = {
 };
 /** 1.5: which upgrades a world's shop offers (the comet drops the ones only the early worlds needed). */
 const COMET_DROPPED_UPGRADES = ['luckCharms', 'activeClicks', 'crateAutoOpener', 'doubleMergeChance'];
-const upgradeOffered = (id) => (state.currentSolarSystem === 'comet' ? !COMET_DROPPED_UPGRADES.includes(id) && id !== 'shardFeeder' : id !== 'fusionSpeed' && (id !== 'shardFeeder' || state.prestigeLevel >= PRESTIGE_MAX));
-const COMET_UPGRADE_WORDS = { crateSpeed: ['Egg Speed', 'Comet eggs fall sooner.'], crateQuality: ['Egg Quality', 'Eggs can hatch a tier higher (each level).'] };
+const upgradeOffered = (id) => (isEggSys(state.currentSolarSystem) ? !COMET_DROPPED_UPGRADES.includes(id) && id !== 'shardFeeder' : id !== 'fusionSpeed' && (id !== 'shardFeeder' || state.prestigeLevel >= PRESTIGE_MAX));
+const COMET_UPGRADE_WORDS = { crateSpeed: ['Egg Speed', 'Eggs fall sooner.'], crateQuality: ['Egg Quality', 'Eggs can hatch a tier higher (each level).'] };
 /**
  * 1.6 (Sam, 1 Dec): the comet's upgrades cost comet shards, its own currency, and so they stay through
  * the comet's prestige (which clears its essence and meadow). The price of each level, from level 0.
@@ -190,10 +211,12 @@ const COMET_SHARD_PRICES = {
   essenceMagnet: [60, 150, 300],
   fusionSpeed: [300, 550, 1000, 1750, 3000],
 };
-const shardPriced = (id) => state.currentSolarSystem === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined' && !!COMET_SHARD_PRICES[id];
+/** This egg world's upgrade prices in shards (the Land of the Giants has its own, giant_land.js). */
+const shardPrices = () => (state.currentSolarSystem === 'giants' && typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.SHARD_PRICES : COMET_SHARD_PRICES);
+const shardPriced = (id) => !state.inBeastHub && !!eggMod() && typeof COMET !== 'undefined' && !!shardPrices()[id];
 /** What an upgrade's next level costs here, and in what (shards on the comet, essence elsewhere). */
 function upgradeCost(id, lvl) {
-  if (shardPriced(id)) return COMET_SHARD_PRICES[id][Math.min(lvl, COMET_SHARD_PRICES[id].length - 1)];
+  if (shardPriced(id)) { const p = shardPrices()[id]; return p[Math.min(lvl, p.length - 1)]; }
   const c = UPGRADE_CONFIGS[id];
   return Math.round(c.baseCost * Math.pow(c.costMultiplier, lvl));
 }
@@ -246,16 +269,18 @@ const LOW_GRAVITY_BIOME_CONFIGS = [
 ];
 
 function getActiveBiomes() {
-  if (state.currentSolarSystem === 'comet' && typeof COMET !== 'undefined') return COMET.BIOMES.map((name, i) => ({ name, theme: `biome-${i}` }));
+  const em = eggMod();
+  if (em) return em.BIOMES.map((name, i) => ({ name, theme: `biome-${i}` }));
   return state.currentSolarSystem === 'low_gravity' ? LOW_GRAVITY_BIOME_CONFIGS : BIOME_CONFIGS;
 }
 
 // 1.5: three worlds of beasts (Prime, Low Gravity and the Interstellar Comet), each its own saved branch.
-const SYSTEM_BRANCH = { prime: 'primeSystem', low_gravity: 'lowGravitySystem', comet: 'cometSystem' };
-const SYSTEM_NAME = { prime: 'Solar System Prime', low_gravity: 'Low Gravity Solar System', comet: 'the Interstellar Comet' };
+// (1.7: and a fourth, the Land of the Giants.)
+const SYSTEM_BRANCH = { prime: 'primeSystem', low_gravity: 'lowGravitySystem', comet: 'cometSystem', giants: 'giantsSystem' };
+const SYSTEM_NAME = { prime: 'Solar System Prime', low_gravity: 'Low Gravity Solar System', comet: 'the Interstellar Comet', giants: 'the Land of the Giants' };
 const branchOf = (sys) => state[SYSTEM_BRANCH[sys] || 'primeSystem'];
 /** The beast a fresh field starts with: a Sparky, a Floaty Ray, or a hatchling Nebula Jelly on the comet. */
-const startBeastFor = (sys) => (sys === 'low_gravity' ? 'floaty_ray' : sys === 'comet' ? 'nebula_jelly_1' : 'sparky');
+const startBeastFor = (sys) => (sys === 'low_gravity' ? 'floaty_ray' : sys === 'comet' ? 'nebula_jelly_1' : sys === 'giants' ? 'mournroot_1' : 'sparky');
 const freshBranch = (sys) => ({
   essence: 0, prestigeLevel: 0, shopPurchases: {}, unlockedIncubators: [false, false, false],
   upgrades: { meadowCapacity: 0, crateSpeed: 0, crateQuality: 0, luckCharms: 0, autoCollector: 0, activeClicks: 0, crateAutoOpener: 0, essenceMagnet: 0, doubleMergeChance: 0, fusionSpeed: 0 },
@@ -272,6 +297,10 @@ let activeTab = 'shop';
 let draggedBeast = null;
 let dragElement = null;
 let dragStartedMoving = false;
+// (1.7: where the finger is while a beast is dragged, for the trash bin: see overTrash. dragFromBin: the
+// beast was just taken back out of the bin and the finger has not left the bin yet.)
+let dragPointer = null;
+let dragFromBin = false;
 let dragStartX = 0;
 let dragStartY = 0;
 let detailsBeastId = 'sparky';
@@ -403,7 +432,8 @@ function startStoreKitWhenReady() {
 // Get dynamic target
 function getPrestigeTarget() {
   if (atPrestigeMax()) return Infinity;
-  if (state.currentSolarSystem === 'comet' && typeof COMET !== 'undefined') return COMET.PRESTIGE_TARGETS[state.prestigeLevel || 0];
+  const em = eggMod();
+  if (em) return em.PRESTIGE_TARGETS[state.prestigeLevel || 0];
   const idx = Math.min(state.prestigeLevel, PRESTIGE_TARGETS.length - 1);
   return PRESTIGE_TARGETS[idx];
 }
@@ -451,6 +481,7 @@ function saveGame() {
     doubleEssenceEndTime: state.doubleEssenceEndTime,
     rewardBoostUntil: state.rewardBoostUntil || 0,
     rewardBoostMult: state.rewardBoostMult || 1.5,
+    hatchLift: state.hatchLift || {},
     premiumCratesCount: state.premiumCratesCount,
     unlockedBeasts: state.unlockedBeasts,
     unlockedEvolved: state.unlockedEvolved || [],
@@ -471,9 +502,21 @@ function saveGame() {
     cometStats: state.cometStats || {},
     limited: state.limited || {},
     starborn: state.starborn || {},
+    titans: state.titans || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
+    // 1.7: Tier 10 eggs waiting, and what lies unopened on the meadow now (put back on load).
+    cometEggBank10: state.cometEggBank10 || 0,
+    fieldStash: state.inBeastHub ? null : unopenedOnField(true),
     cometUnlocked: !!state.cometUnlocked,
+    // 1.7: the Land of the Giants, saved as the comet is.
+    giantsSystem: state.giantsSystem || null,
+    giantCocoons: state.giantCocoons || [],
+    giantEggBank: state.giantEggBank || 0,
+    giantEggBank10: state.giantEggBank10 || 0,
+    giantStats: state.giantStats || {},
+    giantIntroSeen: !!state.giantIntroSeen,
+    giantsUnlocked: !!state.giantsUnlocked,
     shardIncubator: state.shardIncubator || null,
     shardFeedAt: state.shardFeedAt || 0,
     inBeastHub: state.inBeastHub,
@@ -559,9 +602,18 @@ function loadGame() {
     state.cometStats = saveData.cometStats || {};
     state.limited = saveData.limited || {};
     state.starborn = saveData.starborn || {};
+    state.titans = saveData.titans || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
+    state.cometEggBank10 = saveData.cometEggBank10 || 0;
     state.cometUnlocked = !!saveData.cometUnlocked;
+    state.giantsSystem = saveData.giantsSystem || null;
+    state.giantCocoons = saveData.giantCocoons || [];
+    state.giantEggBank = saveData.giantEggBank || 0;
+    state.giantEggBank10 = saveData.giantEggBank10 || 0;
+    state.giantStats = saveData.giantStats || {};
+    state.giantIntroSeen = !!saveData.giantIntroSeen;
+    state.giantsUnlocked = !!saveData.giantsUnlocked;
     state.shardIncubator = saveData.shardIncubator && typeof saveData.shardIncubator === 'object' ? saveData.shardIncubator : null;
     state.shardFeedAt = saveData.shardFeedAt || 0;
     state.autoOpenCrates = typeof saveData.autoOpenCrates !== 'undefined' ? saveData.autoOpenCrates : true;
@@ -569,6 +621,7 @@ function loadGame() {
     state.doubleEssenceEndTime = saveData.doubleEssenceEndTime || 0;
     state.rewardBoostUntil = saveData.rewardBoostUntil || 0;
     state.rewardBoostMult = saveData.rewardBoostMult || 1.5;
+    state.hatchLift = saveData.hatchLift || {};
     state.premiumCratesCount = saveData.premiumCratesCount || 0;
     state.unlockedBeasts = saveData.unlockedBeasts || ['sparky', 'floaty_ray'];
     state.unlockedEvolved = saveData.unlockedEvolved || [];
@@ -585,6 +638,8 @@ function loadGame() {
     state.maxTimeSeen = saveData.maxTimeSeen || 0;
     state.isTutorialCompleted = typeof saveData.isTutorialCompleted !== 'undefined' ? saveData.isTutorialCompleted : false;
     state.battle = saveData.battle || null;
+    // (1.7: eggs and crates that lay unopened on the meadow at the last save, put back where they came from.)
+    putBackUnopened(saveData.fieldStash);
 
     // Map Prime System
     if (saveData.primeSystem) {
@@ -631,6 +686,7 @@ function loadGame() {
     }
     // (The comet's own prestige stops at 10.)
     if (state.cometSystem && typeof COMET !== 'undefined' && (state.cometSystem.prestigeLevel || 0) > COMET.PRESTIGE_MAX) state.cometSystem.prestigeLevel = COMET.PRESTIGE_MAX;
+    if (state.giantsSystem && (state.giantsSystem.prestigeLevel || 0) > 10) state.giantsSystem.prestigeLevel = 10;
     // (1.6, Sam 1 Dec: comet beasts won before the comet opened were put on its meadow, and it opened
     // with its first prestiges all but done. A comet you have never been to starts fresh.)
     if (state.cometSystem && !state.cometIntroSeen && state.currentSolarSystem !== 'comet' && !((state.cometSystem.prestigeLevel || 0) > 0) && !(state.cometCocoons || []).length) state.cometSystem = null;
@@ -638,6 +694,7 @@ function loadGame() {
 
     // Load active variables
     if (state.currentSolarSystem === 'comet' && !state.cometSystem) state.cometSystem = freshBranch('comet');
+    if (state.currentSolarSystem === 'giants' && !state.giantsSystem) state.giantsSystem = freshBranch('giants');
     const activeSys = branchOf(state.currentSolarSystem);
     state.essence = activeSys.essence;
     state.prestigeLevel = activeSys.prestigeLevel;
@@ -671,7 +728,7 @@ function loadGame() {
         spawnBeastOnField(startBeastFor(state.currentSolarSystem), 30, 50, false, false);
       }
     }
-    if (state.currentSolarSystem === 'comet') setTimeout(drawCocoons, 300);
+    if (isEggSys(state.currentSolarSystem)) setTimeout(drawCocoons, 300);
 
     // Refresh UI checkboxes
     const autoOpenToggle = document.getElementById('toggle-auto-open');
@@ -769,8 +826,8 @@ function updateIncubatorsVisibility() {
   const ped3 = document.getElementById('incubator-pedestal-3');
 
   if (typeof COMET !== 'undefined') drawShardIncubator();
-  // (1.5: comet beasts grow by fusion and never go in an incubator, so the comet has none.)
-  if (state.inBeastHub || state.currentSolarSystem === 'comet') {
+  // (1.5: comet beasts grow by fusion and never go in an incubator, so the comet has none; nor the Land of the Giants.)
+  if (state.inBeastHub || isEggSys(state.currentSolarSystem)) {
     if (ped1) ped1.style.display = 'none';
     if (ped2) ped2.style.display = 'none';
     if (ped3) ped3.style.display = 'none';
@@ -884,6 +941,7 @@ function applyBiomeBg(prestigeLevel) {
     bg.classList.add('low-gravity');
   }
   if (state.currentSolarSystem === 'comet') bg.classList.add('low-gravity', 'comet');
+  if (state.currentSolarSystem === 'giants') bg.classList.add('giants');
 
   // Update generative music dynamically to match the theme of the new biome
   if (audio) {
@@ -1063,8 +1121,8 @@ function branchCps(br) {
 /** What the system you are in earns a second (in the Beast Hub, its meadow's beasts still earn). */
 const hereCps = () => (state.inBeastHub ? branchCps(branchOf(state.currentSolarSystem)) : calculateTotalCps());
 /** The systems you are not in, with their saved branches. */
-const otherBranches = () => Object.entries(SYSTEM_BRANCH).filter(([sys, key]) => sys !== state.currentSolarSystem && state[key] && (sys !== 'comet' || state.cometUnlocked)).map(([sys, key]) => [sys, state[key]]);
-const SYSTEM_WHERE = { prime: 'in Prime', low_gravity: 'in Low Gravity', comet: 'on the Comet' };
+const otherBranches = () => Object.entries(SYSTEM_BRANCH).filter(([sys, key]) => sys !== state.currentSolarSystem && state[key] && (!isEggSys(sys) || state[eggKey(sys, 'unlocked')])).map(([sys, key]) => [sys, state[key]]);
+const SYSTEM_WHERE = { prime: 'in Prime', low_gravity: 'in Low Gravity', comet: 'on the Comet', giants: 'in the Land of the Giants' };
 /**
  * Time away (the app closed, or the phone asleep with the app open): every system earns for it, up to
  * twelve hours, doubled for the part a 2x boost still had to run. Returns what each earned.
@@ -1090,7 +1148,8 @@ function earnWhileAway(sec, since) {
  * automatic drops on and five more in the delivery queue, none if the meadow was full.
  */
 function cometEggsWhileAway(sec) {
-  if (typeof COMET === 'undefined' || !COMET.inComet() || !(sec > 0)) return 0;
+  const em = eggHere();
+  if (!em || !(sec > 0)) return 0;
   const cool = Math.max(1, Math.round(getCrateCooldown()));
   let fell = sec >= crateTimer ? 1 + Math.floor((sec - crateTimer) / cool) : 0;
   crateTimer = fell ? cool - ((sec - crateTimer) % cool) : crateTimer - sec;
@@ -1099,7 +1158,7 @@ function cometEggsWhileAway(sec) {
   const onField = state.autoCrateDrops ? Math.max(0, Math.min(meadow, MAX_FIELD_CRATES - cratesOnField())) : 0;
   const queued = meadow > onField ? Math.max(0, 5 - crateQueue) : 0;
   fell = Math.min(fell, onField + queued);
-  if (fell > 0) state.cometEggBank = (state.cometEggBank || 0) + fell;
+  if (fell > 0) state[em.KEYS.bank] = (state[em.KEYS.bank] || 0) + fell;
   return fell;
 }
 
@@ -1123,8 +1182,8 @@ function getClickMultiplier() {
 
 // Calculate crate drop speed cooldown
 function getCrateCooldown() {
-  // (1.5: comet eggs fall two and a half times as slowly.)
-  const baseVal = UPGRADE_CONFIGS.crateSpeed.getValue(state.upgrades.crateSpeed) * (state.currentSolarSystem === 'comet' && !state.inBeastHub ? 2.5 : 1);
+  // (1.5: comet eggs fall two and a half times as slowly; 1.7 giant eggs too.)
+  const baseVal = UPGRADE_CONFIGS.crateSpeed.getValue(state.upgrades.crateSpeed) * (eggHere() ? 2.5 : 1);
   let speedMultiplier = 1.0;
   state.sanctuaryBeasts.forEach(beastId => {
     const template = BEAST_TEMPLATES[beastId];
@@ -1137,9 +1196,20 @@ function getCrateCooldown() {
 }
 
 // Spawns a beast object on field
+/**
+ * 1.7 (Sam, 7 Dec): giants (the titans too, who live in the Prime meadow) and comet beasts never catch
+ * the plague, and on the comet and in the Land of the Giants nothing does. A save that has one sick is
+ * cured as it is laid out.
+ */
+function plagueProof(type) {
+  const t = BEAST_TEMPLATES[type];
+  return !!(t && (t.comet || t.giant)) || (!state.inBeastHub && (state.currentSolarSystem === 'comet' || state.currentSolarSystem === 'giants'));
+}
+
 function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, deathTimer = 45.0) {
   const template = BEAST_TEMPLATES[beastId];
   if (!template) return null;
+  if (infected && plagueProof(beastId)) infected = false;
 
   const instanceId = 'beast-' + Math.random().toString(36).substr(2, 9);
   
@@ -1172,7 +1242,9 @@ function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, dea
   const oldSize = Math.round((baseSize + tierBonus) * rarityScale * evolvedScale * tierScale);
   // (1.5, Sam 24 Nov: low comet beasts were tiny; a comet beast's box is never under 96.)
   // (1.6, Sam 29 Nov: the Starborn stand a third bigger than other beasts.)
-  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : 1));
+  // (1.7: a giant's box a fifth bigger, and its picture fills more of it than a comet beast's does, so it
+  // stands well over any other beast without covering the whole meadow.)
+  const finalSize = Math.round(Math.max(template.comet ? 96 : 0, template.giant ? 130 : 0, Math.round(tierCurve * rarityNudge * (evolved ? 1.1 : 1)) || oldSize) * (template.starborn ? 1.3 : template.giant ? 1.2 : 1));
 
   container.style.width = `${finalSize}px`;
   container.style.height = `${finalSize}px`;
@@ -1274,7 +1346,7 @@ function fieldHasRoom() {
   return state.beastsOnField.length + cratesOnField() < maxCap;
 }
 
-function spawnCrateOnField() {
+function spawnCrateOnField(opts = {}) {
   // 1.3: never more than MAX_FIELD_CRATES on the field, whatever asks; any extra waits in the queue.
   if (cratesOnField() >= MAX_FIELD_CRATES) {
     if (crateQueue < 5) crateQueue++;
@@ -1301,9 +1373,11 @@ function spawnCrateOnField() {
   container.setAttribute('data-land-x', landX);
   container.setAttribute('data-land-y', landY);
 
-  const cometEgg = typeof COMET !== 'undefined' && COMET.inComet();
-  if (cometEgg) container.classList.add('comet-egg');
-  container.innerHTML = cometEgg ? COMET.eggSvg() : ART.crate(false); // 1.3; 1.5 an egg on the comet
+  const em = eggHere();
+  if (em) container.classList.add('comet-egg');
+  if (em === (typeof GIANT_LAND !== 'undefined' ? GIANT_LAND : 0)) container.classList.add('giant-egg');
+  container.innerHTML = em ? em.eggSvg() : ART.crate(false); // 1.3; 1.5 an egg on the comet; 1.7 a giant's egg in their land
+  if (em && opts.tier10) { container.dataset.tier10 = '1'; container.classList.add('egg-10'); container.innerHTML = em.egg10Svg(); }
 
   playground.appendChild(container);
 
@@ -1390,11 +1464,12 @@ function openCrate(crateId, x, y) {
 
   const dom = document.getElementById(crateId);
   if (!dom) return;
+  const tier10 = dom.dataset.tier10 === '1';
 
   dom.remove();
 
   // 1.5: on the comet, an egg hatches a comet beast (no shadow breeds, no plague).
-  if (typeof COMET !== 'undefined' && COMET.inComet()) { hatchCometEgg(x, y); return; }
+  if (eggHere()) { hatchCometEgg(x, y, tier10 ? 10 : 0); return; }
 
   // Shadow enemy spawn check (Biome 6+)
   if (state.prestigeLevel >= 5) {
@@ -1595,12 +1670,21 @@ function getAbsolutePosition(pctX, pctY) {
 }
 
 // Main 60fps Game Loop
+let battleIdleDt = 0;
 function gameLoop() {
   const now = Date.now();
   const dt = (now - lastFrameTime) / 1000;
   lastFrameTime = now;
 
   gameLoopFrameCount++;
+  // (1.7, Sam 7 Dec: lag in Worlds 10 and 11. During a battle the hidden meadow does only what has to
+  // go on, the incubators' clocks, twice a second: no measuring, bumping, crystal sweeps or drawing.)
+  if (document.body.classList.contains('bt-in-battle')) {
+    battleIdleDt += dt;
+    if (battleIdleDt >= 0.5) { for (let k = 0; k < 3; k++) tickIncubatorFrames(k, battleIdleDt); battleIdleDt = 0; }
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   if (playgroundRect.width === 0 || gameLoopFrameCount % 30 === 0) {
     updatePlaygroundRect();
   }
@@ -1639,7 +1723,7 @@ function gameLoop() {
       if (hunter || sick) {
         let prey = null, best = Infinity;
         for (const o of state.beastsOnField) {
-          if (o === b || isBossBeast(o.type) || (sick && o.infected)) continue;
+          if (o === b || isBossBeast(o.type) || (sick && (o.infected || plagueProof(o.type)))) continue;
           const d = Math.hypot((o.x - b.x) * width, (o.y - b.y) * height);
           if (d < best) { best = d; prey = o; }
         }
@@ -1783,7 +1867,7 @@ function gameLoop() {
         let closestBeast = null;
         let minDist = Infinity;
         state.beastsOnField.forEach(other => {
-          if (other.id !== b.id && !other.infected && !isBossBeast(other.type)) {
+          if (other.id !== b.id && !other.infected && !isBossBeast(other.type) && !plagueProof(other.type)) {
             const dx = other.x - b.x;
             const dy = other.y - b.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
@@ -1844,6 +1928,7 @@ function gameLoop() {
 
 // Infects healthy beast
 function infectBeast(beast) {
+  if (plagueProof(beast.type)) return;
   beast.infected = true;
   beast.deathTimer = 45.0;
   beast.spreadTimer = (state.prestigeLevel >= 5) ? 5.0 : 10.0;
@@ -2065,6 +2150,50 @@ window.addEventListener('touchmove', (e) => {
 });
 
 // 1-second clock loop
+/**
+ * Comet eggs won elsewhere, bought, or put back fall on the comet's meadow, one at a time, as room
+ * allows. (Sam, 24 Nov: with automatic drops off they wait in the delivery queue instead, to be dropped
+ * with the crate button like any other.) 1.7: a Tier 10 egg first, and only ever onto the meadow.
+ */
+function dropBankedEggs() {
+  const em = eggHere();
+  if (!em) return;
+  const B = em.KEYS.bank, B10 = em.KEYS.bank10;
+  if (state[B10] > 0 && cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state[B10]--; spawnCrateOnField({ tier10: true }); return; }
+  if (!(state[B] > 0)) return;
+  if (state.autoCrateDrops) { if (cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state[B]--; spawnCrateOnField(); } }
+  else if (crateQueue < 5) { state[B]--; crateQueue++; updateCrateQueueBadge(); }
+}
+
+/**
+ * 1.7: what lies unopened on the meadow goes back where it came from instead of being lost: comet eggs
+ * to the egg bank, a crate won in battle to the battle queue, an Ultimate Crate to your count. Warping
+ * to another world and opening the Beast Hub used to delete them, bought ones included, and so did
+ * closing the app. With `queue`, an egg world's delivery queue goes back to the bank too.
+ */
+function unopenedOnField(queue = false) {
+  // (1.7: whose eggs they are, so that they go back to that world's bank.)
+  const out = { eggs: 0, eggs10: 0, battle: [], ultimate: 0, sys: state.currentSolarSystem };
+  const eggWorld = isEggSys(state.currentSolarSystem);
+  document.querySelectorAll('#beast-playground .crate-container').forEach((c) => {
+    if (c.id.startsWith('premium-crate-')) {
+      if (c.getAttribute('data-bought') === '1') out.ultimate++;
+      else { const cap = Number(c.getAttribute('data-max-tier')) || 20, min = Number(c.getAttribute('data-comet-min')) || 0; out.battle.push(min ? { cap, cometMin: min } : cap); }
+    } else if (eggWorld) { if (c.dataset.tier10 === '1') out.eggs10++; else out.eggs++; }
+  });
+  if (queue && eggWorld) out.eggs += crateQueue;
+  return out;
+}
+function putBackUnopened(o) {
+  if (!o) return;
+  const B = eggKey(o.sys === 'giants' ? 'giants' : 'comet', 'bank') || 'cometEggBank', B10 = eggKey(o.sys === 'giants' ? 'giants' : 'comet', 'bank10') || 'cometEggBank10';
+  state[B] = (state[B] || 0) + (o.eggs || 0);
+  state[B10] = (state[B10] || 0) + (o.eggs10 || 0);
+  if (o.battle && o.battle.length) { state.battle = state.battle || {}; state.battle.crates = state.battle.crates || []; state.battle.crates.unshift(...o.battle); }
+  state.premiumCratesCount = (state.premiumCratesCount || 0) + (o.ultimate || 0);
+  if (typeof updatePremiumCratesDisplay === 'function') updatePremiumCratesDisplay();
+}
+
 let lastTickAt = 0;
 function tickGameSeconds() {
   state.maxTimeSeen = Math.max(state.maxTimeSeen || 0, Date.now());
@@ -2073,11 +2202,8 @@ function tickGameSeconds() {
     // Comet eggs won elsewhere fall on the comet's meadow, as room allows.
     // (Sam, 24 Nov: with automatic drops off they still fell; now they wait in the delivery queue
     // instead, to be dropped with the crate button like any other.)
-    if (state.cometEggBank > 0 && COMET.inComet() && !state.inBeastHub) {
-      if (state.autoCrateDrops) { if (cratesOnField() < MAX_FIELD_CRATES && fieldHasRoom()) { state.cometEggBank--; spawnCrateOnField(); } }
-      else if (crateQueue < 5) { state.cometEggBank--; crateQueue++; updateCrateQueueBadge(); }
-    }
-    // The comet's achievements, every few seconds.
+    dropBankedEggs();
+    // The comet's achievements (and the giants', and the siege worlds'), every few seconds.
     if (typeof BATTLE !== 'undefined' && BATTLE.checkCometAch && !((state._cometAchAt || 0) > Date.now())) { state._cometAchAt = Date.now() + 4000; BATTLE.checkCometAch(); }
   }
   // (1.6: back from the phone sleeping with the app open, when no second ticked: the time away earns.)
@@ -2258,6 +2384,14 @@ function updateHUD() {
     } else {
       doubleEssenceEl.style.display = 'none';
     }
+    // (1.7: hatch boosts, shown while you play an egg world.)
+    const lifts = isEggSys(state.currentSolarSystem) && !state.inBeastHub ? Object.keys(HATCH_LIFTS).filter(liftOn) : [];
+    if (lifts.length) {
+      const left = (k) => { const s = Math.max(0, Math.floor((state.hatchLift[k] - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      const txt = lifts.map((k) => `${HATCH_LIFTS[k].icon} ${HATCH_LIFTS[k].name} ${left(k)}`).join(' · ');
+      doubleEssenceEl.innerText = doubleEssenceEl.style.display === 'block' ? `${doubleEssenceEl.innerText} · ${txt}` : txt;
+      doubleEssenceEl.style.display = 'block';
+    }
   }
 
   // Update active biome in settings tab
@@ -2290,13 +2424,18 @@ function updateHUD() {
     state.cometUnlocked = true;
     showWarning('☄ The Interstellar Comet', 'Both solar systems are at prestige 15, and a comet has come into view. Warp to it from Settings: its beasts are the rarest in the universe, and they hatch from eggs.');
   }
-  if (hasUnlockedPortal || state.currentSolarSystem === 'comet') {
+  // 1.7: the Land of the Giants opens at comet prestige 5 (Sam, 4 Dec), said once.
+  if (typeof GIANT_LAND !== 'undefined' && !state.giantsUnlocked && GIANT_LAND.unlocked()) {
+    state.giantsUnlocked = true;
+    showWarning('⛰ The Land of the Giants', 'The comet has reached prestige 5, and from its tail you can see a land where giants walk. Warp to it from Settings: giants hatch there from eggs that comet shards buy, and grow by fusing as comet beasts do.');
+  }
+  if (hasUnlockedPortal || isEggSys(state.currentSolarSystem)) {
     if (warpLocked) warpLocked.style.display = 'none';
     if (warpUnlocked) warpUnlocked.style.display = 'flex';
     // A button for each other world you can reach.
-    const targets = ['prime', 'low_gravity', 'comet'].filter((sys) => sys !== state.currentSolarSystem && (sys !== 'comet' || (typeof COMET !== 'undefined' && COMET.unlocked())));
-    const label = { prime: '🌀 Warp to Solar System Prime', low_gravity: '🌀 Warp to Low Gravity Solar System', comet: '☄ Warp to the Interstellar Comet' };
-    [warpBtn, document.getElementById('warp-btn-2')].forEach((btn, i) => {
+    const targets = ['prime', 'low_gravity', 'comet', 'giants'].filter((sys) => sys !== state.currentSolarSystem && (!isEggSys(sys) || (eggMod(sys) && eggMod(sys).unlocked())));
+    const label = { prime: '🌀 Warp to Solar System Prime', low_gravity: '🌀 Warp to Low Gravity Solar System', comet: '☄ Warp to the Interstellar Comet', giants: '⛰ Warp to the Land of the Giants' };
+    [warpBtn, document.getElementById('warp-btn-2'), document.getElementById('warp-btn-3')].forEach((btn, i) => {
       if (!btn) return;
       const to = targets[i];
       btn.style.display = to ? '' : 'none';
@@ -2416,6 +2555,22 @@ function dragStart(e) {
   dragStartY = rect.height / 2;
 
   dragStartedMoving = false;
+  dragPointer = null;
+  dragFromBin = false;
+}
+
+/**
+ * 1.7 (Sam, 6 Dec: "can't seem to fit giants in the trash bin"): whether a dragged beast is over the bin.
+ * It is if the finger is on the bin (or just beside it), or, as before, if the beast's middle is within
+ * 65 pixels of the bin's. A giant's middle could never get that close: a dragged beast is kept inside
+ * the meadow, whose bottom edge stops at the top of the bar, and a Colossal giant is two thirds of a
+ * phone screen across, so its middle stayed far above the bin. `bRect` is the beast's box (or null), `ptr`
+ * the finger (dragPointer: null until the beast has been moved in this drag).
+ */
+function overTrash(bin, bRect, ptr) {
+  const t = bin.getBoundingClientRect(), m = 14;
+  if (ptr && ptr.x > t.left - m && ptr.x < t.right + m && ptr.y > t.top - m && ptr.y < t.bottom + m) return true;
+  return !!bRect && Math.hypot(t.left + t.width / 2 - (bRect.left + bRect.width / 2), t.top + t.height / 2 - (bRect.top + bRect.height / 2)) < 65;
 }
 
 function dragMove(e) {
@@ -2425,6 +2580,10 @@ function dragMove(e) {
   const pageY = e.touches ? e.touches[0].clientY : e.clientY;
 
   e.preventDefault();
+  // (A beast just taken out of the bin counts as over the bin again only once the finger has left it.)
+  const here = { x: pageX, y: pageY };
+  if (dragFromBin) { const binEl = document.getElementById('trash-bin'); if (!binEl || !overTrash(binEl, null, here)) dragFromBin = false; }
+  dragPointer = dragFromBin ? null : here;
 
   const rect = playgroundRect;
 
@@ -2472,6 +2631,9 @@ function dragMove(e) {
       trashBin.classList.add('hovering-compatible');
     }
   }
+  // (1.7: and more strongly while the finger is over it, so a drop there is plainly a drop in the bin.)
+  const binNow = document.getElementById('trash-bin');
+  if (binNow) binNow.classList.toggle('drop-over', overTrash(binNow, null, dragPointer));
 
   // 1.3: kept inside the world; placed in the world's own pixels
   const ws = WORLD.worldSize();
@@ -2486,6 +2648,11 @@ function dragMove(e) {
 
 function dragEnd(e) {
   if (!draggedBeast) return;
+  // (The finger as this drag left it, then forgotten: a beast taken back out of the bin and let go of
+  // without moving must not count as dropped in the bin again.)
+  const ptr = dragPointer, fromBin = dragFromBin;
+  dragPointer = null;
+  dragFromBin = false;
 
   if (dragElement) {
     dragElement.classList.remove('dragging');
@@ -2502,7 +2669,7 @@ function dragEnd(e) {
 
   const trashBin = document.getElementById('trash-bin');
   if (trashBin) {
-    trashBin.classList.remove('hovering-compatible');
+    trashBin.classList.remove('hovering-compatible', 'drop-over');
   }
 
   const bRect = dragElement.getBoundingClientRect();
@@ -2519,13 +2686,7 @@ function dragEnd(e) {
 
   // Check drop collisions with Trash Bin
   if (trashBin) {
-    const tRect = trashBin.getBoundingClientRect();
-    const dTrash = Math.sqrt(
-      Math.pow((tRect.left + tRect.width/2) - (bRect.left + bRect.width/2), 2) +
-      Math.pow((tRect.top + tRect.height/2) - (bRect.top + bRect.height/2), 2)
-    );
-
-    if (dTrash < 65) {
+    if (!fromBin && overTrash(trashBin, bRect, ptr)) {
       trashBeast(draggedBeast);
       draggedBeast = null;
       dragElement = null;
@@ -2533,7 +2694,7 @@ function dragEnd(e) {
     }
   }
 
-  if (!state.inBeastHub && state.currentSolarSystem !== 'comet') {
+  if (!state.inBeastHub && !isEggSys(state.currentSolarSystem)) {
     // Check drop Y collisions with Incubator 1 (Alpha)
     const ped1 = document.getElementById('incubator-pedestal');
     const pRect1 = ped1.getBoundingClientRect();
@@ -2665,7 +2826,7 @@ function checkMergeAchievements() {
 
 // Executes merger mutation
 function executeMerge(beastA, beastB) {
-  if (typeof COMET !== 'undefined' && (COMET.isComet(beastA.type) || COMET.isComet(beastB.type))) { startCometFusion(beastA, beastB); return; }
+  if (eggSysOf(beastA.type) || eggSysOf(beastB.type)) { startCometFusion(beastA, beastB); return; }
   executeMergeInner(beastA, beastB);
   checkMergeAchievements();
 }
@@ -2678,7 +2839,8 @@ function executeMerge(beastA, beastB) {
 function mergeWorks(a, b) {
   const ta = BEAST_TEMPLATES[a.type], tb = BEAST_TEMPLATES[b.type];
   if (!ta || !tb || a.id === b.id) return false;
-  if (ta.comet || tb.comet) return typeof COMET !== 'undefined' && !!COMET.fusionOf(a.type, b.type).to;
+  if (eggSysOf(a.type) || eggSysOf(b.type)) { const em = eggMod(eggSysOf(a.type) || eggSysOf(b.type)); return !!em && !!em.fusionOf(a.type, b.type).to; }
+  if (ta.titan || tb.titan) return false;
   if (isBossBeast(a.type) || isBossBeast(b.type) || ta.relic || tb.relic) return false;
   if (ta.tier !== tb.tier || a.evolved !== b.evolved || a.infected !== b.infected) return false;
   if ((ta.rarity === 'LEGENDARY' && tb.rarity === 'LEGENDARY' && ta.tier < 15) || ta.tier === 15 || ta.tier === 19) return true;
@@ -3130,7 +3292,7 @@ function triggerDiscoveryModal(beastId) {
   const modal = document.getElementById('discovery-modal');
   // 1.4: a Relic says so.
   const title = modal.querySelector('.modal-title');
-  if (title) title.textContent = template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : 'New Mutation Discovered!';
+  if (title) title.textContent = template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.titan ? 'A titan joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : template.giant ? 'A new giant!' : 'New Mutation Discovered!';
   modal.classList.add('active');
 }
 
@@ -3500,16 +3662,40 @@ function renderShop() {
   // 1.5: the comet sells no beasts, only eggs, and only for shards (Sam, 24 Nov: eggs for essence
   // came too easily and made shards pointless; essence buys the comet's prestige, and since 1.6 its
   // upgrades cost shards too).
-  if (currentSys === 'comet' && typeof COMET !== 'undefined') {
-    for (const [label, price, can, buy] of [
-      [`${COMET.shardSvg()} ${COMET.SHARDS_PER_EGG}`, COMET.SHARDS_PER_EGG, (state.cometShards || 0) >= COMET.SHARDS_PER_EGG, () => { state.cometShards -= COMET.SHARDS_PER_EGG; }],
+  // 1.7 (Sam, 3 Dec: tapped again and again, the egg button took the shards but past the field's
+  // limit no egg came): a bought egg goes into the comet's egg bank and falls as soon as there is room,
+  // so none is lost and there is no limit. And a Tier 10 egg, for 5,000 shards.
+  // 1.7: the Land of the Giants sells giant eggs the same way, for more shards.
+  const shopEgg = isEggSys(currentSys) && typeof COMET !== 'undefined' ? eggMod(currentSys) : null;
+  if (shopEgg) {
+    const waiting = (n) => (n > 0 ? ` · <b>${n}</b> waiting to fall` : '');
+    const giantShop = currentSys === 'giants';
+    for (const [name, desc, icon, price, bank] of giantShop ? [
+      ['Giant Egg', 'Hatches a giant: Super Rare to, very rarely, Cosmic.', shopEgg.eggSvg(), shopEgg.SHARDS_PER_EGG, shopEgg.KEYS.bank],
+      ['Tier 10 Giant Egg', 'Hatches a Tier 10 giant, as rare as any giant egg\'s.', shopEgg.egg10Svg(), shopEgg.SHARDS_PER_EGG10, shopEgg.KEYS.bank10],
+    ] : [
+      ['Comet Egg', 'Hatches a comet beast: Super Rare to, very rarely, Cosmic.', COMET.eggSvg(), COMET.SHARDS_PER_EGG, 'cometEggBank'],
+      ['Tier 10 Comet Egg', 'Hatches a Tier 10 comet beast, as rare as any comet egg\'s.', COMET.egg10Svg(), COMET.SHARDS_PER_EGG10, 'cometEggBank10'],
     ]) {
       const card = document.createElement('div');
       card.className = 'shop-card comet-egg-card';
-      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${COMET.eggSvg()}</div><div class="shop-card-info"><div class="shop-card-name">Comet Egg</div><div class="shop-card-desc">Hatches a comet beast: Super Rare to, very rarely, Cosmic.</div><div class="shop-card-meta">${COMET.shardSvg()} You have ${formatNumber(state.cometShards || 0)} shards</div></div><button class="shop-buy-btn" data-cost="${price}" data-shards="1" ${can ? '' : 'disabled'}>${label}</button>`;
-      onTap(card.querySelector('button'), () => { if ((state.cometShards || 0) < price) return; buy(); spawnCrateOnField(); if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
+      card.innerHTML = `<div class="shop-card-icon" style="width:54px;height:54px">${icon}</div><div class="shop-card-info"><div class="shop-card-name">${name}</div><div class="shop-card-desc">${desc}</div><div class="shop-card-meta">${COMET.shardSvg()}<span>You have ${formatNumber(state.cometShards || 0)} shards${waiting(state[bank] || 0)}</span></div></div><button class="shop-buy-btn" data-cost="${price}" data-shards="1" ${(state.cometShards || 0) >= price ? '' : 'disabled'}>${COMET.shardSvg()} ${formatNumber(price)}</button>`;
+      onTap(card.querySelector('button'), () => {
+        if ((state.cometShards || 0) < price) return;
+        state.cometShards -= price;
+        state[bank] = (state[bank] || 0) + 1;
+        dropBankedEggs();
+        if (audio) audio.playClick();
+        saveGame(); renderShop(); updateHUD();
+      });
       beastList.appendChild(card);
     }
+  }
+
+  // 1.7 (Sam, 3 Dec): Rumblebelly, the Godly giant, for 100,000 shards, as soon as the comet is found.
+  if (typeof GIANTS !== 'undefined') {
+    const gc = GIANTS.shopCard(() => { if (audio) audio.playClick(); saveGame(); renderShop(); updateHUD(); });
+    if (gc) beastList.insertBefore(gc, beastList.firstChild);
   }
 
   const purchaseableTemplates = Object.values(BEAST_TEMPLATES).filter(b => {
@@ -3639,7 +3825,7 @@ function renderUpgrades() {
   const upgradesList = document.getElementById('shop-upgrades-list');
   upgradesList.innerHTML = '';
 
-  const noIncubators = state.currentSolarSystem === 'comet';
+  const noIncubators = isEggSys(state.currentSolarSystem);
   // 1. Add Incubator 1 buy card (if locked)
   if (!state.unlockedIncubators[0] && !noIncubators) {
     const card = document.createElement('div');
@@ -3701,16 +3887,17 @@ function renderUpgrades() {
   }
 
   // 1.6: on the comet, the shards you hold, since its upgrades cost them.
-  if (state.currentSolarSystem === 'comet' && typeof COMET !== 'undefined') {
+  if (isEggSys(state.currentSolarSystem) && typeof COMET !== 'undefined') {
     const wallet = document.createElement('div');
     wallet.className = 'comet-shard-wallet';
-    wallet.innerHTML = `${COMET.shardSvg()}<span>You have <b>${formatNumber(state.cometShards || 0)}</b> comet shards. The comet's upgrades cost shards, and they stay when the comet ascends.</span>`;
+    const whose = state.currentSolarSystem === 'giants' ? ['The giants\' upgrades', 'their land ascends'] : ['The comet\'s upgrades', 'the comet ascends'];
+    wallet.innerHTML = `${COMET.shardSvg()}<span>You have <b>${formatNumber(state.cometShards || 0)}</b> comet shards. ${whose[0]} cost shards, and they stay when ${whose[1]}.</span>`;
     upgradesList.appendChild(wallet);
   }
 
   // Add normal upgrades
   Object.entries(UPGRADE_CONFIGS).filter(([id]) => upgradeOffered(id)).forEach(([upgradeId, config0]) => {
-    const words = state.currentSolarSystem === 'comet' && COMET_UPGRADE_WORDS[upgradeId];
+    const words = isEggSys(state.currentSolarSystem) && COMET_UPGRADE_WORDS[upgradeId];
     const config = words ? { ...config0, name: words[0], desc: words[1] } : config0;
     const currentLvl = state.upgrades[upgradeId] || 0;
     const isMax = currentLvl >= config.maxLevel;
@@ -3813,6 +4000,30 @@ function evolveBadge(id) {
   return `<div class="evolve-badge ${got ? 'got' : ''}"><i style="width:${(n / EVOLVE_NEEDED) * 100}%"></i><span>${got ? '✦ ' : ''}${n}/${EVOLVE_NEEDED}</span></div>`;
 }
 
+/** 1.7 (Sam, 5 Dec): every beast the Beastopedia lists, section by section, found and in all. The giants
+ *  and the comet count once a species (at any tier), as their own sections do. `core` leaves out the
+ *  giants and the limited beasts (the collection achievements in battle.js use it). */
+function beastCollection() {
+  const own = new Set(state.unlockedBeasts || []);
+  const boss = ['shadow_fiend', 'shadow_fiend_evolved', 'void_parasite', 'void_parasite_evolved'];
+  const tpl = Object.values(BEAST_TEMPLATES).filter((b) => !boss.includes(b.id));
+  const of = (list, got) => ({ found: list.filter(got).length, total: list.length });
+  const mine = (b) => own.has(b.id);
+  const parts = {
+    prime: of(tpl.filter((b) => (b.system || 'prime') === 'prime'), mine),
+    lowGravity: of(tpl.filter((b) => b.system === 'low_gravity'), mine),
+    relics: of(tpl.filter((b) => b.relic && !b.limited), mine),
+  };
+  if (typeof LIMITED !== 'undefined') parts.limited = LIMITED.count();
+  if (typeof STARBORN !== 'undefined') parts.starborn = of(STARBORN.ORDER, STARBORN.won);
+  if (typeof GIANTS !== 'undefined') parts.giants = GIANTS.count();
+  if (typeof COMET !== 'undefined') parts.comet = of(COMET.SPECIES, (s) => { for (let t = 1; t <= 20; t++) if (own.has(COMET.idOf(s.id, t))) return true; return false; });
+  if (typeof BATTLE !== 'undefined' && BATTLE.legendCount) parts.legends = BATTLE.legendCount();
+  const sum = (keys) => keys.reduce((a, k) => ({ found: a.found + parts[k].found, total: a.total + parts[k].total }), { found: 0, total: 0 });
+  const keys = Object.keys(parts);
+  return { parts, ...sum(keys), core: sum(keys.filter((k) => k !== 'giants' && k !== 'limited')) };
+}
+
 function renderBeastopedia() {
   updateBeastopediaProgressBar();
   const grid = document.getElementById('beastopedia-grid');
@@ -3829,16 +4040,23 @@ function renderBeastopedia() {
   const primeTemplates = allTemplates.filter(b => (b.system || 'prime') === 'prime');
   const lgTemplates = allTemplates.filter(b => b.system === 'low_gravity');
 
-  // Sort both lists
-  primeTemplates.sort((a, b) => a.tier - b.tier || a.rarity.localeCompare(b.rarity));
-  lgTemplates.sort((a, b) => a.tier - b.tier || a.rarity.localeCompare(b.rarity));
+  // Sort both lists: by tier, then by rarity, Common to Dark Matter (1.7, Sam 3 Dec: rarities in order;
+  // before, rarity sorted by its name, which put Legendary and Godly before Rare).
+  const RANK_OF = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'LIMITED', 'COSMIC'];
+  const rankOf = (r) => { const i = RANK_OF.indexOf(r); return i < 0 ? 99 : i; };
+  const byRank = (a, b) => a.tier - b.tier || rankOf(a.rarity) - rankOf(b.rarity);
+  primeTemplates.sort(byRank);
+  lgTemplates.sort(byRank);
 
   const primeUnlocked = primeTemplates.filter(b => state.unlockedBeasts.includes(b.id)).length;
   const lgUnlocked = lgTemplates.filter(b => state.unlockedBeasts.includes(b.id)).length;
   const totalUnlocked = primeUnlocked + lgUnlocked;
   const totalBeasts = primeTemplates.length + lgTemplates.length;
 
-  document.getElementById('beastopedia-pct').innerText = `${totalUnlocked} / ${totalBeasts} (${Math.round((totalUnlocked/totalBeasts)*100)}%)`;
+  // (1.7, Sam 5 Dec: every section counts at the top now, the giants, comet and legends too, not just
+  // the two solar systems.)
+  const all = beastCollection();
+  document.getElementById('beastopedia-pct').innerText = `${all.found} / ${all.total} (${Math.round((all.found / Math.max(1, all.total)) * 100)}%)`;
 
   // Helper to create a section
   const createSection = (title, templatesList, unlockedCount) => {
@@ -3900,12 +4118,14 @@ function renderBeastopedia() {
   createSection('Prime Solar System', primeTemplates, primeUnlocked);
   createSection('Low Gravity Solar System', lgTemplates, lgUnlocked);
   // 1.4: the Relics, won by merge achievements (Battle tab, Achievements, Merge).
-  const relicTemplates = Object.values(BEAST_TEMPLATES).filter((b) => b.relic && !b.limited);
+  const relicTemplates = Object.values(BEAST_TEMPLATES).filter((b) => b.relic && !b.limited).sort((a, b) => rankOf(a.rarity) - rankOf(b.rarity));
   if (relicTemplates.length) createSection('Relics', relicTemplates, relicTemplates.filter((b) => state.unlockedBeasts.includes(b.id)).length);
   // 1.5: limited-time beasts, in silver (limited.js).
   if (typeof LIMITED !== 'undefined') LIMITED.beastopedia(grid);
   // 1.6: the Starborn, won in World 9 (starborn.js).
   if (typeof STARBORN !== 'undefined') STARBORN.beastopedia(grid);
+  // 1.7: the Giants (giants.js), after the comet's section (battle.js moves both to the bottom).
+  if (typeof GIANTS !== 'undefined') GIANTS.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at
   // the highest tier you have had; one not found yet is a shadow with only its rarity.
@@ -3978,6 +4198,7 @@ function showBeastDetailsModal(beastId) {
 /**
  * 1.6 (Sam, 30 Nov): a comet beast's page shows its four life stages, each at the highest tier you
  * have of it (or the top of the stage, if you have not grown one yet), with its battle stats.
+ * 1.7 (Sam, 6 Dec): a giant's page the same way (Little, Young, Grown and Colossal); a titan has one form.
  */
 function updateCometStages(template) {
   let tabs = document.getElementById('details-stage-tabs');
@@ -3992,23 +4213,24 @@ function updateCometStages(template) {
   }
   if (!stats && info) { stats = document.createElement('div'); stats.id = 'details-beast-stats'; stats.className = 'details-beast-stats'; info.after(stats); }
   const comet = template.comet && template.comet.species && typeof COMET !== 'undefined';
-  tabs.style.display = comet ? '' : 'none';
-  if (stats) stats.style.display = comet ? '' : 'none';
-  if (!comet) return;
-  const sp = template.comet.species;
+  const giant = !comet && template.giant && template.giant.species && !template.giant.titan && typeof GIANTS !== 'undefined';
+  tabs.style.display = comet || giant ? '' : 'none';
+  if (stats) stats.style.display = comet || giant ? '' : 'none';
+  if (!comet && !giant) return;
+  const K = comet ? COMET : GIANTS, life = comet ? template.comet : template.giant, sp = life.species;
   const stages = [1, 2, 3, 4].map((st) => {
     let own = 0;
-    for (let t = st * 5; t > (st - 1) * 5; t--) if (state.unlockedBeasts.includes(COMET.idOf(sp, t))) { own = t; break; }
+    for (let t = st * 5; t > (st - 1) * 5; t--) if (state.unlockedBeasts.includes(K.idOf(sp, t))) { own = t; break; }
     return { st, tier: own || st * 5, own: !!own };
   });
-  tabs.innerHTML = stages.map((s) => `<button class="details-tab-btn stage-tab ${s.st === template.comet.stage ? 'active' : ''} ${s.own ? '' : 'not-grown'}" data-tier="${s.tier}">${COMET.STAGE_WORD[s.st]}<small>T${s.tier}</small></button>`).join('');
+  tabs.innerHTML = stages.map((s) => `<button class="details-tab-btn stage-tab ${s.st === life.stage ? 'active' : ''} ${s.own ? '' : 'not-grown'}" data-tier="${s.tier}">${K.STAGE_WORD[s.st]}<small>T${s.tier}</small></button>`).join('');
   tabs.querySelectorAll('.stage-tab').forEach((b) => b.addEventListener('click', () => {
-    detailsBeastId = COMET.idOf(sp, Number(b.dataset.tier));
+    detailsBeastId = K.idOf(sp, Number(b.dataset.tier));
     updateDetailsModalContent();
     if (audio) audio.playClick();
   }));
   if (stats) {
-    const here = stages.find((x) => x.st === template.comet.stage);
+    const here = stages.find((x) => x.st === life.stage);
     stats.innerHTML = `<div class="details-stage-note">${here && here.own ? `Its battle stats are for Tier ${template.tier}, the highest you have of this stage.` : `Not grown yet, so its battle stats are for Tier ${template.tier}, the top of this stage.`}</div>`;
   }
 }
@@ -4021,8 +4243,8 @@ function updateDetailsModalContent() {
 
   const evoBtn = document.getElementById('details-toggle-evolved');
   // (1.5: comet beasts grow by stages rather than evolving, so they have no evolved form.)
-  evoBtn.style.display = template.comet || template.limited ? 'none' : '';
-  document.getElementById('details-toggle-base').style.display = template.comet || template.limited ? 'none' : '';
+  evoBtn.style.display = template.comet || template.limited || template.giant ? 'none' : '';
+  document.getElementById('details-toggle-base').style.display = template.comet || template.limited || template.giant ? 'none' : '';
   if (isEvoUnlocked) {
     evoBtn.innerText = 'Evolved Form';
     evoBtn.disabled = false;
@@ -4072,6 +4294,15 @@ function updateDetailsModalContent() {
         + `<b>${pa[0]}</b> (always): ${pa[1]} `
         + `<b>${spc[0]}</b> (${template.tier >= 10 ? 'its special' : 'its special from Tier 10'}): ${spc[1]} `
         + (template.tier < 20 ? `Two comet beasts of one tier fuse in a cocoon into the next tier.` : '');
+    }
+    // 1.7: a giant's stage (or that it is a titan), and what it does in battle.
+    if (template.giant && typeof GIANTS !== 'undefined') {
+      const g = template.giant, pas = GIANTS.passiveHtml(detailsBeastId);
+      evoLine.style.display = '';
+      evoLine.innerHTML = (g.titan ? `<b>Titan</b>, a giant of one form that never merges. ` : `<b>${GIANTS.STAGE_WORD[g.stage]}</b>, stage ${g.stage} of 4. `)
+        + `Giants battle in World 7 and beyond. They are slow and huge, cost more mana than any other beast and take longer to recharge. `
+        + (pas ? `${pas} ` : '')
+        + (!g.titan && template.tier < 20 ? `Two giants of one tier fuse in a cocoon into the next tier.` : '');
     }
   }
   document.getElementById('details-beast-svg-container').innerHTML = getBeastSVG(detailsBeastId, detailsStateEvolved, false);
@@ -4228,7 +4459,7 @@ function renderSanctuary() {
   const rarityFilter = document.getElementById('filter-rarity')?.value || 'all';
   const tierFilter = document.getElementById('filter-tier')?.value || 'all';
 
-  const rareTemplates = Object.values(BEAST_TEMPLATES).filter(b => b.rarity !== 'COMMON' && !b.relic && !b.comet);
+  const rareTemplates = Object.values(BEAST_TEMPLATES).filter(b => b.rarity !== 'COMMON' && !b.relic && !b.comet && !b.giant);
   
   // Sort by Tier ascending (Tier 1 at top down to Tier 20)
   rareTemplates.sort((a, b) => a.tier - b.tier);
@@ -4283,7 +4514,7 @@ function showTrophyPerkModal(beastId) {
 
   const merges = state.trophyCounts[beastId] || 0;
   const perkDesc = getBeastPerkDescription(template);
-  const systemName = template.system === 'comet' ? 'The Interstellar Comet' : template.system === 'low_gravity' ? 'Low Gravity Solar System' : 'Original Prime Solar System';
+  const systemName = template.system === 'comet' ? 'The Interstellar Comet' : template.system === 'giants' ? 'The Land of the Giants' : template.system === 'low_gravity' ? 'Low Gravity Solar System' : 'Original Prime Solar System';
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay active';
@@ -4425,7 +4656,7 @@ function setupSettingsListeners() {
   }
 
   // 1.5: two warp buttons, each to the world it names (data-to).
-  for (const wb of [document.getElementById('warp-btn'), document.getElementById('warp-btn-2')]) {
+  for (const wb of [document.getElementById('warp-btn'), document.getElementById('warp-btn-2'), document.getElementById('warp-btn-3')]) {
     if (wb) wb.addEventListener('click', () => warpToSolarSystem(wb.dataset.to || (state.currentSolarSystem === 'prime' ? 'low_gravity' : 'prime')));
   }
 
@@ -4443,6 +4674,10 @@ function warpToSolarSystem(systemId) {
   if (state.currentSolarSystem === systemId) return;
 
   if (audio) audio.playClick();
+
+  // (1.7: nothing unopened is lost by warping: eggs back to the bank, crates back to their queues.)
+  putBackUnopened(unopenedOnField(true));
+  if (isEggSys(state.currentSolarSystem)) crateQueue = 0;
 
   // 1. Serialize active environment progress to state.[primeSystem|lowGravitySystem]
   const savedBeasts = state.beastsOnField.map(b => ({
@@ -4471,6 +4706,7 @@ function warpToSolarSystem(systemId) {
   // 2. Set current system
   state.currentSolarSystem = systemId;
   if (systemId === 'comet' && !state.cometSystem) state.cometSystem = freshBranch('comet');
+  if (systemId === 'giants' && !state.giantsSystem) state.giantsSystem = freshBranch('giants');
 
   // 3. Clear active field DOM and arrays
   state.beastsOnField.forEach(b => b.dom.remove());
@@ -4503,7 +4739,7 @@ function warpToSolarSystem(systemId) {
     // Default fallback spawn
     spawnBeastOnField(startBeastFor(systemId), 30, 50, false, false);
   }
-  if (systemId === 'comet') { drawCocoons(); setTimeout(cometIntro, 600); }
+  if (isEggSys(systemId)) { drawCocoons(); setTimeout(cometIntro, 600); }
 
   // 6. Update UI
   updateIncubatorsVisibility();
@@ -4538,6 +4774,13 @@ let selectedSanctuaryIds = [];
 function openPrestigeSelectorModal() {
   // 1.6 (Sam, 1 Dec): the comet's prestige clears its meadow and cocoons and starts its essence again,
   // like any other; its upgrades (bought with shards) stay, and its eggs hatch higher after it.
+  if (state.currentSolarSystem === 'giants' && typeof GIANT_LAND !== 'undefined') {
+    if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
+    const next = state.prestigeLevel + 1, G = GIANT_LAND;
+    const more = G.cocoonSlotsAt(next) > G.cocoonSlotsAt(next - 1) ? `, and ${G.cocoonSlotsAt(next)} cocoons can grow at once` : '';
+    askConfirm(`Giants' prestige ${next}`, `Ascend the Land of the Giants? Its essence starts again, and the giants on its meadow and in its cocoons are gone; it starts again with one little Mournroot. Every giant you have found stays yours for battles and in the Beastopedia, and the shop's upgrades and your shards stay too. After it, giant eggs hatch at higher tiers${more}.`, 'Ascend', cometAscend, '#ffb45a');
+    return;
+  }
   if (state.currentSolarSystem === 'comet') {
     if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
     const next = state.prestigeLevel + 1;
@@ -4547,33 +4790,38 @@ function openPrestigeSelectorModal() {
   }
   openPrestigeSelectorModal2();
 }
-/** The comet's prestige, once agreed. */
+/** An egg world's prestige (the comet's or the giants'), once agreed. */
 function cometAscend() {
   // (As in any prestige, from the Beast Hub it goes back to the meadow first, so that it is the
   // meadow that is cleared and not the hub's showcase.)
   if (state.inBeastHub) toggleBeastHub(false);
   if (atPrestigeMax() || state.essence < getPrestigeTarget()) return;
-  const slotsBefore = COMET.cocoonSlots();
+  const em = eggMod();
+  if (!em) return;
+  const giants = em.SYS === 'giants';
+  const slotsBefore = em.cocoonSlots();
   state.prestigeLevel++;
   state.essence = 0;
   // The meadow and its cocoons start again. Eggs still lying unopened go back to fall again (a golden
   // premium egg stays where it is, to be opened); the upgrades, bought with shards, stay.
   const eggs = document.querySelectorAll('#beast-playground .crate-container:not(.premium-egg)');
-  state.cometEggBank = (state.cometEggBank || 0) + eggs.length;
+  const tens = [...eggs].filter((c) => c.dataset.tier10 === '1').length;
+  state[em.KEYS.bank] = (state[em.KEYS.bank] || 0) + eggs.length - tens;
+  state[em.KEYS.bank10] = (state[em.KEYS.bank10] || 0) + tens;
   eggs.forEach((c) => c.remove());
   state.beastsOnField.forEach((b) => { if (b.dom) b.dom.remove(); });
   state.beastsOnField = [];
-  state.cometCocoons = [];
+  state[em.KEYS.cocoons] = [];
   document.querySelectorAll('.comet-cocoon, .essence-crystal').forEach((c) => c.remove());
   if (particles) particles.clear();
   state.lastTrashedBeast = null;
   updateTrashBinUI();
-  spawnBeastOnField(startBeastFor('comet'), 40, 50, false, false);
+  spawnBeastOnField(startBeastFor(em.SYS), 40, 50, false, false);
   if (audio) audio.playPrestige();
   applyBiomeBg(state.prestigeLevel);
   saveGame(); renderShop(); updateHUD();
-  const slots = COMET.cocoonSlots();
-  spawnToastNotification('☄ The comet ascends', `Comet prestige ${state.prestigeLevel}: ${COMET.BIOMES[Math.min(state.prestigeLevel, COMET.BIOMES.length - 1)]}. Production x${state.prestigeLevel + 1}, and eggs hatch at higher tiers${slots > slotsBefore ? `, and ${slots} cocoons can grow at once` : ''}.`, getBeastSVG('nebula_jelly_5'));
+  const slots = em.cocoonSlots();
+  spawnToastNotification(giants ? '⛰ The giants\' land ascends' : '☄ The comet ascends', `${giants ? 'Giants\' prestige' : 'Comet prestige'} ${state.prestigeLevel}: ${em.BIOMES[Math.min(state.prestigeLevel, em.BIOMES.length - 1)]}. Production x${state.prestigeLevel + 1}, and eggs hatch at higher tiers${slots > slotsBefore ? `, and ${slots} cocoons can grow at once` : ''}.`, getBeastSVG(giants ? 'mournroot_5' : 'nebula_jelly_5'));
 }
 function openPrestigeSelectorModal2() {
   const grid = document.getElementById('prestige-selector-grid');
@@ -4881,7 +5129,7 @@ function updateIapPrices() {
  * guideline 3.1.1 asks for the odds of each kind of item before a loot box is bought.
  */
 function premiumCrateOdds(system) {
-  if (system === 'comet' && typeof COMET !== 'undefined') return COMET.premiumOdds();
+  if (isEggSys(system) && eggMod(system)) return eggMod(system).premiumOdds();
   const targetRarities = ['RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER'];
   const pool = Object.values(BEAST_TEMPLATES).filter((b) => (b.system || 'prime') === system && b.tier >= 5 && b.tier <= 20 && targetRarities.includes(b.rarity) && !isBossBeast(b.id));
   return targetRarities
@@ -4895,7 +5143,7 @@ function fillPremiumOdds() {
   const odds = premiumCrateOdds(sys);
   const icon = document.getElementById('ultimate-shop-icon');
   if (icon && !icon.firstElementChild) icon.innerHTML = ART.ultimateCrate();
-  el.innerHTML = (sys === 'comet' ? `<b>On the comet an Ultimate Crate is an ultimate egg. Drop rates per egg:</b> ` : `<b>Drop rates per Ultimate Crate (${sys === 'prime' ? 'Prime' : 'Low Gravity'} system):</b> `) +
+  el.innerHTML = (sys === 'giants' ? `<b>In the Land of the Giants an Ultimate Crate is an ultimate giant egg, which hatches at Tier 10 to 16. Drop rates per egg:</b> ` : sys === 'comet' ? `<b>On the comet an Ultimate Crate is an ultimate egg, which hatches at Tier 10 to 16. Drop rates per egg:</b> ` : `<b>Drop rates per Ultimate Crate (${sys === 'prime' ? 'Prime' : 'Low Gravity'} system):</b> `) +
     odds.map((o) => `${o.rarity} ${o.pct < 10 ? o.pct.toFixed(1) : Math.round(o.pct)}%`).join(' · ');
 }
 
@@ -5062,8 +5310,11 @@ function updatePremiumCratesDisplay() {
 }
 
 // Spawns a physical Premium Crate on the field
-/** A premium crate falls. `bought`: an Ultimate Crate from the shop (1.5.2: those hold Tier 10 or more). */
-function spawnPremiumCrateOnField(maxTier = 20, bought = false) {
+/**
+ * A premium crate falls. `bought`: an Ultimate Crate from the shop (1.5.2: those hold Tier 10 or more).
+ * `cometMin` (1.6.2, World 7's chest): opened on the comet, it hatches at that tier or higher.
+ */
+function spawnPremiumCrateOnField(maxTier = 20, bought = false, cometMin = 0) {
   const playground = document.getElementById('beast-playground');
   
   const instanceId = 'premium-crate-' + Math.random().toString(36).substr(2, 9);
@@ -5084,9 +5335,10 @@ function spawnPremiumCrateOnField(maxTier = 20, bought = false) {
   container.setAttribute('data-land-y', landY);
   container.setAttribute('data-max-tier', maxTier);
   if (bought) { container.setAttribute('data-bought', '1'); container.classList.add('ultimate'); }
+  if (cometMin) container.setAttribute('data-comet-min', cometMin);
 
   // (1.5: on the comet it falls as a golden premium egg.)
-  if ((state.currentSolarSystem || 'prime') === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') { container.classList.add('comet-egg', 'premium-egg'); container.innerHTML = COMET.eggSvg(true, bought); }
+  if (eggHere()) { container.classList.add('comet-egg', 'premium-egg'); if (state.currentSolarSystem === 'giants') container.classList.add('giant-egg'); container.innerHTML = eggHere().eggSvg(true, bought); }
   else container.innerHTML = (bought ? ART.ultimateCrate() : ART.crate(true)).replace('class="crate-sprite crate-v2"', 'class="crate-sprite crate-v2" style="transform: scale(1.25);"'); // 1.3
 
   playground.appendChild(container);
@@ -5130,19 +5382,21 @@ function openPremiumCrate(crateId, x, y) {
   if (!dom) return;
   const maxTier = Number(dom.getAttribute('data-max-tier')) || 20;
   const bought = dom.getAttribute('data-bought') === '1';
+  const cometMin = Number(dom.getAttribute('data-comet-min')) || 0;
   const r = dom.getBoundingClientRect();
   const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
   dom.remove();
 
   const currentSys = state.currentSolarSystem || 'prime';
   // 1.5: on the comet a premium crate hatches as a premium egg (Ultra Rare or better).
-  if (currentSys === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined') {
-    const id = COMET.hatch(true, bought ? 10 : 0);
+  if (eggHere()) {
+    const em = eggHere(), gl = em.SYS === 'giants' ? '⛰' : '☄';
+    const id = em.hatch(true, bought ? 10 : cometMin, bought ? 16 : 0);
     noteCometGrown(id);
     const land = () => {
       spawnBeastOnField(id, x, y, false, false);
       checkDiscovery(id);
-      spawnToastNotification(bought ? '☄ Ultimate egg hatched!' : '☄ Premium egg hatched!', `A <b>${BEAST_TEMPLATES[id].name}</b> (Tier ${BEAST_TEMPLATES[id].tier}, ${RARITIES[BEAST_TEMPLATES[id].rarity].name}).`, getBeastSVG(id));
+      spawnToastNotification(bought ? `${gl} Ultimate egg hatched!` : `${gl} Premium egg hatched!`, `A <b>${BEAST_TEMPLATES[id].name}</b> (Tier ${BEAST_TEMPLATES[id].tier}, ${RARITIES[BEAST_TEMPLATES[id].rarity].name}).`, getBeastSVG(id));
       saveGame();
     };
     if (typeof FX !== 'undefined' && FX.premiumOpen) FX.premiumOpen(sx, sy, id, bought).then(land, land); else land();
@@ -5226,7 +5480,7 @@ function setupSpawnerListeners() {
       // (1.5.2: this button opens the crates won in battle; the Ultimate Crates have their own.)
       const drop = () => {
         const won = battleCrates();
-        if (won.length) spawnPremiumCrateOnField(won.shift());
+        if (won.length) { const c = won.shift(); if (c && typeof c === 'object') spawnPremiumCrateOnField(c.cap || 20, false, c.cometMin || 0); else spawnPremiumCrateOnField(c); }
         updatePremiumCratesDisplay();
         saveGame();
       };
@@ -5395,6 +5649,7 @@ function harvestBeastDirectClick(beast, pageX, pageY) {
  */
 /** 1.5: the first time on the comet, how it works (once). */
 function cometIntro() {
+  if (state.currentSolarSystem === 'giants') { giantsIntro(); return; }
   if (state.cometIntroSeen || state.currentSolarSystem !== 'comet') return;
   state.cometIntroSeen = true;
   const overlay = document.createElement('div');
@@ -5405,9 +5660,32 @@ function cometIntro() {
       <div class="comet-intro-egg">${COMET.eggSvg()}</div>
       <div class="modal-desc" style="font-size: 14px; line-height: 1.45; text-align: left; margin-bottom: 16px;">
         <p>The rarest beasts in the universe live here. They hatch from comet eggs, which fall slowly; you can also buy them in the shop with comet shards, which buy the comet's upgrades too.</p>
-        <p>Two comet beasts of the same tier fuse into one a tier higher, as the rarer of the two. They wrap themselves in a glowing cocoon for a while first, and only a few cocoons can grow at once.</p>
+        <p>Two comet beasts of the same tier fuse into one a tier higher, as the rarer of the two, and two of the same kind have an even chance of skipping a tier, so two Tier 3s of one kind may come out as a Tier 5. They wrap themselves in a glowing cocoon for a while first, and only a few cocoons can grow at once.</p>
         <p>The comet has its own essence and prestige. Ascending clears its meadow, but every comet beast you have found stays yours for battles, and after each prestige eggs hatch at higher tiers and more cocoons can grow.</p>
         <p>At prestige 15, Prime and Low Gravity each have a Shard Incubator that turns spare beasts into shards. Comet beasts battle in Worlds 7 and 8.</p>
+      </div>
+      <button class="modal-btn" style="width: 100%;">Let's go</button>
+    </div>`;
+  overlay.querySelector('button').addEventListener('click', () => { if (audio) audio.playClick(); overlay.remove(); });
+  document.body.appendChild(overlay);
+  saveGame();
+}
+
+/** 1.7: the first time in the Land of the Giants, how it works (once). */
+function giantsIntro() {
+  if (state.giantIntroSeen || state.currentSolarSystem !== 'giants' || typeof GIANT_LAND === 'undefined') return;
+  state.giantIntroSeen = true;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay active ask-confirm';
+  overlay.style.zIndex = '1000';
+  overlay.innerHTML = `<div class="modal-content comet-intro giants-intro" style="max-width: 390px; border-color: #ffb45a;">
+      <div class="modal-title" style="color: #ffb45a; font-size: 24px;">⛰ The Land of the Giants</div>
+      <div class="comet-intro-egg">${GIANT_LAND.eggSvg()}</div>
+      <div class="modal-desc" style="font-size: 14px; line-height: 1.45; text-align: left; margin-bottom: 16px;">
+        <p>Giants live here, the biggest beasts there are. They hatch from giant eggs, which fall slowly; you can also buy them in the shop with comet shards, which buy this land's upgrades too.</p>
+        <p>Two giants of the same tier fuse into one a tier higher, as the rarer of the two, and two of the same kind have an even chance of skipping a tier, so two Tier 3s of one kind may come out as a Tier 5. They wall themselves up in a cocoon of stone for a while first, and only a few cocoons can grow at once. Two Tier 20 Dark Matter giants make a Cosmic one.</p>
+        <p>The land has its own essence and prestige. Ascending clears its meadow, but every giant you have found stays yours for battles, and after each prestige eggs hatch at higher tiers and more cocoons can grow.</p>
+        <p>Giants battle in World 7 and beyond, slow and huge, each with a light move and a heavy one.</p>
       </div>
       <button class="modal-btn" style="width: 100%;">Let's go</button>
     </div>`;
@@ -5436,7 +5714,7 @@ function askConfirm(title, text, yesLabel, onYes, colour = '#c8a8ff') {
 
 function showOfflineEarningsPopup(earned, offlineSec, others = [], eggs = 0) {
   const elsewhere = (others.length ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">Your meadows in the other solar systems gathered essence too: ${others.map(([sys, got]) => `<b>+${formatNumber(got)}</b> ${SYSTEM_WHERE[sys] || sys}`).join(' and ')}.</div>` : '')
-    + (eggs > 0 ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">The comet's egg countdown kept going, and <b>${eggs} comet egg${eggs > 1 ? 's' : ''}</b> fell while you were away. ${eggs > 1 ? 'They land' : 'It lands'} on the meadow as there is room.</div>` : '');
+    + (eggs > 0 ? `<div class="modal-desc" style="font-size: 13px; margin: -12px 0 20px;">${state.currentSolarSystem === 'giants' ? 'The giants\' egg countdown' : 'The comet\'s egg countdown'} kept going, and <b>${eggs} ${state.currentSolarSystem === 'giants' ? 'giant' : 'comet'} egg${eggs > 1 ? 's' : ''}</b> fell while you were away. ${eggs > 1 ? 'They land' : 'It lands'} on the meadow as there is room.</div>` : '');
   const hours = Math.floor(offlineSec / 3600);
   const minutes = Math.floor((offlineSec % 3600) / 60);
   const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
@@ -5490,7 +5768,8 @@ function deliverCometBeast(id) {
 }
 /** 1.5: the highest tier you have grown a comet beast to yourself (hatched or fused, not won). */
 function noteCometGrown(id) {
-  const cs = state.cometStats || (state.cometStats = {});
+  const sk = eggKey(eggSysOf(id) || 'comet', 'stats') || 'cometStats';
+  const cs = state[sk] || (state[sk] = {});
   cs.bestGrown = Math.max(cs.bestGrown || 0, (BEAST_TEMPLATES[id] || { tier: 0 }).tier);
 }
 /** 1.5: a rarity's name for a label; Cosmic and Limited shine (Sam, 24 Nov: the rarity text, not the beast's name). */
@@ -5498,8 +5777,40 @@ function rarityHtml(rarity) {
   const n = (RARITIES[rarity] || {}).name || rarity;
   return rarity === 'COSMIC' ? `<span class="rarity-shine cosmic-shine">${n}</span>` : rarity === 'LIMITED' ? `<span class="rarity-shine limited-shine">${n}</span>` : n;
 }
-function hatchCometEgg(x, y) {
-  const id = COMET.hatch();
+/**
+ * 1.7 (Sam, 5 Dec: "1.5x or 2x boost in essence isn't worth too much in the giant and comet world"):
+ * hatch boosts, won in place of an essence boost while you play an egg world (battle.js grant), an hour
+ * each, the three in turn. A tier leap gives each pair fused in a cocoon a 5% chance to come out two
+ * tiers up; higher hatching hatches every egg a tier higher; rarer hatching makes an egg twice as likely
+ * to hold a Dark Matter or Cosmic beast. Ordinary eggs only: a bought premium egg keeps the odds the shop
+ * shows. state.hatchLift holds when each runs out, and whose turn is next.
+ */
+const HATCH_LIFTS = {
+  leap: { icon: '🦋', name: 'Tier leap', text: 'every pair fused in a cocoon has a 5% chance to come out two tiers up instead of one' },
+  up: { icon: '🥚', name: 'Higher hatching', text: 'every egg hatches its beast one tier higher' },
+  rare: { icon: '🌌', name: 'Rarer hatching', text: 'eggs are twice as likely to hatch a Dark Matter or Cosmic beast' },
+};
+const liftOn = (k) => ((state.hatchLift || {})[k] || 0) > Date.now();
+/** Starts a hatch boost, or lengthens one already running; with no kind, the next of the three. Gives its kind. */
+function grantHatchLift(kind, minutes = 60) {
+  const L = state.hatchLift || (state.hatchLift = {});
+  if (!kind) { kind = ['leap', 'up', 'rare'][(L.turn || 0) % 3]; L.turn = (L.turn || 0) + 1; }
+  L[kind] = Math.max(Date.now(), L[kind] || 0) + minutes * 60000;
+  return kind;
+}
+
+function hatchCometEgg(x, y, tier = 0) {
+  const em = eggHere() || COMET, giant = em.SYS === 'giants';
+  let id = tier ? em.hatchAt(tier) : em.hatch();
+  // (Rarer hatching: an egg's odds give Dark Matter 0.8 and Cosmic 0.2 in 100; doubled, they are 1.6 and
+  // 0.4 in 101, the rest as before. The tier stays the one the egg hatched at.)
+  if (liftOn('rare')) {
+    const SP = em.SPECIES || GIANTS.SPECIES, roll = Math.random() * 101, want = roll < 0.4 ? 'COSMIC' : roll < 2 ? 'DARK_MATTER' : null;
+    if (want) { const pool = SP.filter((s) => s.rarity === want); if (pool.length) id = em.idOf(pool[Math.floor(Math.random() * pool.length)].id, BEAST_TEMPLATES[id].tier); }
+    else for (let k = 0; k < 30 && ['DARK_MATTER', 'COSMIC'].includes(BEAST_TEMPLATES[id].rarity); k++) id = tier ? em.hatchAt(tier) : em.hatch();
+  }
+  // (Higher hatching: a tier up.)
+  if (liftOn('up')) { const up = em.idOf(em.speciesOf(id), Math.min(20, BEAST_TEMPLATES[id].tier + 1)); if (BEAST_TEMPLATES[up]) id = up; }
   const t = BEAST_TEMPLATES[id];
   noteCometGrown(id);
   spawnBeastOnField(id, x, y, false, false);
@@ -5508,27 +5819,50 @@ function hatchCometEgg(x, y) {
   if (t.rarity === 'COSMIC' && typeof FX !== 'undefined' && FX.cosmicBurst) FX.cosmicBurst(abs.x, abs.y);
   if (audio) audio.playUnlock(t.rarity === 'COSMIC' ? 'DARK_MATTER' : t.rarity);
   checkDiscovery(id);
-  if (['LEGENDARY', 'GODLY', 'DARK_MATTER', 'COSMIC'].includes(t.rarity)) spawnToastNotification(`☄ ${RARITIES[t.rarity].name} hatchling!`, `A <b>${t.name}</b> (Tier ${t.tier}) hatched from a comet egg.`, getBeastSVG(id));
+  if (['LEGENDARY', 'GODLY', 'DARK_MATTER', 'COSMIC'].includes(t.rarity)) spawnToastNotification(giant ? `⛰ ${RARITIES[t.rarity].name} giant!` : `☄ ${RARITIES[t.rarity].name} hatchling!`, `A <b>${t.name}</b> (Tier ${t.tier}) hatched from a ${giant ? 'giant' : 'comet'} egg.`, getBeastSVG(id));
   saveGame();
 }
-/** Two comet beasts of one tier go into a cocoon and come out a tier up, as the rarer of the two. */
+/**
+ * Two comet beasts of one tier go into a cocoon and come out a tier up, as the rarer of the two; two of
+ * one species have an even chance of coming out two tiers up (1.7). Giants fuse the same way.
+ */
 function startCometFusion(a, b) {
-  const f = COMET.fusionOf(a.type, b.type);
+  // (1.7: a giant fuses in the Land of the Giants' way, giant_land.js.)
+  const em = eggMod(eggSysOf(a.type) || eggSysOf(b.type)) || COMET;
+  const f = em.fusionOf(a.type, b.type);
   if (!f.to) { showWarning('They will not fuse', f.why); if (audio) audio.playClick(); return; }
-  const cocoons = state.cometCocoons || (state.cometCocoons = []);
-  if (cocoons.length >= COMET.cocoonSlots()) { showWarning('Every cocoon is growing', `Only ${COMET.cocoonSlots()} cocoons can grow at once (more with the comet's prestige). Wait for one to hatch.`); return; }
+  const ck = em.KEYS.cocoons;
+  const cocoons = state[ck] || (state[ck] = []);
+  if (cocoons.length >= em.cocoonSlots()) { showWarning('Every cocoon is growing', `Only ${em.cocoonSlots()} cocoons can grow at once (more with ${em.SYS === 'giants' ? 'this land\'s' : 'the comet\'s'} prestige). Wait for one to hatch.`); return; }
+  // (1.7, Sam, 6 Dec: two of one species and one tier have an even chance of skipping a tier, so two
+  // Tier 3s of a kind may hatch a Tier 5. Never past Tier 20; the Dark Matter pair that makes a Cosmic is
+  // left alone, as its result is already Tier 20.)
+  const fromTier = BEAST_TEMPLATES[a.type].tier;
+  if (em.speciesOf(a.type) && em.speciesOf(a.type) === em.speciesOf(b.type) && BEAST_TEMPLATES[f.to].tier === fromTier + 1 && fromTier + 2 <= 20 && Math.random() < 0.5) {
+    const up = em.idOf(em.speciesOf(f.to), fromTier + 2);
+    if (BEAST_TEMPLATES[up]) { f.to = up; f.skip = true; }
+  }
+  // (1.7: a tier leap, from a hatch boost: one fusion in twenty comes out two tiers up. It does not add
+  // to a skip, so a cocoon never jumps three tiers.)
+  if (!f.skip && liftOn('leap') && BEAST_TEMPLATES[f.to].tier < 20 && Math.random() < 0.05) {
+    const up = em.idOf(em.speciesOf(f.to), BEAST_TEMPLATES[f.to].tier + 1);
+    if (BEAST_TEMPLATES[up]) { f.to = up; f.leap = true; }
+  }
   const tier = BEAST_TEMPLATES[f.to].tier;
-  const c = { id: 'cocoon-' + Math.random().toString(36).slice(2, 9), to: f.to, x: b.x, y: b.y, start: Date.now(), until: Date.now() + COMET.fusionTime(tier) * 1000 };
+  const c = { id: 'cocoon-' + Math.random().toString(36).slice(2, 9), to: f.to, x: b.x, y: b.y, start: Date.now(), until: Date.now() + em.fusionTime(tier) * 1000 };
   removeBeastFromField(a.id); removeBeastFromField(b.id);
   cocoons.push(c);
-  // (Counted for the comet's achievements; a Cosmic made from two Dark Matter ones too.)
-  const cs = state.cometStats || (state.cometStats = {});
+  // (Counted for the comet's achievements, or the giants'; a Cosmic made from two Dark Matter ones too.)
+  const sk = em.KEYS.stats;
+  const cs = state[sk] || (state[sk] = {});
   cs.fusions = (cs.fusions || 0) + 1;
   if (BEAST_TEMPLATES[f.to].rarity === 'COSMIC' && BEAST_TEMPLATES[a.type].rarity !== 'COSMIC') cs.cosmicFused = (cs.cosmicFused || 0) + 1;
   drawCocoons();
   const abs = getAbsolutePosition(c.x, c.y);
-  if (particles) particles.spawnMerge(abs.x, abs.y, '#c8a8ff');
+  if (particles) particles.spawnMerge(abs.x, abs.y, em.SYS === 'giants' ? '#ffb45a' : '#c8a8ff');
   if (audio) audio.playMerge ? audio.playMerge() : audio.playClick();
+  if (f.skip) spawnToastNotification('✨ Two of a kind!', `They skip a tier: this cocoon will hatch a Tier ${tier} ${BEAST_TEMPLATES[f.to].name}.`, getBeastSVG(f.to));
+  if (f.leap) spawnToastNotification('🦋 Tier leap!', `This cocoon skips a tier and will hatch a Tier ${tier} ${BEAST_TEMPLATES[f.to].name}.`, getBeastSVG(f.to));
   mergeStats().merges++;
   saveGame();
 }
@@ -5536,8 +5870,8 @@ function startCometFusion(a, b) {
 // At prestige 15, Prime and Low Gravity each have one: a beast dropped in is broken down into comet
 // shards over a minute or more (the bigger, the longer, and the more shards). Shards buy comet eggs.
 const shardJobs = () => (state.shardIncubator && typeof state.shardIncubator === 'object' ? state.shardIncubator : (state.shardIncubator = {}));
-const shardIncubatorHere = () => !state.inBeastHub && state.currentSolarSystem !== 'comet' && (state.prestigeLevel || 0) >= PRESTIGE_MAX;
-const shardable = (id) => { const t = BEAST_TEMPLATES[id]; return !!t && !t.comet && !isBossBeast(id) && !isRelic(id); };
+const shardIncubatorHere = () => !state.inBeastHub && !isEggSys(state.currentSolarSystem) && (state.prestigeLevel || 0) >= PRESTIGE_MAX;
+const shardable = (id) => { const t = BEAST_TEMPLATES[id]; return !!t && !t.comet && !t.giant && !isBossBeast(id) && !isRelic(id); };
 /** Puts a beast in this world's Shard Incubator; false (and why) if it cannot go in. */
 function startShardJob(beast, auto = false) {
   const t = BEAST_TEMPLATES[beast.type];
@@ -5607,15 +5941,16 @@ function tickShardIncubators() {
 /** The cocoons on the comet's meadow, each with a ring filling as it grows and the time left. */
 function drawCocoons() {
   const playground = document.getElementById('beast-playground');
-  if (!playground || !COMET.inComet()) return;
-  for (const c of state.cometCocoons || []) {
+  const em = eggHere();
+  if (!playground || !em) return;
+  for (const c of state[em.KEYS.cocoons] || []) {
     let el = document.getElementById(c.id);
     if (!el) {
       el = document.createElement('div');
-      el.className = 'comet-cocoon';
+      el.className = em.SYS === 'giants' ? 'comet-cocoon giant-cocoon' : 'comet-cocoon';
       el.id = c.id;
       el.style.left = `${c.x}%`; el.style.top = `${c.y}%`;
-      el.innerHTML = COMET.cocoonSvg(BEAST_TEMPLATES[c.to].rarity) + '<div class="cocoon-ring"></div><span class="cocoon-time"></span>';
+      el.innerHTML = em.cocoonSvg(BEAST_TEMPLATES[c.to].rarity) + '<div class="cocoon-ring"></div><span class="cocoon-time"></span>';
       playground.appendChild(el);
     }
     const left = Math.max(0, (c.until - Date.now()) / 1000), k = 1 - left / Math.max(1, (c.until - c.start) / 1000);
@@ -5625,12 +5960,15 @@ function drawCocoons() {
 }
 /** Every second on the comet: cocoons that are ready hatch (also those that grew while you were away). */
 function tickCocoons() {
-  if (!COMET.inComet() || !(state.cometCocoons || []).length) return;
+  const em = eggHere();
+  if (!em) return;
+  const ck = em.KEYS.cocoons;
+  if (!(state[ck] || []).length) return;
   const now = Date.now();
-  const ready = state.cometCocoons.filter((c) => c.until <= now);
+  const ready = state[ck].filter((c) => c.until <= now);
   for (const c of ready) {
     const el = document.getElementById(c.id); if (el) el.remove();
-    state.cometCocoons = state.cometCocoons.filter((x) => x !== c);
+    state[ck] = state[ck].filter((x) => x !== c);
     spawnBeastOnField(c.to, c.x, c.y, false, false);
     noteCometGrown(c.to);
     const t = BEAST_TEMPLATES[c.to], abs = getAbsolutePosition(c.x, c.y);
@@ -5638,7 +5976,8 @@ function tickCocoons() {
     if (t.rarity === 'COSMIC' && typeof FX !== 'undefined' && FX.cosmicBurst) FX.cosmicBurst(abs.x, abs.y, 1.3);
     if (audio) audio.playUnlock(t.rarity === 'COSMIC' ? 'DARK_MATTER' : t.rarity);
     checkDiscovery(c.to);
-    spawnToastNotification('☄ A cocoon hatched', `<b>${t.name}</b> grew to Tier ${t.tier}${t.comet.stage > BEAST_TEMPLATES[COMET.idOf(t.comet.species, Math.max(1, t.tier - 1))].comet.stage ? `, now ${COMET.STAGE_WORD[t.comet.stage].toLowerCase()}` : ''}.`, getBeastSVG(c.to));
+    const st = em.stageOfId(c.to), before = em.stageOfId(em.idOf(em.speciesOf(c.to), Math.max(1, t.tier - 1)));
+    spawnToastNotification(em.SYS === 'giants' ? '⛰ A stone cocoon cracked' : '☄ A cocoon hatched', `<b>${t.name}</b> grew to Tier ${t.tier}${st > before ? `, now ${em.STAGE_WORD[st].toLowerCase()}` : ''}.`, getBeastSVG(c.to));
   }
   drawCocoons();
   if (ready.length) saveGame();
@@ -5792,6 +6131,7 @@ function retrieveBeastFromTrash(e) {
   dragStartY = rect.height / 2;
 
   // Move the beast immediately to follow pointer
+  dragFromBin = true;
   dragMove(e);
   saveGame();
 }
@@ -5961,6 +6301,9 @@ function toggleBeastHub(enter) {
   
   if (audio) audio.playClick();
   
+  // (1.7: unopened eggs and crates on the meadow go back to their bank or queue, not lost.)
+  if (enter) putBackUnopened(unopenedOnField());
+
   // Save current state first
   saveGame();
   
@@ -6118,8 +6461,9 @@ function showDailySpinModal() {
   const titleEl = document.getElementById('daily-spin-title');
   const subEl = document.getElementById('daily-spin-subtitle');
   if (titleEl) titleEl.innerText = battleSpin ? 'BATTLE FREE SPIN' : 'DAILY FREE SPIN';
+  const spinWhat = state.currentSolarSystem === 'giants' ? 'giant' : 'comet beast';
   if (subEl) subEl.innerText = spinOnComet()
-    ? (battleSpin ? `A spin you won in battle (${state.battle.freeSpins} left), for a comet beast: Super Rare to, very rarely, Cosmic!` : 'Spin for a free comet beast: Super Rare to, very rarely, Cosmic!')
+    ? (battleSpin ? `A spin you won in battle (${state.battle.freeSpins} left), for a ${spinWhat}: Super Rare to, very rarely, Cosmic!` : `Spin for a free ${spinWhat}: Super Rare to, very rarely, Cosmic!`)
     : battleSpin ? `A spin you won in battle (${state.battle.freeSpins} left). Tier 5+, up to Dark Matter!` : 'Spin for a free beast of Tier 5+ (up to Dark Matter!)';
   const wheelModal = document.getElementById('daily-spin-modal');
   if (wheelModal) wheelModal.classList.toggle('comet-wheel', spinOnComet());
@@ -6167,7 +6511,8 @@ const cometSpinSegments = [
   { name: 'DARK MATTER', rarity: 'DARK_MATTER', startDeg: 626.4, endDeg: 629.64, chance: 0.9 },
   { name: 'COSMIC', rarity: 'COSMIC', startDeg: 629.64, endDeg: 630, chance: 0.1 },
 ];
-const spinOnComet = () => (state.currentSolarSystem || 'prime') === 'comet' && !state.inBeastHub && typeof COMET !== 'undefined';
+// (1.7: an egg world's wheel; the Land of the Giants spins the comet's odds for a giant.)
+const spinOnComet = () => !!eggHere();
 const spinSegments = () => (spinOnComet() ? cometSpinSegments : dailySpinSegments);
 
 function drawDailySpinWheel() {
@@ -6227,7 +6572,7 @@ function rollTier() {
 function getRandomBeastForDailySpin(targetTier, targetRarity) {
   const currentSys = state.currentSolarSystem || 'prime';
   // 1.5: on the comet the prize is a comet beast at a third of the tier (merging them is the long road).
-  if (currentSys === 'comet' && typeof COMET !== 'undefined') return COMET.spinPrize(targetTier, targetRarity);
+  if (eggHere()) return eggHere().spinPrize(targetTier, targetRarity);
   const allBeasts = Object.values(BEAST_TEMPLATES).filter(b => {
     const bSys = b.system || 'prime';
     return bSys === currentSys && b.tier >= 5 && b.id !== 'shadow_fiend' && b.id !== 'shadow_fiend_evolved' && b.id !== 'void_parasite' && b.id !== 'void_parasite_evolved';

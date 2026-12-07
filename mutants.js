@@ -245,11 +245,13 @@ const MUTANTS = (() => {
     const bossIds = [...new Set([...(L.bosses || []).map((b) => b[0]), ...spawns.filter((s) => s.boss).map((s) => s.foe)])];
     const fresh = bossIds.find((id) => D.ENEMIES[id].debut === n && D.ENEMIES[id].world === world) || spawns.map((s) => s.foe).find((id) => D.ENEMIES[id].debut === n && D.ENEMIES[id].world === world) || null;
     const id = `${world}-${n}`;
-    return {
+    const out = {
       id, world, n, boss: true, points: D.LEVEL_POINTS[id] || D.levelPoints(world, n), spawns, rally: [], garrison: [], rule: null, theme: null,
       maxEnemies: L.max || (world >= 9 ? 26 : world >= 8 ? 24 : 16), pattern: 'mutant', pile: 15, starTime: D.STAR_TIMES[id] || (L.waves ? 170 : 150) + n * 3,
       fresh, bossFoe: bossIds[0] || null, bossIds, name: L.name, tip: L.tip, win: L.win || (L.waves ? 'all' : 'bosses'), loop: false, waves: L.waves ? L.waves.length : 0,
     };
+    if (BUILD[world]) BUILD[world](L, out, n);
+    return out;
   }
 
   // ------------------------------------------------------------------ setting a boss up
@@ -386,6 +388,11 @@ const MUTANTS = (() => {
     o.slide = { vx: ((dx / d) * dist) / 0.45, vy: ((dy / d) * dist) / 0.45, until: b.time + 0.45 };
     if (o.cast && o.cast.stage === 'wind' && !o.cast.noStop) interrupt(b, o);
     b.events.push({ type: 'mutant', kind: 'text', unit: o, text: 'Staggered!', col: '#c8a8ff' });
+  }
+  /** 1.6.2: Anchor holds a giant: the move it is winding up stops (as a stun would stop it), and it starts none while held. */
+  function anchor(b, o) {
+    if (o.cast && !o.airborne && ((o.cast.stage === 'wind' && !o.cast.noStop) || o.cast.channel)) interrupt(b, o);
+    b.events.push({ type: 'mutant', kind: 'text', unit: o, text: 'Anchored!', col: '#c8a8ff' });
   }
   function dispel(b, o) {
     if (o.cast) interrupt(b, o);
@@ -922,6 +929,8 @@ const MUTANTS = (() => {
 
   /** Whether every boss is down (and none still to come, and no twin about to rise). */
   function won(b) {
+    // (1.7, World 10's sieges: won when the keep falls.)
+    if (b.level.win === 'keep') return !!b.keepFallen;
     // (1.6, World 9's wave levels: every enemy down and none still to come.)
     if (b.level.win === 'all') return b.time > 1 && !b.queue.length && !b.units.some((u) => u.side === 'foe' && u.state !== 'dying') && !(b.revives || []).some((r) => !r.done);
     if (b.units.some((u) => u.boss && u.side === 'foe' && u.state !== 'dying')) return false;
@@ -970,6 +979,8 @@ const MUTANTS = (() => {
   function bloodStars(id) {
     const e = D.ENEMIES[id];
     if (!e || e.world < 7) return 0;
+    // (1.7, World 10: oni masks, one to five, set on each one.)
+    if (e.look && e.look.oni != null) return e.look.oni;
     if (DEMON[id] != null) return DEMON[id];
     if (e.world >= 8) return e.role === 'mutant' ? 5 : Math.min(5, ({ swarm: 1.5, runner: 2, grunt: 2, caster: 2.5, tank: 3, brute: 3 }[e.role] || 2.5));
     if (e.role === 'mutant') {
@@ -994,9 +1005,12 @@ const MUTANTS = (() => {
 
   // ------------------------------------------------------------------ for World 8 (mutants8.js)
   const EXT = {}, STEP_HOOKS = [], DEATH_HOOKS = [], POSE_HOOKS = [], MODIFY_HOOKS = [], SPAWN_HOOKS = [], LINK_HOOKS = [];
+  /** (1.7: World 10's siege levels are built its own way: shogunate.js.) */
+  const BUILD = {};
   const K = { D, TAU, AW, AH, YOUR_PILE, PILE_R, angDiff, clampX, clampY, elementOf, zone, cluster, beasts, foesAlive, within, knockFrom, blast, takePile, pileHit, freeze, poison, spawnAt, interrupt, inLine, SHORT, TYPES };
   /** World 8 adds its enemies, bosses, levels, moves and rules through this. */
-  function extend(world, { enemies = [], bosses = {}, levels = null, moves = {}, step = null, death = null, pose: poseHook = null, short = {}, modify = null, spawn = null, links: linkHook = null }) {
+  function extend(world, { enemies = [], bosses = {}, levels = null, moves = {}, step = null, death = null, pose: poseHook = null, short = {}, modify = null, spawn = null, links: linkHook = null, build = null }) {
+    if (build) BUILD[world] = build;
     for (const [debut, id, name, role, look, note] of enemies) addIn(world, debut, id, name, role, look, note);
     Object.assign(BOSSES, bosses);
     if (levels) LEVELS_BY[world] = levels;
@@ -1011,7 +1025,7 @@ const MUTANTS = (() => {
   }
   const levelCount = (world) => (LEVELS_BY[world] || []).length;
 
-  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, extend, EXT, K, onSpawn, links };
+  return { BOSSES, LEVELS, LEVEL_COUNT, LEVELS_BY, TYPES, RESIST, level, levelCount, setup, think, step, modify, onHurt, onDeath, won, pose, bloodStars, bossNotes, ELEMENT_WORD, stagger, dispel, anchor, extend, EXT, K, onSpawn, links };
 })();
 
 if (typeof module !== 'undefined') module.exports = MUTANTS;

@@ -55,7 +55,7 @@
   };
   const SPECIALS = {
     stagger: ['Stagger', 'A huge blow that knocks even a giant back up the field.'],
-    anchor: ['Anchor', 'It holds a boss for six seconds, so that it cannot start a big attack.'],
+    anchor: ['Anchor', 'It holds a boss anywhere on the field for six seconds: the attack it was winding up stops, and it cannot start another.'],
     dispel: ['Dispel', 'It cancels an attack that a boss is winding up.'],
     ward: ['Ward', 'It shields the beasts around it against the next big blow.'],
     sunder: ['Sunder', 'For ten seconds its blows go straight through armour.'],
@@ -85,6 +85,8 @@
   /** Egg hatch odds by rarity (Sam: eggs, with a low chance of the rarest). */
   const EGG_ODDS = [['SUPER_RARE', 55], ['ULTRA_RARE', 27], ['LEGENDARY', 12], ['GODLY', 5], ['DARK_MATTER', 0.8], ['COSMIC', 0.2]];
   const SHARDS_PER_EGG = 120;
+  /** 1.7 (Sam, 3 Dec): a comet egg sure to hatch at Tier 10, the ordinary egg's rarity odds. */
+  const SHARDS_PER_EGG10 = 5000;
 
   const unlocked = () => {
     const p = (k) => (state.currentSolarSystem === k ? state.prestigeLevel : ((k === 'prime' ? state.primeSystem : state.lowGravitySystem) || {}).prestigeLevel) || 0;
@@ -117,18 +119,22 @@
    * Quality level, an egg hatches at Tier 3 to 10, about Tier 6 on average, where at prestige 0 it is
    * Tier 1 to 4, about Tier 2.
    */
-  function hatch(premium = false, minTier = 0) {
+  function hatch(premium = false, minTier = 0, maxTier = 0) {
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
     const p = Math.min(PRESTIGE_MAX, state.prestigeLevel || 0);
-    // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13.)
-    const low = minTier || (premium ? 3 : 1) + Math.floor(p / 4);
-    const top = minTier ? minTier + 3 : Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6));
+    // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13. 1.6.2: World 7's
+    // chest crate at Tier 5; minTier only ever raises an egg, so at a high prestige it can hatch higher.)
+    const low = Math.max(minTier, (premium ? 3 : 1) + Math.floor(p / 4));
+    // (1.7: maxTier, the ultimate egg's top, Tier 16: Sam, 7 Dec.)
+    const top = maxTier || Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
     // Skewed low, less so with each prestige: a high tier is rare even with every upgrade.
     const skew = Math.max(premium ? 1 : 1.2, (premium ? 1.6 : 2.2) - 0.1 * p);
     const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), skew) * (top - low + 1))));
     return ofRarity(rarity, tier);
   }
+  /** 1.7: a beast at exactly `tier`, by an ordinary egg's rarity odds (the Tier 10 egg). */
+  const hatchAt = (tier) => ofRarity(pick(EGG_ODDS), tier);
   /** The daily spin on the comet: the rarity the wheel landed on (Super Rare at least), a third of its tier. */
   const spinPrize = (tier, rarity) => ofRarity(RARITY_ORDER.includes(rarity) ? rarity : 'SUPER_RARE', Math.ceil(tier / 3));
   /** The premium egg's chances, for the shop (Apple guideline 3.1.1). */
@@ -223,6 +229,25 @@
       <rect x="0" y="0" width="100" height="100" fill="url(#${k}s)" clip-path="url(#${k}c)"/>
       ${tw(10, 26, 5, 0)}${tw(90, 34, 4, 0.6)}${tw(86, 84, 3.5, 1.2)}${tw(12, 76, 3, 0.9)}</svg>`;
   }
+  /** 1.7: the Tier 10 egg: a silver shell full of stars, a gold band with a "10" on it, a ring of light. */
+  let egg10N = 0;
+  function egg10Svg() {
+    const k = 'cmT10' + (++egg10N);
+    const egg = 'M50 12 C72 12 82 46 80 64 C78 84 64 94 50 94 C36 94 22 84 20 64 C18 46 28 12 50 12 Z';
+    const stars = [[34, 30, 2], [60, 24, 1.5], [68, 44, 1.3], [30, 48, 1.2], [44, 22, 1.1], [62, 84, 1.3], [38, 84, 1.2]];
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="overflow:visible"><defs>
+      <radialGradient id="${k}e" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#d8e4f4"/><stop offset="0.7" stop-color="#8a9ab8"/><stop offset="1" stop-color="#3a4462"/></radialGradient>
+      <radialGradient id="${k}g" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="#e8f2ff" stop-opacity="0.85"/><stop offset="0.6" stop-color="#c8a8ff" stop-opacity="0.3"/><stop offset="1" stop-color="#c8a8ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${k}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.5" stop-color="#ffc83a"/><stop offset="1" stop-color="#b87a0a"/></linearGradient></defs>
+      <ellipse cx="50" cy="56" rx="54" ry="52" fill="url(#${k}g)"/><ellipse cx="50" cy="94" rx="26" ry="5" fill="rgba(0,0,0,0.3)"/>
+      <ellipse cx="50" cy="54" rx="42" ry="12" fill="none" stroke="#e8f2ff" stroke-width="2" opacity="0.7" transform="rotate(-12 50 54)"/>
+      <path d="${egg}" fill="url(#${k}e)" stroke="#232a44" stroke-width="3"/>
+      <path d="M20.6 58 Q50 70 79.4 58 L80 72 Q50 84 20 72 Z" fill="url(#${k}b)" stroke="#6a4400" stroke-width="1.6" stroke-linejoin="round"/>
+      <text x="50" y="76.5" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="14" fill="#3a2400" stroke="#fff6c8" stroke-width="0.6">10</text>
+      <path d="M30 42 L38 37 L44 45 L54 38 L60 46 L70 40" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" opacity="0.9"/>
+      ${stars.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.95"/>`).join('')}
+      <ellipse cx="38" cy="26" rx="7" ry="4" fill="#ffffff" opacity="0.75" transform="rotate(-30 38 26)"/></svg>`;
+  }
   function eggSvg(premium = false, ultimate = false) {
     if (ultimate) return ultimateEggSvg();
     // (1.5, Sam 24 Nov: a premium crate on the comet is a premium egg: gold shell, gold glow, a band
@@ -275,12 +300,12 @@
     { id: 'c_adult', group: 'comet', name: 'Coming of Age', desc: 'Grow a comet beast to Tier 11, adult.', count: (c) => [c.bestTier, 11], reward: { eggs: 4, income: 240 } },
     { id: 'c_ascended', group: 'comet', name: 'Ascension', desc: 'Grow a comet beast to Tier 16, ascended.', count: (c) => [c.bestTier, 16], reward: { shards: 1500, boost: { mult: 2, minutes: 180 } } },
     { id: 'c_species_5', group: 'comet', name: 'Xenobiologist', desc: 'Find 5 kinds of comet beast.', count: (c) => [c.species, 5], reward: { shards: 600 } },
-    { id: 'c_species_all', group: 'comet', name: 'Every Star-Born', desc: 'Find all 15 kinds of comet beast.', count: (c) => [c.species, 15], reward: { comet: 'architect_20' } },
+    { id: 'c_species_all', group: 'comet', name: 'Every Star-Born', desc: 'Find all 15 kinds of comet beast.', count: (c) => [c.species, 15], reward: { comet: 'architect_14' } }, // (Tier 14, not 20: Sam, 7 Dec.)
     { id: 'c_prestige_5', group: 'comet', name: 'Comet Ascendant', desc: 'Reach comet prestige 5.', count: (c) => [c.prestige, 5], reward: { eggs: 5 } },
     { id: 'c_prestige_10', group: 'comet', name: 'Comet Pinnacle', desc: 'Reach comet prestige 10, the highest.', count: (c) => [c.prestige, 10], reward: { comet: 'gilded_leafwing_18' } },
     { id: 'c_cosmic', group: 'comet', name: 'Born of Two Darknesses', desc: 'Fuse two Tier 20 Dark Matter comet beasts into a Cosmic one.', count: (c) => [c.cosmicFused, 1], reward: { income: 720, boost: { mult: 2, minutes: 360 } } },
     { id: 'c_shards', group: 'comet', name: 'Shardsmith', desc: 'Make 5,000 comet shards in the Shard Incubators.', count: (c) => [c.shardsMade, 5000], reward: { eggs: 4 } },
-    { id: 'h_stars_7', group: 'hard', name: 'Untouchable', desc: 'Earn every star in World 7.', count: (c) => [c.w7stars, 20], reward: { comet: 'prism_stag_16', shards: 800 } },
+    { id: 'h_stars_7', group: 'hard', name: 'Stars of the Universal Mutants', desc: 'Earn every star in World 7.', count: (c) => [c.w7stars, 20], reward: { comet: 'prism_stag_16', shards: 800 } },
     { id: 'h_stars_8', group: 'hard', name: 'Apex of Apexes', desc: 'Earn every star in World 8.', count: (c) => [c.w8stars, 20], reward: { comet: 'eclipse_seraph_18' } },
     { id: 'h_stars_all', group: 'hard', name: 'A Star on Every Mutant', desc: 'Earn every star in both Mutant Worlds.', count: (c) => [c.w7stars + c.w8stars, 40], reward: { comet: 'astral_sage_20', boost: { mult: 2, minutes: 360 } } },
     { id: 'h_nc_dragon', group: 'hard', name: 'The Old Ways: Pyraxis', desc: 'Beat Pyraxis the Dragon (World 7, level 9) with no comet beasts in your six.', count: (c) => [c.noComet['7-9'] ? 1 : 0, 1], reward: { comet: 'onyx_wyrm_11' } },
@@ -295,8 +320,8 @@
 
   return void Object.assign(window, { COMET: {
     ACH,
-    canvasFor, svg, eggSvg, cocoonSvg, shardSvg,
-    SPECIES, BY_ID, RARITY_ORDER, STAGE_WORD, PASSIVES, SPECIALS, PRESTIGE_MAX, PRESTIGE_TARGETS, BIOMES, EGG_ODDS, SHARDS_PER_EGG,
-    stageOf, idOf, unlocked, inComet, hatch, spinPrize, premiumOdds, fusionTime, cocoonSlots, cocoonSlotsAt, isComet, fusionOf, shardsFor, shardTime,
+    canvasFor, svg, eggSvg, egg10Svg, cocoonSvg, shardSvg,
+    SPECIES, BY_ID, RARITY_ORDER, STAGE_WORD, PASSIVES, SPECIALS, PRESTIGE_MAX, PRESTIGE_TARGETS, BIOMES, EGG_ODDS, SHARDS_PER_EGG, SHARDS_PER_EGG10,
+    stageOf, idOf, unlocked, inComet, hatch, hatchAt, spinPrize, premiumOdds, fusionTime, cocoonSlots, cocoonSlotsAt, isComet, fusionOf, shardsFor, shardTime,
   } });
 })();

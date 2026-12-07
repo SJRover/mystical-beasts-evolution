@@ -1842,6 +1842,13 @@ input:checked + .slider:before {
   transform: scale(1.1);
 }
 
+/* 1.7: the finger is over the bin, so letting go puts the beast in it. */
+.trash-bin-container.hovering-compatible.drop-over {
+  background: rgba(220, 53, 69, 0.4);
+  box-shadow: 0 0 24px rgba(220, 53, 69, 0.75);
+  transform: scale(1.22);
+}
+
 .trash-bin-container.hovering-compatible .trash-icon {
   fill: #ff6b6b !important;
   transform: rotate(-10deg) scale(1.1);
@@ -2716,9 +2723,9 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 #merge-nav { position: fixed; left: 50%; top: max(96px, calc(86px + env(safe-area-inset-top))); transform: translate(-50%, -12px); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px; background: rgba(16, 22, 34, 0.88); border: 2px solid rgba(255, 212, 59, 0.85); color: #fff; font: 700 14px 'Outfit', sans-serif; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; }
 #merge-nav.on { opacity: 1; transform: translate(-50%, 0); }
 #merge-nav.near { border-color: rgba(70, 255, 110, 0.9); }
-#merge-nav .mn-arrow { width: 26px; height: 26px; border-radius: 50%; background: #ffd43b; position: relative; flex: none; }
+#merge-nav .mn-arrow { width: 32px; height: 32px; border-radius: 50%; background: #ffd43b; position: relative; flex: none; display: flex; align-items: center; justify-content: center; }
 #merge-nav.near .mn-arrow { background: #46ff6e; }
-#merge-nav .mn-arrow::after { content: ''; position: absolute; left: 7px; top: 6px; border-left: 14px solid #1b1424; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+#merge-nav .mn-arrow svg { width: 26px; height: 26px; display: block; }
 
 /* ================================================================ 1.3 restyle
    Solid enchanted panels with gold trim, chunky outlined buttons and card lists, in the beasts'
@@ -2959,6 +2966,13 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 #meadow-bg.comet { background: linear-gradient(to bottom, #04060e 0%, #262c3c 60%, #04060e 100%); }
 .crate-container.comet-egg { filter: drop-shadow(0 0 10px rgba(200,168,255,0.7)); }
 .crate-container.comet-egg svg { width: 100%; height: 100%; }
+/* 1.7: the Land of the Giants: eggs and stone cocoons glow amber, a little bigger than the comet's. */
+.crate-container.giant-egg { filter: drop-shadow(0 0 10px rgba(255,180,90,0.75)); }
+.comet-cocoon.giant-cocoon { width: 76px; height: 76px; }
+.comet-cocoon.giant-cocoon .cocoon-svg { filter: drop-shadow(0 0 12px rgba(255,180,90,0.8)); }
+.comet-cocoon.giant-cocoon .cocoon-ring { background: conic-gradient(#ffb45a var(--k, 0deg), rgba(255,255,255,0.15) 0); }
+.giants-intro .comet-intro-egg { filter: drop-shadow(0 0 12px rgba(255,180,90,0.8)); }
+#meadow-bg.giants { background: linear-gradient(to bottom, #2a2a3a 0%, #4a3e2e 60%, #2a2418 100%); }
 /* (1.6, Sam 1 Dec: the shop's comet egg had no size of its own, and on iPhone it grew over the card's text.) */
 .comet-egg-card .shop-card-icon { flex: 0 0 auto; overflow: visible; }
 .comet-egg-card .shop-card-icon svg { width: 100%; height: 100%; display: block; }
@@ -3061,6 +3075,27 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .limited-card.limited-shadow .beastopedia-card-icon svg { filter: brightness(0) opacity(0.4); }
 .limited-badge { padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #8a96a8, #ffffff, #8a96a8); color: #1a2232; font: 800 7px "Outfit", sans-serif; letter-spacing: 1px; }
 .limited-how { font: 600 7px/1.2 "Outfit", sans-serif; color: #c8d2de; text-align: center; margin-top: 2px; }
+/* 1.7: the Giants: warm coral into teal, like their colours; Rumblebelly's card in the shop. */
+.giant-section-head { margin: 15px 0 5px; padding: 10px 14px; background: linear-gradient(90deg, rgba(255,138,92,0.2), rgba(90,216,200,0.08)); border: 1px solid rgba(255,170,120,0.5); border-radius: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+.giant-section-head > div { display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: "Outfit", sans-serif; }
+.giant-section-head .comet-count { font-size: 11px; color: var(--color-text-dim); background: rgba(255,255,255,0.07); padding: 2px 8px; border-radius: 20px; font-family: monospace; }
+.giant-dot { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle, #fff2c0, #ff8a5c 55%, #5ad8c8); box-shadow: 0 0 8px #ff8a5c, 0 0 14px rgba(90,216,200,0.5); }
+.giant-card { border-color: rgba(255,170,120,0.45) !important; background: radial-gradient(circle at 50% 40%, rgba(255,138,92,0.12), rgba(90,216,200,0.03) 70%) !important; }
+.giant-card .comet-shadow svg { filter: brightness(0) opacity(0.35); }
+.giant-card .comet-card-tier { color: #ffb08a; }
+.giant-shop-card { border-color: rgba(255,170,120,0.6); background: linear-gradient(135deg, rgba(255,138,92,0.16), rgba(90,216,200,0.08)); }
+.giant-shop-card .shop-card-icon { flex: 0 0 auto; width: 60px; height: 60px; overflow: visible; }
+.giant-shop-card .shop-card-icon svg { width: 100%; height: 100%; display: block; }
+.giant-tag { display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #ff8a5c, #ffd08a, #5ad8c8); color: #2a1a12; font: 800 8px "Outfit", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.giant-moves { display: grid; gap: 4px; margin-top: 6px; }
+.giant-move { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 9px; background: rgba(255,255,255,0.05); font: 700 11px "Outfit", sans-serif; color: #f2e8e0; }
+.giant-move.heavy { background: rgba(255,138,92,0.12); }
+.giant-move.third { background: rgba(90,216,200,0.12); }
+.gm-key { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #ffb08a; }
+.giant-move.third .gm-key { color: #8ae8d8; }
+.gm-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-dmg { color: #ffd08a; white-space: nowrap; }
+.gm-every { color: #bfe0ff; white-space: nowrap; }
 .limited-reward { display: flex; gap: 10px; align-items: center; padding: 10px; margin: 4px 0 8px; border-radius: 14px; background: rgba(220,232,245,0.08); border: 1px solid rgba(220,232,245,0.3); }
 .limited-reward .limited-pic { width: 70px; height: 70px; flex: none; }
 .limited-reward .limited-pic svg { width: 100%; height: 100%; }
