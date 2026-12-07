@@ -138,6 +138,8 @@
 body.bt-in-battle { overflow: hidden; }
 /* The meadow carries on underneath (essence, incubators) but is not drawn while you battle. */
 body.bt-in-battle #game-container, body.bt-in-battle #particles-canvas, body.bt-in-battle #sidebar-panel, body.bt-in-battle .bt-sheet { visibility: hidden; }
+/* (1.7, Sam 7 Dec: the hidden meadow's animations stop during a battle, so the phone draws only the battle.) */
+body.bt-in-battle #game-container *, body.bt-in-battle #sidebar-panel *, body.bt-in-battle .bt-sheet * { animation-play-state: paused !important; }
 body.bt-in-battle .modal-overlay { z-index: 6000; }
 #battle-screen { position: fixed; inset: 0; z-index: 5000; background: #0c0d14; touch-action: none; user-select: none; -webkit-user-select: none; font-family: var(--font-game); }
 #bt-canvas { position: absolute; inset: 0; display: block; }
@@ -471,5 +473,16 @@ body.bt-sheets-open #toast-container .toast-alert:not(.warn) { display: none !im
 .bt-oni.helm.full { filter: drop-shadow(0 0 3px rgba(140,220,255,0.7)); }
 .bt-onis .bt-oni.helm.full:last-child { animation-name: bt-helm; }
 @keyframes bt-helm { 50% { transform: scale(1.12); filter: drop-shadow(0 0 7px rgba(140,220,255,0.95)); } }
+/* 1.7 (Sam, 7 Dec): a half mask or helm, and the sixth, burning, for the deadliest bosses. */
+.bt-oni.half { opacity: 0.6; filter: saturate(0.6); }
+.bt-oni.demon { margin-left: 3px; }
+.bt-oni.demon.half { opacity: 0.8; clip-path: inset(0 50% 0 0); filter: brightness(0.8) saturate(1.5) drop-shadow(0 0 3px rgba(255,40,60,0.7)); }
+.bt-oni.demon.full { filter: brightness(0.8) saturate(1.5) drop-shadow(0 0 5px rgba(255,40,60,0.95)); }
+.bt-onis .bt-oni.demon.full:last-child { animation: bt-oni-demon 1.8s ease-in-out infinite; }
+@keyframes bt-oni-demon { 50% { transform: scale(1.18); filter: brightness(0.8) saturate(1.6) drop-shadow(0 0 10px rgba(255,30,50,1)); } }
+.bt-oni.helm.demon.half { filter: brightness(1.1) drop-shadow(0 0 3px rgba(120,210,255,0.8)); }
+.bt-oni.helm.demon.full { filter: brightness(1.1) drop-shadow(0 0 5px rgba(120,210,255,1)); }
+.bt-onis .bt-oni.helm.demon.full:last-child { animation-name: bt-helm-demon; }
+@keyframes bt-helm-demon { 50% { transform: scale(1.18); filter: brightness(1.2) drop-shadow(0 0 10px rgba(160,230,255,1)) drop-shadow(0 0 4px rgba(255,210,74,0.9)); } }
 .bt-mchip.rhythm { color: #ffe9a0; border-color: rgba(255,215,106,0.5); }
 .bt-rhythm { margin: 4px 0; color: #ffe9a0; font-weight: 700; }

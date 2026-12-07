@@ -1028,6 +1028,15 @@ const BATTLE = (() => {
     if (!run) return;
     const dt = Math.min(0.1, (now - run.last) / 1000);
     run.last = now;
+    // (1.7, Sam 7 Dec: lag in Worlds 10 and 11 on a phone. Under about 40 frames a second for two
+    // seconds running, the canvas drops a quarter of its sharpness, never below 1.25, never back up.)
+    if (!run.paused && run.ready && dt > 0) {
+      run.fpsT = (run.fpsT || 0) + dt; run.fpsN = (run.fpsN || 0) + 1;
+      if (run.fpsT >= 2) {
+        if (run.fpsN / run.fpsT < 40 && run.dpr > 1.25 && !document.hidden) { run.dpr = Math.max(1.25, run.dpr - 0.25); resize(); }
+        run.fpsT = 0; run.fpsN = 0;
+      }
+    }
     if (!run.paused && run.ready) {
       if (run.countdown > 0) {
         const before = Math.ceil(run.countdown);
@@ -1725,8 +1734,21 @@ const BATTLE = (() => {
 
   // (1.7, World 11: an iron spectacle helm with a gold brow and a mail curtain.)
   const HELM = '<svg viewBox="0 0 32 34" aria-hidden="true"><path d="M6 25c1.6 6.4 18.4 6.4 20 0v5.4c-3 3.2-17 3.2-20 0z" fill="#4a5262" stroke="#141a24" stroke-width=".7"/><path d="M5 21C5 9 10 3 16 3s11 6 11 18v4H5z" fill="#8a96a8" stroke="#141a24" stroke-width=".9"/><path d="M16 3.4v12" stroke="#ffd24a" stroke-width="2" stroke-linecap="round"/><path d="M5 15.4h22v3.4H5z" fill="#ffd24a" stroke="#5a3a00" stroke-width=".8"/><path d="M6.6 19.2c0 4.4 3 6.4 6.4 6.4l3-2 3 2c3.4 0 6.4-2 6.4-6.4z" fill="#5a6474" stroke="#141a24" stroke-width=".8"/><ellipse cx="11.6" cy="21.2" rx="2.7" ry="1.9" fill="#06080e"/><ellipse cx="20.4" cy="21.2" rx="2.7" ry="1.9" fill="#06080e"/><circle cx="11.6" cy="21.2" r=".9" fill="#9ae8ff"/><circle cx="20.4" cy="21.2" r=".9" fill="#9ae8ff"/><path d="M15 18.8h2v8.4h-2z" fill="#ffd24a" stroke="#5a3a00" stroke-width=".5"/></svg>';
-  const oniHtml = (d, pic = ONI_MASK) => { let s = ''; for (let i = 1; i <= 5; i++) s += `<span class="bt-oni ${pic === HELM ? 'helm' : ''} ${d >= i ? 'full' : ''}">${pic}</span>`; return `<span class="bt-onis" title="${d} of 5">${s}</span>`; };
-  const dangerHtml = (id) => (D.ENEMIES[id].world >= 10 ? oniHtml(D.ENEMIES[id].look.oni || 3, D.ENEMIES[id].world === 11 ? HELM : ONI_MASK) : D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
+  // (1.7, Sam 7 Dec: halves, and a sixth for the deadliest bosses, the world's own mask or helm burning,
+  // as World 8's and 9's demon star. World 10: its first four lords five, the rest past five, Hoshikage
+  // six. World 11, the harder: every god past five, Surtr and Odin six.)
+  const ONI_PAST_FIVE = {
+    shirasaya: 5.5, hone_no_o: 5.5, amatsu: 5.5, agyo: 5.5, ungyo: 5.5, hoshikage: 6,
+    heimdall: 5.5, skadi: 5.5, tyr: 5.5, loki: 5.5, freyja: 5.5, hel: 5.5, jormungandr: 5.5, thor: 5.5, fenrir: 5.5, surtr: 6, odin: 6,
+  };
+  const oniHtml = (d, pic = ONI_MASK) => {
+    const helm = pic === HELM ? 'helm' : '', word = helm ? 'helms' : 'masks';
+    let s = '';
+    for (let i = 1; i <= 5; i++) s += `<span class="bt-oni ${helm} ${d >= i ? 'full' : d >= i - 0.5 ? 'half' : ''}">${pic}</span>`;
+    if (d > 5) s += `<span class="bt-oni ${helm} demon ${d >= 6 ? 'full' : 'half'}">${pic}</span>`;
+    return `<span class="bt-onis" title="${d > 5 ? `${d >= 6 ? 'Six' : 'Five and a half'} ${word}: as deadly as they come` : `${d} of 5`}">${s}</span>`;
+  };
+  const dangerHtml = (id) => (D.ENEMIES[id].world >= 10 ? oniHtml(ONI_PAST_FIVE[id] || D.ENEMIES[id].look.oni || 3, D.ENEMIES[id].world === 11 ? HELM : ONI_MASK) : D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
 
   function events(list) {
     for (const ev of list) {
@@ -3189,26 +3211,29 @@ const BATTLE = (() => {
   }
 
   // ------------------------------------------------------------------ the HUD
+  // (1.7, Sam 7 Dec: lag. The HUD wrote the clock, the star line and every card's timer each frame,
+  // which makes a phone lay the bars out again sixty times a second; now only what has changed.)
+  const put = (node, key, v, how = 'textContent') => { if (!node || node['_' + key] === v) return; node['_' + key] = v; if (how === 'html') node.innerHTML = v; else if (how === 'text') node.textContent = v; else node.style.setProperty(how, v); };
   function hud() {
     const b = run.battle;
     const time = b.result ? b.endAt : b.time;
-    const clock = run.screen.querySelector('#bt-clock');
+    const H = run.hudEls || (run.hudEls = { clock: run.screen.querySelector('#bt-clock'), star: run.screen.querySelector('#bt-star'), count: run.screen.querySelector('#bt-count'), tip: run.screen.querySelector('#bt-tip'), fill: run.screen.querySelector('#bt-mana-fill'), mana: run.screen.querySelector('#bt-mana-n') });
     const under = time <= b.level.starTime;
     // The clock is battle time: at 2× it runs twice as fast, and says so.
-    clock.innerHTML = `${fmt(time)}${run.speed > 1 ? ' <small>2×</small>' : ''}`;
-    run.screen.querySelector('#bt-star').innerHTML = `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`;
-    run.screen.querySelector('#bt-count').textContent = `${b.yours.length}/${b.cap} on the field${b.cap > b.maxYours ? ' · home guard' : ''}`;
+    put(H.clock, 'v', `${fmt(time)}${run.speed > 1 ? ' <small>2×</small>' : ''}`, 'html');
+    put(H.star, 'v', `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`, 'html');
+    put(H.count, 'v', `${b.yours.length}/${b.cap} on the field${b.cap > b.maxYours ? ' · home guard' : ''}`, 'text');
     const now = performance.now();
-    run.screen.querySelector('#bt-tip').classList.toggle('on', now < run.tipUntil || now < run.toastUntil);
+    H.tip.classList.toggle('on', now < run.tipUntil || now < run.toastUntil);
     // Mana: the bar, with a mark every ten.
-    run.screen.querySelector('#bt-mana-fill').style.width = `${(b.mana / b.manaMax) * 100}%`;
-    run.screen.querySelector('#bt-mana-n').textContent = `💧 ${Math.floor(b.mana)}/${b.manaMax}`;
+    put(H.fill, 'w', `${((b.mana / b.manaMax) * 100).toFixed(1)}%`, 'width');
+    put(H.mana, 'v', `💧 ${Math.floor(b.mana)}/${b.manaMax}`, 'text');
     run.cardEls.forEach((btn, i) => {
       const c = b.cards[i];
       const left = Math.max(0, c.ready - b.time);
       const frac = left / c.cooldown;
-      btn.style.setProperty('--cd', `${(frac * 360).toFixed(0)}deg`);
-      btn.querySelector('.bt-cd-n').textContent = left > 0 ? Math.ceil(left) : '';
+      put(btn, 'cd', `${(frac * 360).toFixed(0)}deg`, '--cd');
+      put(btn._cdn || (btn._cdn = btn.querySelector('.bt-cd-n')), 'v', left > 0 ? String(Math.ceil(left)) : '', 'text');
       btn.classList.toggle('ready', left <= 0 && b.mana >= c.cost && b.yours.length < b.cap && !b.result && run.countdown <= 0);
       btn.classList.toggle('poor', b.mana < c.cost);
       btn.classList.toggle('full', b.yours.length >= b.cap);
@@ -3269,7 +3294,8 @@ const BATTLE = (() => {
       const full = battle.piles.you >= battle.pileMax.you;
       if (full && level.n >= 5) b.flawless = (b.flawless || 0) + 1;
       if (full && level.world === 9) b.xenoFlawless = true;
-      if (full && level.world >= 10) (b.flawlessW || (b.flawlessW = {}))[level.world] = true;
+      // (1.7, Sam 7 Dec: only from level 11 on, the second half; a new key, so a win kept on an early level does not count.)
+      if (full && level.world >= 10 && level.n >= 11) (b.flawlessLate || (b.flawlessLate = {}))[level.world] = true;
       if (full && level.world >= 10 && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
       if (!b.fastest || time < b.fastest) b.fastest = Math.round(time);
       if (level.n >= 10 && time < 40) b.blitz = true;
@@ -3423,14 +3449,14 @@ const BATTLE = (() => {
   const SIEGE_ACH = [
     { id: 'w10_first', group: 'w10', name: 'Through the Outer Gate', desc: 'Win a level of World 10.', count: (c) => [c.siege(10).clears, 1], reward: { shards: 2000, geggs: 2 } },
     { id: 'w10_10', group: 'w10', name: 'Ten Gates Fallen', desc: 'Win 10 levels of World 10.', count: (c) => [c.siege(10).clears, 10], reward: { premium: 3, eggs: 3 } },
-    { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_14', shards: 3000 } },
+    { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_1', shards: 3000 } },
     { id: 'w10_bosses', group: 'w10', name: 'Lords of the Shogunate', desc: 'Beat every lord of World 10.', count: (c) => [c.siege(10).bosses, c.siege(10).bossLevels], reward: { titan: 'lotus_colossus' } },
     { id: 'w10_stars', group: 'w10', name: 'Every Star of the Shogunate', desc: 'Earn every star in World 10.', count: (c) => [c.siege(10).stars, 20], reward: { titan: 'rhino_bulwark', premium: 5 } },
     { id: 'w10_clear', group: 'w10', name: 'The Star Shogun Falls', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20).', count: (c) => [c.siege(10).cleared, 1], reward: { titan: 'daidara' } },
     { id: 'w10_nogiant', group: 'w10', hardest: true, name: 'The Hardest Siege', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(10).noGiant, 1], reward: { giant: 'starweaver_20', premium: 10, shards: 25000 } },
     { id: 'w11_first', group: 'w11', name: 'Over the Rainbow Bridge', desc: 'Win a level of World 11.', count: (c) => [c.siege(11).clears, 1], reward: { shards: 3000, geggs: 3 } },
     { id: 'w11_10', group: 'w11', name: 'Ten Halls Burning', desc: 'Win 10 levels of World 11.', count: (c) => [c.siege(11).clears, 10], reward: { giant: 'rimewraith_18', premium: 3 } },
-    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_16', premium: 2 } },
+    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_1', premium: 2 } },
     { id: 'w11_three', group: 'w11', name: 'Three Giants Abreast', desc: 'Win a level of World 11 with three giants in your six.', count: (c) => [c.siege(11).threeGiants, 1], reward: { geggs: 6, premium: 4 } },
     { id: 'w11_bosses', group: 'w11', name: 'Twilight of the Gods', desc: 'Beat every god of World 11.', count: (c) => [c.siege(11).bosses, c.siege(11).bossLevels], reward: { titan: 'mantis_reaver' } },
     { id: 'w11_stars', group: 'w11', name: 'Every Star of the Nine Realms', desc: 'Earn every star in World 11.', count: (c) => [c.siege(11).stars, 20], reward: { titan: 'cobra_matriarch', premium: 5 } },
@@ -3473,7 +3499,7 @@ const BATTLE = (() => {
         const world = D.WORLDS[w - 1], n = world ? world.levels : 20;
         const bossAt = world ? Array.from({ length: n }, (_, i) => i + 1).filter((k) => { try { const L = D.level(w, k); return !!(L.boss || (L.bossIds && L.bossIds.length)); } catch (e) { return false; } }) : [];
         return { clears: Object.keys(b.best).filter((k) => k.startsWith(w + '-')).length, stars: stars(w), bosses: bossAt.filter((k) => b.best[`${w}-${k}`]).length, bossLevels: Math.max(1, bossAt.length),
-          flawless: (b.flawlessW || {})[w] ? 1 : 0, bossFlawless: (b.flawlessLast || {})[w] ? 1 : 0, cleared: b.best[`${w}-${n}`] ? 1 : 0, noGiant: (b.noGiant || {})[`${w}-${n}`] ? 1 : 0, threeGiants: (b.threeGiants || {})[w] ? 1 : 0 };
+          flawless: (b.flawlessLate || {})[w] ? 1 : 0, bossFlawless: (b.flawlessLast || {})[w] ? 1 : 0, cleared: b.best[`${w}-${n}`] ? 1 : 0, noGiant: (b.noGiant || {})[`${w}-${n}`] ? 1 : 0, threeGiants: (b.threeGiants || {})[w] ? 1 : 0 };
       },
     };
   }
@@ -3928,7 +3954,9 @@ const BATTLE = (() => {
         try { beastopediaLegends(); } catch (e) { console.error(e); }
         // (1.5: the comet's section last of all, after the Legends.)
         const grid = document.getElementById('beastopedia-grid');
-        if (grid) grid.querySelectorAll('[data-comet]').forEach((x) => grid.appendChild(x));
+        // (1.7, Sam 7 Dec: the comet's, then the Starborn, then the giants, at the very bottom.)
+        const tail = (sel) => grid.querySelectorAll(sel).forEach((x) => grid.appendChild(x));
+        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); }
         return r;
       };
       renderBeastopedia.battleHooked = true;

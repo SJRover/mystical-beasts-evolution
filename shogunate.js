@@ -922,7 +922,10 @@
 
     /** For the drawings: a tower's defenders and wear; a warrior's beat, fury, stance, size. */
     function pose(b, u, out) {
-      if (!u.w10) return;
+      // (Sam, 7 Dec: World 10 level 7 froze after 20 seconds. Every siege world's pose runs on every
+      // unit, and World 11's looked up a World 10 gunner taking aim in its own defenders, found none and
+      // threw, which stopped the battle's frame loop. The other hooks already kept to their own world.)
+      if (!u.w10 || b.level.world !== W) return;
       const now = b.time;
       out.haste = u.hasteUntil > now;
       out.big = !!u.big;

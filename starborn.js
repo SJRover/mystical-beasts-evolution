@@ -273,9 +273,11 @@ const STARBORN = (() => {
     head.className = 'beastopedia-section-head starborn-section-head';
     const got = ORDER.filter(won).length;
     head.innerHTML = `<div><span class="starborn-dot"></span><span>Starborn Beasts</span></div><span class="comet-count">${got} / ${ORDER.length}</span>`;
+    head.dataset.pediaTail = 'starborn';
     grid.appendChild(head);
     const sub = document.createElement('div');
     sub.className = 'beastopedia-grid';
+    sub.dataset.pediaTail = 'starborn';
     ORDER.forEach((id, i) => {
       const B = BEASTS[id], has = won(id), cosmic = B.rarity === 'COSMIC';
       const card = document.createElement('div');

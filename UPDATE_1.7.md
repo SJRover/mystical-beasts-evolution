@@ -315,3 +315,36 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   Connect because 1.6.1 is already approved and its version is closed to new builds (errors 90186 and
   90062). This branch was still marked 1.6.2 from the start of the 1.6.2 work, so MARKETING_VERSION is now
   1.7, and this commit is pushed without [skip ci] so that Codemagic builds the update for TestFlight.
+- **7 Dec, World 10 level 7 froze after 20 seconds.** Every siege world's pose (the hook that tells the
+  drawing what a tower or warrior is doing) ran on every unit, and World 11's looked up a World 10 gunner
+  taking aim in World 11's own defenders, found nothing and threw, which stopped the battle's frame loop.
+  Any World 10 level with a gunner could freeze the first time one took aim. The pose now keeps to its
+  own world, as the other siege hooks already did (shogunate.js).
+- **7 Dec, Worlds 10 and 11 a tenth harder.** Sam found them too easy, so every level's multiplier in
+  tools/calib/hard.json (health, blows and speed) is ten per cent higher, and battle_hard.js is made
+  again from it. The simulator's bot cannot judge this: with three Tier 20 giants in its six it won 6 of
+  64 games over eight levels before and 1 of 64 after, far below what Sam does, so his play is the measure.
+- **7 Dec, the coin-pile achievements of Worlds 10 and 11 are harder and give a Tier 1 giant.** "Not a
+  Coin Taken" and "Unbroken Shieldwall" now need a level from level 11 on, won with every coin still
+  there, and give Drumgut and the Dusk Courser at Tier 1 (they gave Tier 14 and Tier 16 for any level).
+  They are recorded under a new key, flawlessLate, so an early level won before does not count.
+- **7 Dec, a sixth mask in the foe wiki.** World 10's masks and World 11's helms now show halves and a
+  sixth, the world's own mask or helm burning, as World 8's and 9's demon star does. World 10's first
+  four lords keep five, the rest have five and a half and Hoshikage six; every god of World 11 has five
+  and a half, Surtr and Odin six (battle.js ONI_PAST_FIVE).
+- **7 Dec, ultimate eggs hatch at Tier 10 to 16** on the comet and in the Land of the Giants (they were
+  Tier 10 to 13). The shop says so.
+- **7 Dec, no plague for giants and comet beasts.** The titans live in the Prime meadow, where the
+  plague spreads, and nothing kept it off them. Now giants (titans too) and comet beasts never catch it
+  anywhere, nothing catches it on the comet or in the Land of the Giants, the sick no longer walk
+  towards them, and a save with one sick is cured as it is laid out (game.js plagueProof).
+- **7 Dec, the Beastopedia's last sections** are the comet's, then the Starborn, then the giants.
+- **7 Dec, lag in Worlds 10 and 11.** Measured in a World 11 battle: drawing the enemies is about 85% of
+  each frame (about 2,300 shapes a frame, 150 to 190 for each warrior and 500 for Valhalla), the game
+  rules 7% and the hidden meadow very little. Three changes. During a battle the meadow does only what
+  must go on (the incubators' clocks, twice a second), the particle layer stops, and the hidden meadow's
+  CSS animations pause. The HUD writes only what has changed: it rewrote the clock, the star line and
+  every card's timer every frame, which makes a phone lay the bars out again each time. And a phone
+  that stays under about 40 frames a second for two seconds draws the battle a quarter less sharply, down
+  to 1.25 times the screen's pixels at the least.
+- **Still to come from Sam:** new music for World 11's battles and for the Land of the Giants.

@@ -59,12 +59,12 @@
     return idOf(pool[Math.floor(Math.random() * pool.length)].id, Math.max(1, Math.min(20, tier)));
   };
   /** A hatched giant, as a comet egg hatches (comet.js hatch): higher with Egg Quality and prestige. */
-  function hatch(premium = false, minTier = 0) {
+  function hatch(premium = false, minTier = 0, maxTier = 0) {
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
     const p = Math.min(PRESTIGE_MAX, state.prestigeLevel || 0);
     const low = Math.max(minTier, (premium ? 3 : 1) + Math.floor(p / 4));
-    const top = Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
+    const top = maxTier || Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
     const skew = Math.max(premium ? 1 : 1.2, (premium ? 1.6 : 2.2) - 0.1 * p);
     const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), skew) * (top - low + 1))));
     return ofRarity(rarity, tier);

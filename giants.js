@@ -432,18 +432,18 @@ const GIANTS = (() => {
     // (Sam, 3 Dec: in rarity order, Super Rare to Cosmic, each titan among the giants of its rarity.)
     const head = document.createElement('div');
     head.className = 'beastopedia-section-head giant-section-head';
-    head.dataset.comet = '1';
+    head.dataset.comet = '1'; head.dataset.pediaTail = 'giants';
     const best = (sp) => { for (let t = 20; t >= 1; t--) if (has(idOf(sp, t))) return t; return 0; };
     const tally = count();
     head.innerHTML = `<div><span class="giant-dot"></span><span>The Giants</span></div><span class="comet-count">${tally.found} / ${tally.total}</span>`;
     grid.appendChild(head);
     const note = document.createElement('div');
     note.className = 'comet-section-note';
-    note.dataset.comet = '1';
+    note.dataset.comet = '1'; note.dataset.pediaTail = 'giants';
     note.textContent = 'Slow, huge and very hard to stop, giants battle in the Mutant Worlds. Rumblebelly can be bought with comet shards, the other titans are won in Worlds 10 and 11, and the rest live in the Land of the Giants, which opens at comet prestige 5.';
     grid.appendChild(note);
     const sub = document.createElement('div');
-    sub.dataset.comet = '1';
+    sub.dataset.comet = '1'; sub.dataset.pediaTail = 'giants';
     sub.className = 'beastopedia-grid';
     const rarity = (r) => (typeof rarityHtml === 'function' ? rarityHtml(r) : r);
     const card = (id, n, got, name, extra) => {

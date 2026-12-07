@@ -1196,9 +1196,20 @@ function getCrateCooldown() {
 }
 
 // Spawns a beast object on field
+/**
+ * 1.7 (Sam, 7 Dec): giants (the titans too, who live in the Prime meadow) and comet beasts never catch
+ * the plague, and on the comet and in the Land of the Giants nothing does. A save that has one sick is
+ * cured as it is laid out.
+ */
+function plagueProof(type) {
+  const t = BEAST_TEMPLATES[type];
+  return !!(t && (t.comet || t.giant)) || (!state.inBeastHub && (state.currentSolarSystem === 'comet' || state.currentSolarSystem === 'giants'));
+}
+
 function spawnBeastOnField(beastId, x, y, evolved = false, infected = false, deathTimer = 45.0) {
   const template = BEAST_TEMPLATES[beastId];
   if (!template) return null;
+  if (infected && plagueProof(beastId)) infected = false;
 
   const instanceId = 'beast-' + Math.random().toString(36).substr(2, 9);
   
@@ -1659,12 +1670,21 @@ function getAbsolutePosition(pctX, pctY) {
 }
 
 // Main 60fps Game Loop
+let battleIdleDt = 0;
 function gameLoop() {
   const now = Date.now();
   const dt = (now - lastFrameTime) / 1000;
   lastFrameTime = now;
 
   gameLoopFrameCount++;
+  // (1.7, Sam 7 Dec: lag in Worlds 10 and 11. During a battle the hidden meadow does only what has to
+  // go on, the incubators' clocks, twice a second: no measuring, bumping, crystal sweeps or drawing.)
+  if (document.body.classList.contains('bt-in-battle')) {
+    battleIdleDt += dt;
+    if (battleIdleDt >= 0.5) { for (let k = 0; k < 3; k++) tickIncubatorFrames(k, battleIdleDt); battleIdleDt = 0; }
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   if (playgroundRect.width === 0 || gameLoopFrameCount % 30 === 0) {
     updatePlaygroundRect();
   }
@@ -1703,7 +1723,7 @@ function gameLoop() {
       if (hunter || sick) {
         let prey = null, best = Infinity;
         for (const o of state.beastsOnField) {
-          if (o === b || isBossBeast(o.type) || (sick && o.infected)) continue;
+          if (o === b || isBossBeast(o.type) || (sick && (o.infected || plagueProof(o.type)))) continue;
           const d = Math.hypot((o.x - b.x) * width, (o.y - b.y) * height);
           if (d < best) { best = d; prey = o; }
         }
@@ -1847,7 +1867,7 @@ function gameLoop() {
         let closestBeast = null;
         let minDist = Infinity;
         state.beastsOnField.forEach(other => {
-          if (other.id !== b.id && !other.infected && !isBossBeast(other.type)) {
+          if (other.id !== b.id && !other.infected && !isBossBeast(other.type) && !plagueProof(other.type)) {
             const dx = other.x - b.x;
             const dy = other.y - b.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
@@ -1908,6 +1928,7 @@ function gameLoop() {
 
 // Infects healthy beast
 function infectBeast(beast) {
+  if (plagueProof(beast.type)) return;
   beast.infected = true;
   beast.deathTimer = 45.0;
   beast.spreadTimer = (state.prestigeLevel >= 5) ? 5.0 : 10.0;
@@ -5122,7 +5143,7 @@ function fillPremiumOdds() {
   const odds = premiumCrateOdds(sys);
   const icon = document.getElementById('ultimate-shop-icon');
   if (icon && !icon.firstElementChild) icon.innerHTML = ART.ultimateCrate();
-  el.innerHTML = (sys === 'giants' ? `<b>In the Land of the Giants an Ultimate Crate is an ultimate giant egg. Drop rates per egg:</b> ` : sys === 'comet' ? `<b>On the comet an Ultimate Crate is an ultimate egg. Drop rates per egg:</b> ` : `<b>Drop rates per Ultimate Crate (${sys === 'prime' ? 'Prime' : 'Low Gravity'} system):</b> `) +
+  el.innerHTML = (sys === 'giants' ? `<b>In the Land of the Giants an Ultimate Crate is an ultimate giant egg, which hatches at Tier 10 to 16. Drop rates per egg:</b> ` : sys === 'comet' ? `<b>On the comet an Ultimate Crate is an ultimate egg, which hatches at Tier 10 to 16. Drop rates per egg:</b> ` : `<b>Drop rates per Ultimate Crate (${sys === 'prime' ? 'Prime' : 'Low Gravity'} system):</b> `) +
     odds.map((o) => `${o.rarity} ${o.pct < 10 ? o.pct.toFixed(1) : Math.round(o.pct)}%`).join(' · ');
 }
 
@@ -5370,7 +5391,7 @@ function openPremiumCrate(crateId, x, y) {
   // 1.5: on the comet a premium crate hatches as a premium egg (Ultra Rare or better).
   if (eggHere()) {
     const em = eggHere(), gl = em.SYS === 'giants' ? '⛰' : '☄';
-    const id = em.hatch(true, bought ? 10 : cometMin);
+    const id = em.hatch(true, bought ? 10 : cometMin, bought ? 16 : 0);
     noteCometGrown(id);
     const land = () => {
       spawnBeastOnField(id, x, y, false, false);

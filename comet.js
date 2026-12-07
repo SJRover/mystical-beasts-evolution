@@ -119,14 +119,15 @@
    * Quality level, an egg hatches at Tier 3 to 10, about Tier 6 on average, where at prestige 0 it is
    * Tier 1 to 4, about Tier 2.
    */
-  function hatch(premium = false, minTier = 0) {
+  function hatch(premium = false, minTier = 0, maxTier = 0) {
     const rarity = pick(premium ? PREMIUM_EGG_ODDS : EGG_ODDS);
     const q = (state.upgrades && state.upgrades.crateQuality) || 0;
     const p = Math.min(PRESTIGE_MAX, state.prestigeLevel || 0);
     // (1.5.2: a premium egg from a bought crate starts at minTier, Tier 10, up to Tier 13. 1.6.2: World 7's
     // chest crate at Tier 5; minTier only ever raises an egg, so at a high prestige it can hatch higher.)
     const low = Math.max(minTier, (premium ? 3 : 1) + Math.floor(p / 4));
-    const top = Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
+    // (1.7: maxTier, the ultimate egg's top, Tier 16: Sam, 7 Dec.)
+    const top = maxTier || Math.max(minTier ? minTier + 3 : 0, Math.min(premium ? 12 : 10, (premium ? 5 : 1) + q + Math.ceil(p * 0.6)));
     // Skewed low, less so with each prestige: a high tier is rare even with every upgrade.
     const skew = Math.max(premium ? 1 : 1.2, (premium ? 1.6 : 2.2) - 0.1 * p);
     const tier = Math.max(low, Math.min(top, low + Math.floor(Math.pow(Math.random(), skew) * (top - low + 1))));
