@@ -348,3 +348,8 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   that stays under about 40 frames a second for two seconds draws the battle a quarter less sharply, down
   to 1.25 times the screen's pixels at the least.
 - **Still to come from Sam:** new music for World 11's battles and for the Land of the Giants.
+- **7 Dec, no Cosmic Tier 20 as a reward.** Sam: "the tier 20 cosmic beasts for some of the achievements
+  is too generous ... like the singularity dragon, and ouroboros ... can be like tier 14 rewards". World
+  10's chest now gives The Singularity Dragon at Tier 14, World 11's The Ouroboros at Tier 14, and Every
+  Star-Born (all fifteen comet beasts found) The Architect at Tier 14. The chest cards read the tier
+  from the beast itself, so they say Tier 14 (they always said Tier 20 before).

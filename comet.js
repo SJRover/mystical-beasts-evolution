@@ -300,7 +300,7 @@
     { id: 'c_adult', group: 'comet', name: 'Coming of Age', desc: 'Grow a comet beast to Tier 11, adult.', count: (c) => [c.bestTier, 11], reward: { eggs: 4, income: 240 } },
     { id: 'c_ascended', group: 'comet', name: 'Ascension', desc: 'Grow a comet beast to Tier 16, ascended.', count: (c) => [c.bestTier, 16], reward: { shards: 1500, boost: { mult: 2, minutes: 180 } } },
     { id: 'c_species_5', group: 'comet', name: 'Xenobiologist', desc: 'Find 5 kinds of comet beast.', count: (c) => [c.species, 5], reward: { shards: 600 } },
-    { id: 'c_species_all', group: 'comet', name: 'Every Star-Born', desc: 'Find all 15 kinds of comet beast.', count: (c) => [c.species, 15], reward: { comet: 'architect_20' } },
+    { id: 'c_species_all', group: 'comet', name: 'Every Star-Born', desc: 'Find all 15 kinds of comet beast.', count: (c) => [c.species, 15], reward: { comet: 'architect_14' } }, // (Tier 14, not 20: Sam, 7 Dec.)
     { id: 'c_prestige_5', group: 'comet', name: 'Comet Ascendant', desc: 'Reach comet prestige 5.', count: (c) => [c.prestige, 5], reward: { eggs: 5 } },
     { id: 'c_prestige_10', group: 'comet', name: 'Comet Pinnacle', desc: 'Reach comet prestige 10, the highest.', count: (c) => [c.prestige, 10], reward: { comet: 'gilded_leafwing_18' } },
     { id: 'c_cosmic', group: 'comet', name: 'Born of Two Darknesses', desc: 'Fuse two Tier 20 Dark Matter comet beasts into a Cosmic one.', count: (c) => [c.cosmicFused, 1], reward: { income: 720, boost: { mult: 2, minutes: 360 } } },

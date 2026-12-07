@@ -707,10 +707,10 @@ const BATTLE_DATA = (() => {
     // 1.7 (Sam, 3 and 4 Dec): World 10, the Celestial Shogunate (shogunate.js), opened at 250 stars: a
     // siege of three towers, samurai aliens whose rate of attack varies, harder than World 9. Its chest
     // is a Tier 20 Cosmic comet beast (Sam: "world 10 chest can however").
-    { id: 10, system: 'any', name: 'Celestial Shogunate', theme: 'shogunate', levels: 20, base: 130, gain: 2.0, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_20' } },
+    { id: 10, system: 'any', name: 'Celestial Shogunate', theme: 'shogunate', levels: 20, base: 130, gain: 2.0, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'singularity_dragon_14' } }, // (Tier 14, not 20: Sam, 7 Dec.)
     // 1.7 (Sam, 4 Dec): World 11, the Nine Realms (asgard.js), also opened at 250 stars: a siege of
-    // Asgard by the gods of the North, harder than World 10. Its chest is The Architect at Tier 20.
-    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_20' } }, // (The Architect 20 is Every Star-Born's: Sam, 6 Dec, no reward twice.)
+    // Asgard by the gods of the North, harder than World 10. Its chest is The Ouroboros at Tier 14.
+    { id: 11, system: 'any', name: 'The Nine Realms', theme: 'asgard', levels: 20, base: 150, gain: 2.2, chest: { rarity: 'DARK_MATTER', tier: 20, comet: 'ouroboros_14' } }, // (The Architect is Every Star-Born's: Sam, 6 Dec, no reward twice. Tier 14, not 20: Sam, 7 Dec.)
   ];
   const BOSS_EVERY = 10;
 
