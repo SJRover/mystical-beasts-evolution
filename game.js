@@ -503,6 +503,7 @@ function saveGame() {
     limited: state.limited || {},
     starborn: state.starborn || {},
     titans: state.titans || {},
+    meadowGifts: state.meadowGifts || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
     // 1.7: Tier 10 eggs waiting, and what lies unopened on the meadow now (put back on load).
@@ -603,6 +604,7 @@ function loadGame() {
     state.limited = saveData.limited || {};
     state.starborn = saveData.starborn || {};
     state.titans = saveData.titans || {};
+    state.meadowGifts = saveData.meadowGifts || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
     state.cometEggBank10 = saveData.cometEggBank10 || 0;
@@ -1688,6 +1690,7 @@ function gameLoop() {
   if (playgroundRect.width === 0 || gameLoopFrameCount % 30 === 0) {
     updatePlaygroundRect();
   }
+  if (state.meadowGifts) landMeadowGifts();
 
   // 1.3: the world's own size (the camera's zoom does not change how far beasts walk)
   const width = WORLD.worldSize().w;
@@ -5758,12 +5761,45 @@ function showOfflineEarningsPopup(earned, offlineSec, others = [], eggs = 0) {
 /** An egg cracks open: a comet beast by the egg's odds (comet.js). */
 /** 1.5: a comet beast won elsewhere (World 7's chest): on the comet's meadow now, or waiting there. */
 /**
- * A comet beast won in battle or by an achievement. 1.6 (Sam, 1 Dec): it joins your collection, to
- * battle with and in the Beastopedia, and no longer lands on the comet's meadow, where a high-tier one
- * won before the comet opened was waiting on its first visit and made its prestige almost instant.
+ * A comet beast or giant won in battle or by an achievement. It joins your collection, to battle with
+ * and in the Beastopedia, and (1.7, Sam 7 Dec: "a giant rewarded will be waiting for u on that meadow")
+ * lands on its own meadow, the comet's or the Land of the Giants', whichever system you are in. You are
+ * there: on the field now. You have been there before: on its saved field, where it earns like the
+ * rest. Not yet been there (the comet also starts fresh until its first visit, see loadGame), or there
+ * but in the Beast Hub or a battle: in state.meadowGifts, and on the field as soon as you are
+ * (landMeadowGifts, from the game loop). 1.6 had sent them to the collection only. Says where it is.
  */
 function deliverCometBeast(id) {
   checkDiscovery(id);
+  const sys = eggSysOf(id);
+  let at = '';
+  if (sys) {
+    const here = state.currentSolarSystem === sys && !state.inBeastHub && !document.body.classList.contains('bt-in-battle');
+    const br = branchOf(sys), seen = !!state[eggKey(sys, 'intro')];
+    const place = sys === 'comet' ? "on the comet's meadow" : 'on the meadow in the Land of the Giants';
+    if (here) { const p = WORLD.viewPct(40 + Math.random() * 20, 45 + Math.random() * 10); spawnBeastOnField(id, p.x, p.y, false, false); at = 'is on your meadow now'; }
+    else if (state.currentSolarSystem !== sys && br && seen && Array.isArray(br.beastsOnField)) {
+      br.beastsOnField.push({ type: id, x: 40 + Math.random() * 20, y: 45 + Math.random() * 10, evolved: false, infected: false, deathTimer: 45 });
+      at = `is waiting for you ${place}`;
+    } else {
+      const g = state.meadowGifts || (state.meadowGifts = {});
+      (g[sys] || (g[sys] = [])).push(id);
+      at = state.currentSolarSystem === sys ? 'will be on your meadow when you are back on it' : `is waiting for you ${place}`;
+    }
+  }
+  saveGame();
+  return at;
+}
+/** Reward beasts waiting for this meadow (deliverCometBeast) come onto it. */
+function landMeadowGifts() {
+  const list = (state.meadowGifts || {})[state.currentSolarSystem];
+  if (!list || !list.length || state.inBeastHub || playgroundRect.width === 0) return;
+  delete state.meadowGifts[state.currentSolarSystem];
+  for (const id of list) {
+    if (!BEAST_TEMPLATES[id]) continue;
+    const p = WORLD.viewPct(40 + Math.random() * 20, 45 + Math.random() * 10);
+    spawnBeastOnField(id, p.x, p.y, false, false);
+  }
   saveGame();
 }
 /** 1.5: the highest tier you have grown a comet beast to yourself (hatched or fused, not won). */
