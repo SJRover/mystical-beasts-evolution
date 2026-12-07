@@ -3412,10 +3412,10 @@ const BATTLE = (() => {
     // (1.6: a Starborn beast, won only by World 9's hardest feats: starborn.js.)
     if (rw.starborn && typeof STARBORN !== 'undefined') { STARBORN.grant(rw.starborn); notes.push(`${BEAST_TEMPLATES[rw.starborn].name} joins you`); }
     if (rw.eggs) { state.cometEggBank = (state.cometEggBank || 0) + rw.eggs; notes.push(`+${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''} (${typeof COMET !== 'undefined' && COMET.inComet() ? 'falling now' : 'waiting on the comet'})`); }
-    if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with`); }
+    if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; const at = deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with${at ? ` and ${at}` : ''}`); }
     // 1.7: giant eggs (they wait in the Land of the Giants), a giant from the eggs, a titan.
     if (rw.geggs) { state.giantEggBank = (state.giantEggBank || 0) + rw.geggs; notes.push(`+${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''} (${state.currentSolarSystem === 'giants' && !state.inBeastHub ? 'falling now' : 'waiting in the Land of the Giants'})`); }
-    if (rw.giant && BEAST_TEMPLATES[rw.giant] && typeof deliverCometBeast === 'function') { const t = BEAST_TEMPLATES[rw.giant]; deliverCometBeast(rw.giant); notes.push(`${t.name}, a Tier ${t.tier} ${RARITIES[t.rarity].name} giant, joins you to battle with`); }
+    if (rw.giant && BEAST_TEMPLATES[rw.giant] && typeof deliverCometBeast === 'function') { const t = BEAST_TEMPLATES[rw.giant]; const at = deliverCometBeast(rw.giant); notes.push(`${t.name}, a Tier ${t.tier} ${RARITIES[t.rarity].name} giant, joins you to battle with${at ? ` and ${at}` : ''}`); }
     if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
@@ -3427,8 +3427,8 @@ const BATTLE = (() => {
       notes.push(`World chest: a premium crate, in your spawner bar. Opened on the comet, it hatches a comet beast of Tier ${p.cometMin} or higher`);
     } else if (rw.chest && rw.chest.chest.comet && typeof deliverCometBeast === 'function') {
       const id = rw.chest.chest.comet;
-      deliverCometBeast(id);
-      notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), yours to battle with`);
+      const at = deliverCometBeast(id);
+      notes.push(`World chest: ${BEAST_TEMPLATES[id].name} (Tier ${BEAST_TEMPLATES[id].tier} ${RARITIES[BEAST_TEMPLATES[id].rarity].name}), yours to battle with${at ? `, ${at}` : ''}`);
     } else if (rw.chest) {
       const w = rw.chest;
       const pool = Object.keys(BEAST_TEMPLATES).filter((id) => D.canBattle(id) && D.systemOf(id) === w.system && BEAST_TEMPLATES[id].tier >= w.chest.tier && RANK.indexOf(BEAST_TEMPLATES[id].rarity) >= RANK.indexOf(w.chest.rarity));
@@ -3449,14 +3449,14 @@ const BATTLE = (() => {
   const SIEGE_ACH = [
     { id: 'w10_first', group: 'w10', name: 'Through the Outer Gate', desc: 'Win a level of World 10.', count: (c) => [c.siege(10).clears, 1], reward: { shards: 2000, geggs: 2 } },
     { id: 'w10_10', group: 'w10', name: 'Ten Gates Fallen', desc: 'Win 10 levels of World 10.', count: (c) => [c.siege(10).clears, 10], reward: { premium: 3, eggs: 3 } },
-    { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_1', shards: 3000 } },
+    { id: 'w10_flawless', group: 'w10', name: 'Not a Coin Taken', desc: 'Win a level of World 10 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(10).flawless, 1], reward: { giant: 'drumgut_10', shards: 3000 } },
     { id: 'w10_bosses', group: 'w10', name: 'Lords of the Shogunate', desc: 'Beat every lord of World 10.', count: (c) => [c.siege(10).bosses, c.siege(10).bossLevels], reward: { titan: 'lotus_colossus' } },
     { id: 'w10_stars', group: 'w10', name: 'Every Star of the Shogunate', desc: 'Earn every star in World 10.', count: (c) => [c.siege(10).stars, 20], reward: { titan: 'rhino_bulwark', premium: 5 } },
     { id: 'w10_clear', group: 'w10', name: 'The Star Shogun Falls', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20).', count: (c) => [c.siege(10).cleared, 1], reward: { titan: 'daidara' } },
     { id: 'w10_nogiant', group: 'w10', hardest: true, name: 'The Hardest Siege', desc: 'Beat Hoshikage, the Star Shogun (World 10, level 20) with no giant in your six. One of the two hardest feats in the game.', count: (c) => [c.siege(10).noGiant, 1], reward: { giant: 'starweaver_20', premium: 10, shards: 25000 } },
     { id: 'w11_first', group: 'w11', name: 'Over the Rainbow Bridge', desc: 'Win a level of World 11.', count: (c) => [c.siege(11).clears, 1], reward: { shards: 3000, geggs: 3 } },
     { id: 'w11_10', group: 'w11', name: 'Ten Halls Burning', desc: 'Win 10 levels of World 11.', count: (c) => [c.siege(11).clears, 10], reward: { giant: 'rimewraith_18', premium: 3 } },
-    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_1', premium: 2 } },
+    { id: 'w11_flawless', group: 'w11', name: 'Unbroken Shieldwall', desc: 'Win a level of World 11 from level 11 on with every one of your coins still there.', count: (c) => [c.siege(11).flawless, 1], reward: { giant: 'dusk_courser_10', premium: 2 } },
     { id: 'w11_three', group: 'w11', name: 'Three Giants Abreast', desc: 'Win a level of World 11 with three giants in your six.', count: (c) => [c.siege(11).threeGiants, 1], reward: { geggs: 6, premium: 4 } },
     { id: 'w11_bosses', group: 'w11', name: 'Twilight of the Gods', desc: 'Beat every god of World 11.', count: (c) => [c.siege(11).bosses, c.siege(11).bossLevels], reward: { titan: 'mantis_reaver' } },
     { id: 'w11_stars', group: 'w11', name: 'Every Star of the Nine Realms', desc: 'Earn every star in World 11.', count: (c) => [c.siege(11).stars, 20], reward: { titan: 'cobra_matriarch', premium: 5 } },

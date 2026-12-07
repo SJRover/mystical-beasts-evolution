@@ -354,3 +354,18 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   comet beasts found) now gives The Architect at Tier 14. The World 10 and 11 chests stay as they were,
   The Singularity Dragon and The Ouroboros at Tier 20. The chest cards now read the tier from the beast
   itself rather than always saying Tier 20.
+- **7 Dec, the coin-pile giants at Tier 10.** Sam: "the unbroken shield wall reward should be tier 10
+  not 1 ... other achievement not a coin taken should be a tier 10 too". Not a Coin Taken now gives
+  Drumgut at Tier 10 and Unbroken Shieldwall the Dusk Courser at Tier 10.
+- **7 Dec, reward beasts land on their own meadows.** Sam: "all comet beasts and giants when rewarded
+  through an achievement spawn in their respective meadows, so even if ur not on that world, a giant
+  rewarded will be waiting for u on that meadow". A comet beast or giant won from an achievement or a
+  World chest still joins your collection, and now also lands on the comet's meadow or the meadow in
+  the Land of the Giants (game.js deliverCometBeast). If you are on that meadow it appears at once. If
+  you have been to that land before, it goes onto its saved meadow and earns there like the rest. If
+  you have not been there yet, or are on it but in the Beast Hub or a battle, it waits in
+  state.meadowGifts and comes onto the meadow as soon as you are on it (landMeadowGifts, from the game
+  loop). The reward message says where it is. A full meadow still takes it. This undoes the 1.6.1 rule
+  that sent reward comet beasts to the collection only, which was there because a high-tier one made
+  the comet's first prestiges almost instant; since 1.6.1 the comet's prestige clears its meadow, so a
+  reward beast now speeds up one run rather than every run.
