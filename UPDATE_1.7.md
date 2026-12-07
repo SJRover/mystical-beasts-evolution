@@ -369,3 +369,11 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   that sent reward comet beasts to the collection only, which was there because a high-tier one made
   the comet's first prestiges almost instant; since 1.6.1 the comet's prestige clears its meadow, so a
   reward beast now speeds up one run rather than every run.
+- **7 Dec, only beasts that can be in a meadow go to one.** Sam: "only the beasts from rewards that can
+  be in the meadows go to it, as some giants for example cant be merged as there are none that come from
+  eggs". Every comet species (the Cosmic three too, at 0.2%) hatches from comet eggs and every one of
+  the sixteen giant species from giant eggs, so those still land on their meadows. The eight titans
+  and the three Starborn never hatch or merge. They had gone onto the Prime meadow when won (the
+  Starborn since 1.6), where each earns about 3x10^22 a second before prestige. Sam chose that from
+  now on they join you only for battle and the Beastopedia (giants.js grantTitan, starborn.js grant),
+  Rumblebelly from the shop included, and that any already on a meadow stay there.

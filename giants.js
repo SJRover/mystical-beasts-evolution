@@ -332,16 +332,16 @@ const GIANTS = (() => {
   // ------------------------------------------------------------------ owning them
   const has = (id) => typeof state !== 'undefined' && (state.unlockedBeasts || []).includes(id);
   const comFound = () => typeof state !== 'undefined' && (state.cometUnlocked || state.currentSolarSystem === 'comet');
-  /** A titan joins you: on the field if it can be, else kept for the Prime meadow (as the Starborn). */
+  /**
+   * A titan joins you, to battle with and in the Beastopedia. (Sam, 7 Dec: "only the beasts from rewards
+   * that can be in the meadows go to it": a titan never hatches from an egg or merges, so it no longer
+   * goes on the Prime meadow, as it did before. One already on a meadow stays there.)
+   */
   function grantTitan(id) {
     if (!TITANS[id] || typeof state === 'undefined') return;
     const G = state.titans || (state.titans = {});
     if (G[id]) return;
     G[id] = Date.now();
-    if (state.currentSolarSystem !== 'comet' && state.currentSolarSystem !== 'giants' && !state.inBeastHub && typeof spawnBeastOnField === 'function') {
-      const p = typeof WORLD !== 'undefined' && WORLD.viewPct ? WORLD.viewPct(50, 48) : { x: 50, y: 48 };
-      spawnBeastOnField(id, p.x, p.y, false, false);
-    } else if (state.primeSystem && state.primeSystem.beastsOnField) state.primeSystem.beastsOnField.push({ type: id, x: 50, y: 48, evolved: false, infected: false, deathTimer: 45 });
     if (typeof checkDiscovery === 'function') checkDiscovery(id);
     if (typeof saveGame === 'function') saveGame();
   }

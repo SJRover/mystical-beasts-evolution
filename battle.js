@@ -3410,13 +3410,13 @@ const BATTLE = (() => {
     if (rw.spins) { B().freeSpins = (B().freeSpins || 0) + rw.spins; if (typeof updateDailySpinHUD === 'function') updateDailySpinHUD(); notes.push(`+${rw.spins} free spin${rw.spins > 1 ? 's' : ''}${why ? ` (${why})` : ''}`); }
     if (rw.legend) notes.push(`The ${D.LEGENDS[rw.legend].name.replace(/^The /, '')} joins you`);
     // (1.6: a Starborn beast, won only by World 9's hardest feats: starborn.js.)
-    if (rw.starborn && typeof STARBORN !== 'undefined') { STARBORN.grant(rw.starborn); notes.push(`${BEAST_TEMPLATES[rw.starborn].name} joins you`); }
+    if (rw.starborn && typeof STARBORN !== 'undefined') { STARBORN.grant(rw.starborn); notes.push(`${BEAST_TEMPLATES[rw.starborn].name} joins you to battle with`); }
     if (rw.eggs) { state.cometEggBank = (state.cometEggBank || 0) + rw.eggs; notes.push(`+${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''} (${typeof COMET !== 'undefined' && COMET.inComet() ? 'falling now' : 'waiting on the comet'})`); }
     if (rw.comet && typeof deliverCometBeast === 'function' && BEAST_TEMPLATES[rw.comet]) { const t = BEAST_TEMPLATES[rw.comet]; const at = deliverCometBeast(rw.comet); notes.push(`${t.name}, Tier ${t.tier} ${typeof COMET !== 'undefined' ? COMET.STAGE_WORD[t.comet.stage].toLowerCase() : ''}, joins you to battle with${at ? ` and ${at}` : ''}`); }
     // 1.7: giant eggs (they wait in the Land of the Giants), a giant from the eggs, a titan.
     if (rw.geggs) { state.giantEggBank = (state.giantEggBank || 0) + rw.geggs; notes.push(`+${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''} (${state.currentSolarSystem === 'giants' && !state.inBeastHub ? 'falling now' : 'waiting in the Land of the Giants'})`); }
     if (rw.giant && BEAST_TEMPLATES[rw.giant] && typeof deliverCometBeast === 'function') { const t = BEAST_TEMPLATES[rw.giant]; const at = deliverCometBeast(rw.giant); notes.push(`${t.name}, a Tier ${t.tier} ${RARITIES[t.rarity].name} giant, joins you to battle with${at ? ` and ${at}` : ''}`); }
-    if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you`); }
+    if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you to battle with`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
     if (rw.chest && rw.chest.chest.premium) {

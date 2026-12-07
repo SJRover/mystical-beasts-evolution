@@ -41,16 +41,16 @@ const STARBORN = (() => {
   }
 
   const won = (id) => !!((typeof state !== 'undefined' && state.starborn && state.starborn[id]) || (typeof state !== 'undefined' && state.unlockedBeasts && state.unlockedBeasts.includes(id)));
-  /** One of them joins you (an achievement's reward): on the field if it can be, else kept for the Prime meadow. */
+  /**
+   * One of them joins you (an achievement's reward), to battle with and in the Beastopedia. (Sam, 7 Dec:
+   * a reward beast that never hatches or merges does not go on a meadow, so a Starborn is no longer put
+   * on the Prime meadow, as it was from 1.6. One already on a meadow stays there.)
+   */
   function grant(id) {
     if (!BEASTS[id] || typeof state === 'undefined') return;
     const S = state.starborn || (state.starborn = {});
     if (S[id]) return;
     S[id] = Date.now();
-    if (state.currentSolarSystem !== 'comet' && !state.inBeastHub && typeof spawnBeastOnField === 'function') {
-      const p = typeof WORLD !== 'undefined' && WORLD.viewPct ? WORLD.viewPct(50, 48) : { x: 50, y: 48 };
-      spawnBeastOnField(id, p.x, p.y, false, false);
-    } else if (state.primeSystem && state.primeSystem.beastsOnField) state.primeSystem.beastsOnField.push({ type: id, x: 50, y: 48, evolved: false, infected: false, deathTimer: 45 });
     if (typeof checkDiscovery === 'function') checkDiscovery(id);
     if (typeof spawnToastNotification === 'function') spawnToastNotification('✦ A Starborn beast!', `<b>${BEASTS[id].name}</b> joins you.`, svg(id));
     if (typeof saveGame === 'function') saveGame();
