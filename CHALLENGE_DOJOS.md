@@ -190,5 +190,32 @@ ground, the snap swallows any beast that is not a giant, the Moʻo come in great
 and the star asks that no beast is swallowed. The level's old star (only beasts of range 3 or more) was
 free at that stage of the game, since nearly every beast there has a range of 5 to 9.
 
-Still to come: levels 9 to 20 and their enemies, the dojo achievements, the seven reward beasts, and
-Sam's boss track for the dojo.
+## Phase 2, built (8 Dec): the seven beasts and the achievements
+
+The seven reward beasts are in tales.js, and tales_art.js draws them on the shared 3D rig. Each one
+rests in a three-quarter view towards its enemy and turns to face you for its greatest move, as Elyrion
+does. tools/tales_art.html shows each of them from both sides, walking and in every move, and it can
+zoom in on a head (`&zoom=5&focus=72`). They fight as giants that the player owns. They are kept out of
+Worlds 1 to 6 in the same way the other giants are, and they appear in a "Tales of Old England" section of
+the Beastopedia.
+
+Each beast's gift is now built into the battle engine. Black Shuck's Grave Leap jumps over the front
+line to land on the enemy furthest back. The Woodwose's blows pierce armour. The Mermaid of Zennor's song
+pulls enemies in, holds their attention and slows them. The Cockatrice's gaze turns a line of enemies
+to stone. The Sagittary shoots from 1,500 away, further than anything else. The Green Knight picks up
+his head the first time he falls, comes back with 60 per cent of his health and fights on headless. The
+Wild Huntsman looses three spectral hounds that live for twelve seconds and run down the fastest
+enemies, and his horn hastens his own side and slows the enemy's.
+
+After Sam saw the first drawings, the five that look like people were given proper faces. These have
+almond eyes with lids, an iris and a glint, brows, a nose that stands out in profile and a mouth, all
+drawn on the head's own surface so they turn with it. The four bearded ones have solid beards instead of
+loose strands. The Sagittary's tabard now carries a gold arrow, and Black Shuck's chain is drawn as real
+iron links with a broken end hanging from it.
+
+The Dojos tab of the achievements holds the nine dojo achievements listed above, with the beasts as
+their prizes. The short story lines on each beast are still my own summaries, and they need checking
+against the tales before they are treated as lore.
+
+Still to come: levels 9 to 20 and their enemies, the balance of the seven beasts against those levels,
+and Sam's boss track for the dojo.

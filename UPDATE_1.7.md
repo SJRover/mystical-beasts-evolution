@@ -156,8 +156,8 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - [ ] 6. play-1.6.html, release notes, checks.
 - [x] 7. World 11, the Nine Realms (Sam, 4 Dec): the gods of Norse myth, harder than World 10, open at 250 stars.
 - [x] 8. World 11 calibration and hardening (all 20 levels, on the 6 Dec pathing; x1.32 to x2.13).
-- [ ] 9. Challenge Dojo 1, the Island Sea (Sam, 8 Dec; plan in CHALLENGE_DOJOS.md): levels 1 to 8 done,
-      9 to 20, the achievements and the seven reward beasts to come.
+- [ ] 9. Challenge Dojo 1, the Island Sea (Sam, 8 Dec; plan in CHALLENGE_DOJOS.md): levels 1 to 8, the
+      achievements and the seven reward beasts done; levels 9 to 20 to come.
 
 ## Log
 
@@ -440,3 +440,11 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   its snap swallows any beast but a giant, and the star asks for no beast swallowed. Sam's
   Dojo1Music.mp3 plays in the dojo (build.js now takes dojo tracks without "battle" in the name), and
   LandOfGiantsMusic2.mp3 joins the Land of the Giants' playlist (audio.js).
+- **8 Dec, the seven beasts of the old tales and the Dojo achievements.** Challenge Dojo 1's rewards are
+  built (tales.js, drawn in 3D in tales_art.js). They are Black Shuck, the Woodwose, the Mermaid of Zennor,
+  the Cockatrice, the Sagittary, the Green Knight and the Wild Huntsman with his hounds. They fight as
+  owned giants everywhere except Worlds 1 to 6. The engine gained what they need: a pounce that lands on
+  the enemy's back line, armour-piercing blows, turning to stone, rising once after a fall, and summoned
+  hounds that expire. The Dojos achievements tab has nine achievements that award them. Sam said the
+  faces of the ones that look like people did not look good, so they were redrawn with proper eyes,
+  brows, noses, mouths and beards (face3 and beard3 in tales_art.js).

@@ -42,7 +42,7 @@ const BATTLE = (() => {
   // kept them, or at the prestige it lived on the meadow at, if that was higher.)
   const prestigeOf = (id) => {
     const t = D.T(id) || {};
-    if (t.starborn || t.titan || t.unparalleled) return 0;
+    if (t.starborn || t.titan || t.unparalleled || t.tale) return 0;
     const own = B().bestPrestige[id] || 0;
     return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : t.giant ? Math.max(own, sysPrestige('giants')) : own);
   };
@@ -52,7 +52,7 @@ const BATTLE = (() => {
   // (World 7: every system's beasts.)
   // (1.6, Sam 30 Nov: the Starborn, World 9's rewards, battle only in the Mutant Worlds, like comet beasts.)
   // (1.7, Sam 8 Dec: Elyrion, the Unparalleled Beast, battles in every world, the first six too.)
-  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || ((D.T(id) || {}).giant && !(D.T(id) || {}).unparalleled)))), ...legendsOwned()]);
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && !(D.T(id) || {}).hound && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || ((D.T(id) || {}).giant && !(D.T(id) || {}).unparalleled)))), ...legendsOwned()]);
   /**
    * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
    * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.
@@ -2930,7 +2930,7 @@ const BATTLE = (() => {
     const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
     const c = u.giant && u.giant.cast;
     // (moving: on its way, not fighting; the Dusk Courser gallops then.)
-    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk', mem: u._art || (u._art = {}) };
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk', mem: u._art || (u._art = {}), headless: !!u.risen };
     // (A pounce: how high it is in the air; its body rises, its shadow stays on the ground.)
     const lift = c && c.m.kind === 'pounce' && !c.struck ? c.lift || 0 : 0;
     if (lift) pose.lift = lift * z;
@@ -3475,6 +3475,14 @@ const BATTLE = (() => {
       // (1.7, Sam 7 Dec: only from level 11 on, the second half; a new key, so a win kept on an early level does not count.)
       if (full && level.world >= 10 && !level.dojo && level.n >= 11) (b.flawlessLate || (b.flawlessLate = {}))[level.world] = true;
       if (full && level.world >= 10 && !level.dojo && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
+      // (1.7: Challenge Dojo 1's feats, for its achievements: level 3 with the coin pile untouched, level 13
+      // with no beast lost, and levels 16 to 20 with no comet beast, giant or Starborn.)
+      if (level.dojo) {
+        const F = b.dojoFeats || (b.dojoFeats = {});
+        if (level.n === 3 && full) F.untouched3 = true;
+        if (level.n === 13 && !battle.dojoLost) F.noLoss13 = true;
+        if (level.n >= 16 && !battle.cards.some((c) => { const t = BEAST_TEMPLATES[c.id] || {}; return t.comet || t.giant || t.starborn; })) (F.old || (F.old = {}))[level.n] = true;
+      }
       if (!b.fastest || time < b.fastest) b.fastest = Math.round(time);
       if (level.n >= 10 && time < 40) b.blitz = true;
       // The perks' challenges (battle_data.js PERKS).
@@ -3602,6 +3610,8 @@ const BATTLE = (() => {
     if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you to battle with`); }
     // (1.7, Sam 8 Dec: the Unparalleled Beast, won by the hardest achievement of all: unparalleled.js.)
     if (rw.unparalleled && typeof UNPARALLELED !== 'undefined') { UNPARALLELED.grant(); notes.push(`${UNPARALLELED.DATA.title}, the Unparalleled Beast, joins you to battle with in every world`); }
+    // (1.7: a beast of the old tales, won in Challenge Dojo 1: tales.js.)
+    if (rw.tale && typeof TALES !== 'undefined' && TALES.BY_ID[rw.tale]) { TALES.grant(rw.tale); notes.push(`${TALES.BY_ID[rw.tale].name} joins you to battle with in the Mutant Worlds and the Dojos`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
     if (rw.chest && rw.chest.chest.premium) {
@@ -3663,8 +3673,22 @@ const BATTLE = (() => {
     // limited beasts are left out, as their events cannot be won again.)
     { id: 'col_transcendent', group: 'collect', transcendent: true, name: 'Beyond Every Page', desc: 'Collect every other beast in the game. That means both solar systems, the relics, the Starborn, every Folded Legend and every titan, and all four stages of every comet species and of every giant species.', count: (c) => [c.unparalleled.found, c.unparalleled.total], reward: { unparalleled: 'elyrion' } },
   ];
-  /** Every achievement kept in b.cach: the comet's, the Land of the Giants', Worlds 10 and 11's and the collection's. */
-  const extraAch = () => [...(typeof COMET !== 'undefined' ? COMET.ACH : []), ...(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.ACH : []), ...SIEGE_ACH, ...COLLECT_ACH];
+  // 1.7 (Sam, 8 Dec): Challenge Dojo 1's achievements, five of which bring a beast of the old tales
+  // (tales.js). Counted against all twenty levels, however many are built.
+  const DOJO_N = 20;
+  const DOJO_ACH = [
+    { id: 'dojo_first', group: 'dojo', name: 'Dojo Student', desc: 'Clear level 1 of Challenge Dojo 1.', count: (c) => [c.dojo.cleared(1), 1], reward: { crates: 6, premium: 1 } },
+    { id: 'dojo_5', group: 'dojo', name: 'Into the Wild Wood', desc: 'Clear level 5 of Challenge Dojo 1.', count: (c) => [c.dojo.cleared(5), 1], reward: { tale: 'woodwose' } },
+    { id: 'dojo_sharp', group: 'dojo', name: 'Sharp Eyes', desc: 'Beat level 3 of Challenge Dojo 1 with your coin pile untouched.', count: (c) => [c.dojo.feats.untouched3 ? 1 : 0, 1], reward: { tale: 'sagittary' } },
+    { id: 'dojo_10', group: 'dojo', name: 'Halfway Across', desc: 'Clear level 10 of Challenge Dojo 1.', count: (c) => [c.dojo.cleared(10), 1], reward: { tale: 'black_shuck' } },
+    { id: 'dojo_floods', group: 'dojo', name: 'Between the Floods', desc: 'Beat level 13 of Challenge Dojo 1 without losing a beast.', count: (c) => [c.dojo.feats.noLoss13 ? 1 : 0, 1], reward: { tale: 'cockatrice' } },
+    { id: 'dojo_15', group: 'dojo', name: 'The Song Across the Water', desc: 'Clear level 15 of Challenge Dojo 1.', count: (c) => [c.dojo.cleared(15), 1], reward: { tale: 'zennor_mermaid' } },
+    { id: 'dojo_all', group: 'dojo', name: 'Master of the Island Sea', desc: 'Clear all 20 levels of Challenge Dojo 1.', count: (c) => [c.dojo.clears, DOJO_N], reward: { tale: 'green_knight' } },
+    { id: 'dojo_old', group: 'dojo', name: 'The Old Ways in the Dojo', desc: 'Clear each of levels 16 to 20 of Challenge Dojo 1 with no comet beast, giant or Starborn.', count: (c) => [c.dojo.old, 5], reward: { premium: 5, shards: 10000 } },
+    { id: 'dojo_stars', group: 'dojo', hardest: true, name: 'Every Star in the Island Sea', desc: 'Earn every star in Challenge Dojo 1.', count: (c) => [c.dojo.stars, DOJO_N], reward: { tale: 'wild_huntsman' } },
+  ];
+  /** Every achievement kept in b.cach: the comet's, the Land of the Giants', Worlds 10 and 11's, the collection's and the Dojo's. */
+  const extraAch = () => [...(typeof COMET !== 'undefined' ? COMET.ACH : []), ...(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.ACH : []), ...SIEGE_ACH, ...COLLECT_ACH, ...(typeof DOJO !== 'undefined' && DOJO ? DOJO_ACH : [])];
   /** 1.5: the comet's achievements (comet.js COMET.ACH): what they count, from saved totals. */
   function cometTotals() {
     const b = B(), cs = state.cometStats || {};
@@ -3677,6 +3701,11 @@ const BATTLE = (() => {
       prestige: cp, w7stars: stars(7), w8stars: stars(8), noComet: b.noComet || {},
       collection: typeof beastCollection === 'function' ? beastCollection() : { found: 0, total: 1, core: { found: 0, total: 1 } },
       unparalleled: typeof UNPARALLELED !== 'undefined' ? UNPARALLELED.progress() : { found: 0, total: 1 },
+      // 1.7: Challenge Dojo 1 (world 12): levels cleared, stars, and its feats.
+      dojo: (() => {
+        const key = (n) => `12-${n}`, ns = Array.from({ length: DOJO_N }, (_, i) => i + 1), F = b.dojoFeats || {};
+        return { cleared: (n) => (b.best[key(n)] ? 1 : 0), clears: ns.filter((n) => b.best[key(n)]).length, stars: ns.filter((n) => b.stars[key(n)]).length, feats: F, old: ns.filter((n) => n >= 16 && (F.old || {})[n]).length };
+      })(),
       // 1.7: the Land of the Giants, counted as the comet is.
       giant: (() => {
         const gs = state.giantStats || {};
@@ -3705,7 +3734,7 @@ const BATTLE = (() => {
       done[a.id] = Date.now(); any = true;
       const notes = [];
       grant(a.reward, notes, a.name);
-      const pic = a.reward.comet ? COMET.svg(a.reward.comet) : (a.reward.giant || a.reward.titan || a.reward.unparalleled) && typeof GIANTS !== 'undefined' ? GIANTS.svg(a.reward.giant || a.reward.titan || a.reward.unparalleled) : '';
+      const pic = a.reward.comet ? COMET.svg(a.reward.comet) : (a.reward.giant || a.reward.titan || a.reward.unparalleled || a.reward.tale) && typeof GIANTS !== 'undefined' ? GIANTS.svg(a.reward.giant || a.reward.titan || a.reward.unparalleled || a.reward.tale) : '';
       if (typeof spawnToastNotification === 'function') spawnToastNotification('🏅 ' + a.name, notes.join('. '), pic);
     }
     if (any && typeof saveGame === 'function') saveGame();
@@ -3979,6 +4008,7 @@ const BATTLE = (() => {
     if (rw.geggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''}</span>`);
     for (const gid of [rw.giant, rw.titan]) if (gid && BEAST_TEMPLATES[gid] && typeof GIANTS !== 'undefined') { const t = BEAST_TEMPLATES[gid]; out.push(`<span class="bt-rw legend comet-rw giant-rw ${got ? '' : 'hidden'}">${GIANTS.svg(gid)}<b>${t.name.replace(/^The /, '')}</b><small>${t.titan ? 'Titan' : `T${t.tier} ${GIANTS.STAGE_WORD[t.giant.stage]}`}</small></span>`); }
     if (rw.unparalleled && BEAST_TEMPLATES[rw.unparalleled] && typeof GIANTS !== 'undefined') out.push(`<span class="bt-rw legend comet-rw giant-rw unparalleled-rw ${got ? '' : 'hidden'}">${GIANTS.svg(rw.unparalleled)}<b>${BEAST_TEMPLATES[rw.unparalleled].name}</b><small>Transcendent</small></span>`);
+    if (rw.tale && BEAST_TEMPLATES[rw.tale] && typeof GIANTS !== 'undefined') out.push(`<span class="bt-rw legend comet-rw giant-rw ${got ? '' : 'hidden'}">${GIANTS.svg(rw.tale)}<b>${BEAST_TEMPLATES[rw.tale].name}</b><small>${(RARITIES[BEAST_TEMPLATES[rw.tale].rarity] || {}).name || ''}</small></span>`);
     if (rw.comet && BEAST_TEMPLATES[rw.comet] && typeof COMET !== 'undefined') { const t = BEAST_TEMPLATES[rw.comet]; out.push(`<span class="bt-rw legend comet-rw ${got ? '' : 'hidden'}">${COMET.svg(rw.comet)}<b>${t.name.replace(/^The /, '')}</b><small>T${t.tier} ${COMET.STAGE_WORD[t.comet.stage]}</small></span>`); }
     if (rw.starborn && BEAST_TEMPLATES[rw.starborn] && typeof STARBORN !== 'undefined') out.push(`<span class="bt-rw legend comet-rw starborn-rw ${got ? '' : 'hidden'}">${STARBORN.svg(rw.starborn)}<b>${BEAST_TEMPLATES[rw.starborn].name.replace(/^The /, '')}</b></span>`);
     if (rw.legend) out.push(`<span class="bt-rw legend"><img data-legend="${rw.legend}" alt="">${D.LEGENDS[rw.legend].name.replace(/^The /, '')}</span>`);
@@ -4016,11 +4046,12 @@ const BATTLE = (() => {
     const mergeDone = Object.keys(b.mach || {}).length;
     const cometN = typeof COMET !== 'undefined' ? extraAch().length : 0, cometDone = Object.keys(b.cach || {}).length;
     const sh = sheet('Achievements', `${Object.keys(b.ach).length + mergeDone + cometDone} of ${D.ACHIEVEMENTS.length + MERGE_ACH.length + cometN} earned`);
-    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof GIANT_LAND !== 'undefined' ? `<button class="${which === 'giants' ? 'on' : ''}" data-w="giants">Giants</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
+    const tabs = `<div class="bt-ach-tabs"><button class="${which === 'battle' ? 'on' : ''}" data-w="battle">Battle</button><button class="${which === 'merge' ? 'on' : ''}" data-w="merge">Merge</button>${cometN ? `<button class="${which === 'comet' ? 'on' : ''}" data-w="comet">Comet</button>` : ''}${typeof GIANT_LAND !== 'undefined' ? `<button class="${which === 'giants' ? 'on' : ''}" data-w="giants">Giants</button>` : ''}${typeof DOJO !== 'undefined' && DOJO ? `<button class="${which === 'dojos' ? 'on' : ''}" data-w="dojos">Dojos</button>` : ''}${typeof LIMITED !== 'undefined' ? `<button class="limited-tab ${which === 'limited' ? 'on' : ''}" data-w="limited">Limited</button>` : ''}</div>`;
     const bindTabs = () => sh.body.querySelectorAll('.bt-ach-tabs button').forEach((btn) => btn.addEventListener('click', () => { click(); sh.close(); openAchievements(btn.dataset.w); }));
     if (which === 'merge') { sh.body.innerHTML = tabs + mergeAchHtml(); bindTabs(); return; }
     if (which === 'comet' && cometN) { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml(); bindTabs(); return; }
     if (which === 'giants' && typeof GIANT_LAND !== 'undefined') { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml([['The Land of the Giants', '⛰', 'giants']]); bindTabs(); return; }
+    if (which === 'dojos' && typeof DOJO !== 'undefined' && DOJO) { checkCometAch(); sh.body.innerHTML = tabs + cometAchHtml([['Challenge Dojo 1: the Island Sea', '🥋', 'dojo']]); bindTabs(); return; }
     if (which === 'limited' && typeof LIMITED !== 'undefined') { sh.body.innerHTML = tabs + LIMITED.achHtml(rewardChips); bindTabs(); return; }
     let html = tabs;
     const extra = typeof COMET !== 'undefined';
@@ -4148,7 +4179,7 @@ const BATTLE = (() => {
         // (1.7, Sam 7 Dec: the comet's, then the Starborn, then the giants, at the very bottom; Sam 8 Dec:
         // the Unparalleled Beast below them all.)
         const tail = (sel) => grid.querySelectorAll(sel).forEach((x) => grid.appendChild(x));
-        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); tail('[data-pedia-tail="unparalleled"]'); }
+        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); tail('[data-pedia-tail="tales"]'); tail('[data-pedia-tail="unparalleled"]'); }
         return r;
       };
       renderBeastopedia.battleHooked = true;

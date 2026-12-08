@@ -402,13 +402,13 @@ const GIANTS = (() => {
     const ctx = c.getContext('2d');
     // (1.7, Sam 8 Dec: a one-of-a-kind giant glows in many colours, not one, so it never looks Godly:
     // violet and green either side, a red comet's glow above and blue all round.)
-    if (t.giant.unique) {
+    if (t.giant.unique && t.unparalleled) {
       for (const [col, blur, dx, dy] of [['rgba(160,100,255,0.95)', 0.1, -0.018, -0.006], ['rgba(70,255,170,0.95)', 0.09, 0.018, 0.008], ['rgba(255,60,80,0.9)', 0.06, 0, -0.02], ['rgba(255,210,100,0.8)', 0.045, -0.01, 0.014], ['rgba(80,200,255,0.95)', 0.035, 0, 0]]) {
         ctx.shadowColor = col; ctx.shadowBlur = px * blur; ctx.shadowOffsetX = px * dx; ctx.shadowOffsetY = px * dy; ctx.drawImage(raw, 0, 0);
       }
       ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
     } else {
-      ctx.shadowColor = t.giant.titan ? 'rgba(255,214,120,0.95)' : ((typeof RARITIES !== 'undefined' && RARITIES[t.rarity]) || {}).glow || 'rgba(255,255,255,0.7)';
+      ctx.shadowColor = t.giant.titan && !t.tale ? 'rgba(255,214,120,0.95)' : ((typeof RARITIES !== 'undefined' && RARITIES[t.rarity]) || {}).glow || 'rgba(255,255,255,0.7)';
       ctx.shadowBlur = px * 0.08; ctx.drawImage(raw, 0, 0);
       ctx.shadowBlur = px * 0.035; ctx.drawImage(raw, 0, 0);
     }

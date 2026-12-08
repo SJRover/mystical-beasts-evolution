@@ -225,7 +225,7 @@ const DOJO = (() => {
       for (const o of within(beasts(b), u.x, u.y, u.r + 90)) {
         if (o.giant) { b.hurt(o, (o.maxHp + (o.shield || 0)) * 0.2, u, true, 'crush'); continue; }
         b.hurt(o, (o.maxHp + (o.shield || 0)) * 10, u, true, 'crush');
-        if (o.hp <= 0) { ate++; b.dojoSwallowed = (b.dojoSwallowed || 0) + 1; }
+        if (o.hp <= 0 && !o.summoned) { ate++; b.dojoSwallowed = (b.dojoSwallowed || 0) + 1; }
       }
       b.events.push({ type: 'mutant', kind: 'slam', unit: u, r: u.r + 90 });
       if (ate) b.events.push({ type: 'mutant', kind: 'text', unit: u, text: 'Swallowed!', col: '#ff8ac8' });
@@ -309,7 +309,7 @@ const DOJO = (() => {
   }
   function deathHook(K2, b, o) {
     if (b.level.world !== W) return;
-    if (o.side === 'you') b.dojoLost = (b.dojoLost || 0) + 1;
+    if (o.side === 'you' && !o.summoned) b.dojoLost = (b.dojoLost || 0) + 1;
     if (o.lureZone) { o.lureZone.dead = true; o.lureZone = null; }
   }
   /** For the drawings: which way each one is heading, and what it is busy doing. */
