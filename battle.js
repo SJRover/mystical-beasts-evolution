@@ -42,7 +42,7 @@ const BATTLE = (() => {
   // kept them, or at the prestige it lived on the meadow at, if that was higher.)
   const prestigeOf = (id) => {
     const t = D.T(id) || {};
-    if (t.starborn || t.titan) return 0;
+    if (t.starborn || t.titan || t.unparalleled) return 0;
     const own = B().bestPrestige[id] || 0;
     return Math.min(15, t.comet ? Math.max(own, sysPrestige('comet')) : t.giant ? Math.max(own, sysPrestige('giants')) : own);
   };
@@ -51,7 +51,8 @@ const BATTLE = (() => {
   // Beasts of the world's system, the Relics (merge rewards, every world) and the Folded Legends.
   // (World 7: every system's beasts.)
   // (1.6, Sam 30 Nov: the Starborn, World 9's rewards, battle only in the Mutant Worlds, like comet beasts.)
-  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || (D.T(id) || {}).giant))), ...legendsOwned()]);
+  // (1.7, Sam 8 Dec: Elyrion, the Unparalleled Beast, battles in every world, the first six too.)
+  const owned = (sys) => stageTops([...state.unlockedBeasts.filter((id) => D.canBattle(id) && (sys === 'any' || D.systemOf(id) === sys || D.systemOf(id) === 'any') && !D.LEGENDS[id] && !(sys !== 'any' && ((D.T(id) || {}).starborn || ((D.T(id) || {}).giant && !(D.T(id) || {}).unparalleled)))), ...legendsOwned()]);
   /**
    * 1.6 (Sam, 29 Nov): of each comet species only four battle, the highest tier you have reached of
    * each of its life stages (Hatchling, Young, Adult and Ascended), instead of all twenty tiers.
@@ -564,7 +565,7 @@ const BATTLE = (() => {
   }
   const SORTS = [['tier', 'Tier'], ['rarity', 'Rarity'], ['atk', 'ATK'], ['hp', 'HP'], ['spd', 'SPD'], ['rng', 'RNG']];
   /** 1.6 (Sam, 29 Nov): the picker's rarity order, with Limited after Dark Matter and Cosmic the rarest of all. */
-  const PICK_RANK = [...RANK, 'LIMITED', 'COSMIC'];
+  const PICK_RANK = [...RANK, 'LIMITED', 'COSMIC', 'TRANSCENDENT'];
   function sortValue(id, key) {
     const t = D.T(id);
     if (key === 'tier') return t.tier * 10 + PICK_RANK.indexOf(t.rarity);
@@ -636,7 +637,7 @@ const BATTLE = (() => {
         const ab = specialOwned(id) ? D.ABILITIES[D.abilityOf(id)] : null;
         return `<button class="bt-pick ${inDeck ? 'in' : ''} ${allowed ? '' : 'barred'} ${t.legend ? 'legend' : ''}" data-id="${id}">
           <img data-pic="${id}" alt="">
-          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : t.giant && typeof GIANTS !== 'undefined' ? ` <i class="bt-prest stage">${t.giant.titan ? 'Titan' : GIANTS.STAGE_WORD[t.giant.stage]}</i>` : ''}</div>
+          <div class="bt-pick-body"><div class="bt-pick-name">${typeof ELEMENT_ICON !== 'undefined' && ELEMENT_ICON[t.element] ? `<span class="bt-elem ${weakHere.has(t.element) ? 'weak' : ''}" title="${ELEMENTS[t.element].name}${weakHere.has(t.element) ? ': a weak spot here' : ''}">${ELEMENT_ICON[t.element]}</span> ` : ''}${t.name}${prestigeOf(id) ? ` <i class="bt-prest">Prestige ${prestigeOf(id)}</i>` : ''}${t.legend ? ' <i class="bt-prest legend">Legend</i>' : ''}${t.comet && t.comet.stage ? ` <i class="bt-prest stage">${STAGE_NAME[t.comet.stage]}</i>` : t.giant && typeof GIANTS !== 'undefined' ? ` <i class="bt-prest stage">${t.giant.unique ? 'Unparalleled' : t.giant.titan ? 'Titan' : GIANTS.STAGE_WORD[t.giant.stage]}</i>` : ''}</div>
           <div class="bt-pick-meta"><span style="color:${rarityColour(id)}">Tier ${t.tier} ${RARITIES[t.rarity].name}</span>${sy ? ` <b class="bt-synced">⇩ T${tierNow}</b>` : ''} · 💧${sy ? D.costOfTier(tierNow) : D.costOf(id)} · ${sy ? tierNow : D.cooldownOf(id)}s${allowed ? '' : ' · <b class="bt-no">not allowed here</b>'}</div>
           <div class="bt-stats">${statChips(s)}${kindChip(t.giant ? 'giant' : sy ? (34 + 20 * Math.max(0, s.rng - 1) >= 74 ? 'ranged' : D.attackKind(id, prestigeOf(id)) === 'area' ? 'area' : 'single') : D.attackKind(id, prestigeOf(id)))}</div>
           ${ab ? `<span class="bt-evo-chip">✦ Evolved: ${ab.icon} ${ab.name} <small>in a left slot</small></span>` : ''}</div>
@@ -1781,6 +1782,8 @@ const BATTLE = (() => {
           break;
         }
         case 'boom':
+          // (1.7: one of Elyrion's red comets landing.)
+          if (ev.giant === 'volley') { ring(ev.x, ev.y, ev.r * 1.3, '#ff4a4a'); ring(ev.x, ev.y, ev.r * 0.7, '#ffd08a'); burst(ev.x, ev.y, '#ff3a3a', 14, 240, 'spark'); burst(ev.x, ev.y, '#ffe08a', 8, 200, 'star'); run.shake = Math.max(run.shake, 4); if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.play('explosion'); break; }
           burst(ev.x, ev.y, '#ffb43a', 22, 280, 'spark'); burst(ev.x, ev.y, '#4a3a30', 12, 160, 'smoke'); ring(ev.x, ev.y, ev.r * 1.4, '#ffd08a');
           run.shake = Math.max(run.shake, 5); if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.play('explosion');
           break;
@@ -2829,6 +2832,7 @@ const BATTLE = (() => {
     drumgut: { col: '#d07aff' }, moonmaw: { col: '#8a5aff' }, rimewraith: { col: '#7ae8ff', light: { style: 'star', size: 2.2, arc: 0.18, col: '#e0f8ff' } },
     dusk_courser: { col: '#ff7ab8' },
     cairn_colossus: { col: '#ffc04a' }, starweaver: { col: '#8a7aff', light: { style: 'holy', size: 1.3, arc: 0.04, col: '#ffffff' } }, prismarch: { col: '#ff9ad8' },
+    elyrion: { col: '#6af5d2' },
   };
   const giantKey = (u) => { const g = (D.T(u.kind) || {}).giant || {}; return g.titan ? u.kind : g.species; };
   /** The ground under a heavy move as it winds up, in gold: where it will land. */
@@ -2838,12 +2842,14 @@ const BATTLE = (() => {
     ctx.save();
     const path = (s) => {
       ctx.beginPath();
-      if (m.kind === 'ring' || m.kind === 'heal') ctx.arc(X, Y, Math.max(1, m.r * z * s), 0, Math.PI * 2);
+      if (m.kind === 'ring' || m.kind === 'heal' || m.kind === 'nova') ctx.arc(X, Y, Math.max(1, m.r * z * s), 0, Math.PI * 2);
       else if (m.kind === 'slam' || m.kind === 'lob' || m.kind === 'meteor' || m.kind === 'pounce') ctx.arc(sx(c.x), sy(c.y), Math.max(1, m.r * z * s), 0, Math.PI * 2);
       else if (m.kind === 'sweep' || m.kind === 'cone') { ctx.moveTo(X, Y); ctx.arc(X, Y, Math.max(1, (u.r + m.reach) * z * s), dir - m.arc / 2, dir + m.arc / 2); ctx.closePath(); }
       else if (m.kind === 'beam') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z, ca = Math.cos(dir), sa = Math.sin(dir); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); }
+      // (1.7, Elyrion's aurora cross: four beams, ahead, behind and to either side.)
+      else if (m.kind === 'cross') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z; for (let i = 0; i < 4; i++) { const a = dir + (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); } }
     };
-    if (['melee', 'throw', 'barrage', 'gulp'].includes(m.kind)) { ctx.restore(); return; }
+    if (['melee', 'throw', 'barrage', 'gulp', 'volley'].includes(m.kind)) { ctx.restore(); return; }
     ctx.globalAlpha = 0.16 + 0.14 * k; ctx.fillStyle = m.kind === 'heal' ? '#9affb0' : col; path(1); ctx.fill();
     ctx.globalAlpha = 0.3 + 0.25 * k; path(k); ctx.fill();
     ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * (8 + k * 12)); ctx.strokeStyle = m.kind === 'heal' ? '#d8ffe0' : '#fff2c0'; ctx.lineWidth = Math.max(1.5, 3 * z);
@@ -2887,6 +2893,22 @@ const BATTLE = (() => {
     if (u.shellUntil > run.battle.time) { const S = u.r * z; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 8); ctx.strokeStyle = '#bfffe8'; ctx.lineWidth = Math.max(2, 5 * z); ctx.beginPath(); ctx.ellipse(0, -S * 0.9, S * 1.3, S * 1.2, 0, Math.PI, Math.PI * 2); ctx.stroke(); ctx.globalAlpha *= 0.4; ctx.fillStyle = '#bfffe8'; ctx.fill(); }
     ctx.restore();
   }
+  /** 1.7 (Sam, 8 Dec): Elyrion's attacks on the screen (unparalleled.js), aurora, red comets and light. */
+  function elyLash(u, m, ev) {
+    run.fx.push({ kind: 'ely_lash', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.5, max: 0.5, vx: 0, vy: 0 });
+    for (const o of ev.targets || []) burst(o.x, o.y - o.r * 0.6, '#8affd0', 3, 120, 'star');
+  }
+  function elyCross(u, m, ev) {
+    run.fx.push({ kind: 'ely_cross', x: u.x, y: u.y, a: Math.atan2(ev.dir.y, ev.dir.x), len: u.r + m.reach, w: m.w || 60, life: 0.75, max: 0.75, vx: 0, vy: 0 });
+    ring(u.x, u.y, u.r * 1.6, '#eafff6'); burst(u.x, u.y - u.r, '#8affd0', 16, 260, 'star');
+    for (const o of ev.targets || []) burst(o.x, o.y - o.r * 0.6, '#5ad8ff', 6, 160, 'spark');
+  }
+  function elyNova(u, m, ev) {
+    run.fx.push({ kind: 'ely_nova', x: u.x, y: u.y, r: m.r, life: 1.1, max: 1.1, vx: 0, vy: 0, seed: Math.random() * 6 });
+    ring(u.x, u.y, m.r * 1.1, '#6af5d2'); ring(u.x, u.y, m.r * 0.75, '#5ad8ff'); ring(u.x, u.y, m.r * 0.4, '#ffffff');
+    burst(u.x, u.y - u.r, '#ffffff', 24, 340, 'star'); burst(u.x, u.y, '#ff4a4a', 14, 300, 'spark'); burst(u.x, u.y, '#8affd0', 18, 280, 'spark');
+    for (const o of ev.targets || []) burst(o.x, o.y - o.r * 0.6, '#ffe9a0', 5, 140, 'star');
+  }
   /** A giant's moves on the screen: shots, slams, rings, sweeps and beams. */
   function giantFx(ev) {
     const u = ev.unit, m = ev.move;
@@ -2898,6 +2920,10 @@ const BATTLE = (() => {
         if (ev.to) {
           const o = ev.to, d = Math.hypot(o.x - from.x, o.y - from.y);
           run.shots.push({ x: from.x, y: from.y, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: ev.dur, arc: (L.arc != null ? L.arc : 0.15) * d, wobble: 0, style: L.style || 'rock', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: Math.random() * 6, size: L.size || 1.6 });
+        } else if (m.kind === 'volley') {
+          // (1.7, Elyrion's comet crown: a red comet from its crown arcing down onto each mark.)
+          run.fx.push({ kind: 'ely_comet', x: u.x, y: u.y - u.r * 2.3, tx: ev.x, ty: ev.y, life: ev.dur, max: ev.dur, vx: 0, vy: 0, col: ['#ff3a3a', '#ff6a2a', '#ff2a6a'][(ev.i || 0) % 3] });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, vx: 0, vy: 0, col: '#ff4a4a', col2: '#ffd0c0' });
         } else if (m.kind === 'meteor') {
           run.shots.push({ x: ev.x + 160, y: ev.y - 1100, tx: ev.x, ty: ev.y, t: 0, dur: ev.dur, arc: 0, wobble: 0, style: 'fireball', col: '#ffe08a', heavy: true, side: 'you', seed: 0, size: 3.4 });
           run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.r, life: ev.dur, max: ev.dur, col: '#ffe08a', col2: '#fff2c0' });
@@ -2914,16 +2940,19 @@ const BATTLE = (() => {
           case 'ring': ring(u.x, u.y, m.r * 1.15, col); ring(u.x, u.y, m.r * 0.7, '#ffffff'); burst(u.x, u.y, col, 20, 260, 'spark'); burst(u.x, u.y, '#c8b8a0', 10, 140, 'smoke'); break;
           case 'slam': ring(ev.x, ev.y, m.r * 1.2, '#ffe9a0'); ring(ev.x, ev.y, m.r * 0.7, col); burst(ev.x, ev.y, '#a87a48', 18, 260, 'chip'); burst(ev.x, ev.y, '#c8b8a0', 14, 160, 'smoke'); break;
           case 'pounce': ring(ev.x, ev.y, m.r * 1.15, col); ring(ev.x, ev.y, m.r * 0.6, '#ffd8a8'); burst(ev.x, ev.y, '#c8b8a0', 16, 200, 'smoke'); burst(ev.x, ev.y, col, 14, 260, 'spark'); burst(ev.x, ev.y, '#ffb05a', 8, 180, 'star'); break;
-          case 'sweep': case 'cone': run.fx.push({ kind: 'garc', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.4, max: 0.4, col: m.kind === 'cone' ? '#ffffff' : col, rainbow: giantKey(u) === 'prismarch' }); break;
+          case 'sweep': case 'cone': if (giantKey(u) === 'elyrion') { elyLash(u, m, ev); break; } run.fx.push({ kind: 'garc', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.4, max: 0.4, col: m.kind === 'cone' ? '#ffffff' : col, rainbow: giantKey(u) === 'prismarch' }); break;
           case 'beam': run.shots.push({ x: u.x, y: u.y - u.r * 1.8, tx: ev.x, ty: ev.y, t: 0, dur: 0.5, arc: 0, wobble: 0, style: 'beam', col: '#fff2b0', heavy: true, side: 'you', seed: 0, size: 3 }); burst(ev.x, ev.y, '#ffe04a', 16, 240, 'star'); break;
           case 'heal': ring(u.x, u.y, m.r, '#9affb0'); for (const o of ev.targets || []) burst(o.x, o.y - o.r, '#9affb0', 5, 90, 'star'); break;
+          case 'cross': elyCross(u, m, ev); break;
+          case 'nova': elyNova(u, m, ev); break;
+          case 'volley': ring(u.x, u.y - u.r * 1.2, u.r * 1.4, '#ff4a4a'); burst(u.x, u.y - u.r * 2.3, '#ff4a4a', 12, 220, 'spark'); break;
           case 'melee': case 'gulp': if (heavy && ev.targets && ev.targets[0]) ring(ev.targets[0].x, ev.targets[0].y, ev.targets[0].r * 2, col); break;
           default: break;
         }
         if (heavy && m.kind !== 'throw' && m.kind !== 'barrage' && m.kind !== 'lob' && m.kind !== 'meteor') {
           bigText(u.x, u.y - u.r * 2.6, `${m.name}!`, col, 1);
-          run.shake = Math.max(run.shake, m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce' ? 12 : 6);
-          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
+          run.shake = Math.max(run.shake, m.kind === 'nova' ? 18 : m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce' ? 12 : 6);
+          if (typeof BATTLE_SFX !== 'undefined') { if (m.kind === 'slam' || m.kind === 'ring' || m.kind === 'pounce' || m.kind === 'nova') BATTLE_SFX.play('explosion'); else BATTLE_SFX.hit(u, true); }
         }
         break;
       }
@@ -3170,6 +3199,56 @@ const BATTLE = (() => {
         ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.closePath(); ctx.fill();
         ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 6 * z * a);
         ctx.beginPath(); ctx.arc(X, Y, R, p.a - p.spread, p.a + p.spread); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (p.kind === 'ely_lash') {
+        // (1.7, Elyrion's aurora lash: three bands of aurora swept round it, ahead and out to both sides.)
+        const X = sx(p.x), Y = sy(p.y), k = 1 - a, sweep = Math.min(1, k / 0.4);
+        const a0 = p.a - p.spread, a1 = a0 + p.spread * 2 * sweep;
+        ctx.lineCap = 'round';
+        [['#6affb0', 0.62], ['#3ad8ff', 0.8], ['#9a7aff', 0.97]].forEach(([c, f], i) => {
+          const R = p.r * z * f * (0.92 + 0.08 * k);
+          ctx.globalAlpha = a * 0.5; ctx.strokeStyle = c; ctx.lineWidth = Math.max(3, (18 - i * 4) * z);
+          ctx.beginPath(); ctx.arc(X, Y, R, a0, a1); ctx.stroke();
+          ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#f4fffc'; ctx.lineWidth = Math.max(1, 3 * z); ctx.stroke();
+          const hx = X + Math.cos(a1) * R, hy = Y + Math.sin(a1) * R;
+          ctx.globalAlpha = a * 0.8; ctx.drawImage(ENEMY_ART.glowSprite(c), hx - 26 * z, hy - 26 * z, 52 * z, 52 * z);
+        });
+        ctx.globalAlpha = 1;
+      } else if (p.kind === 'ely_comet') {
+        // (Its comet crown: a red comet arcing down from its crown onto its mark, a tail behind it.)
+        const k = 1 - a, mx = (p.x + p.tx) / 2, my = Math.min(p.y, p.ty) - 320;
+        const pos = (q) => { const i = 1 - q; return { x: i * i * p.x + 2 * i * q * mx + q * q * p.tx, y: i * i * p.y + 2 * i * q * my + q * q * p.ty }; };
+        for (let j = 10; j >= 1; j--) { const c = pos(Math.max(0, k - j * 0.035)); ctx.globalAlpha = (1 - j / 11) * 0.8; ctx.fillStyle = j < 3 ? '#ffd08a' : p.col; ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), Math.max(1, (10 - j * 0.8) * z), 0, Math.PI * 2); ctx.fill(); }
+        const c = pos(k);
+        ctx.globalAlpha = 0.85; ctx.drawImage(ENEMY_ART.glowSprite(p.col), sx(c.x) - 34 * z, sy(c.y) - 34 * z, 68 * z, 68 * z);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), Math.max(1.5, 6 * z), 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'ely_cross') {
+        // (Its aurora cross: four beams at once, white at the heart and aurora along their length.)
+        const X = sx(p.x), Y = sy(p.y), k = 1 - a, L = p.len * z * Math.min(1, k / 0.15), W = p.w * z * (0.6 + 0.4 * a);
+        const cols = ['#6affb0', '#3ad8ff', '#9a7aff', '#6affd8'];
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 4; i++) {
+          const an = p.a + (i * Math.PI) / 2, ca = Math.cos(an), sa = Math.sin(an), ex = X + ca * L, ey = Y + sa * L;
+          const gr = ctx.createLinearGradient(X, Y, ex, ey); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, cols[i]); gr.addColorStop(1, 'rgba(120,110,255,0.15)');
+          ctx.globalAlpha = a * 0.55; ctx.strokeStyle = gr; ctx.lineWidth = W * 2; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, W * 0.35); ctx.stroke();
+          for (let j = 0; j < 4; j++) { const q = (j / 4 + k * 1.5) % 1, px = X + ca * L * q, py = Y + sa * L * q; ctx.globalAlpha = a * 0.7; ctx.strokeStyle = cols[(i + j) % 4]; ctx.lineWidth = Math.max(1.5, 3 * z); ctx.beginPath(); ctx.moveTo(px - sa * W * 1.1, py + ca * W * 1.1); ctx.lineTo(px + sa * W * 1.1, py - ca * W * 1.1); ctx.stroke(); }
+        }
+        ctx.globalAlpha = a; ctx.drawImage(ENEMY_ART.glowSprite('#eafff6'), X - 130 * z, Y - 130 * z, 260 * z, 260 * z);
+        ctx.globalAlpha = 1;
+      } else if (p.kind === 'ely_nova') {
+        // (Transcendence: a flash, rings of aurora racing out and shooting stars of every colour, red comets among them.)
+        const X = sx(p.x), Y = sy(p.y), k = 1 - a, R = p.r * z;
+        if (k < 0.25) { ctx.globalAlpha = (1 - k / 0.25) * 0.75; ctx.fillStyle = '#f4fffc'; ctx.beginPath(); ctx.ellipse(X, Y, R * (0.3 + k * 2.8), R * (0.3 + k * 2.8) * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
+        ['#6affb0', '#3ad8ff', '#9a7aff', '#ff4a6a'].forEach((c, i) => { const q = Math.min(1, k * 1.6 - i * 0.12); if (q <= 0) return; ctx.globalAlpha = a * (1 - q * 0.5); ctx.strokeStyle = c; ctx.lineWidth = Math.max(2, (14 - i * 2) * z * (1 - q * 0.6)); ctx.beginPath(); ctx.ellipse(X, Y, R * q, R * q * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 16; i++) {
+          const an = p.seed + i * ((Math.PI * 2) / 16), q = Math.min(1, k * 1.4), d0 = R * q * 0.4, d1 = R * q * 1.05, col = i % 4 === 0 ? '#ff3a3a' : ['#ffe08a', '#8affd0', '#7ad8ff', '#c8a8ff'][i % 4];
+          const x0 = X + Math.cos(an) * d0, y0 = Y + Math.sin(an) * d0 * 0.5 - R * 0.15 * Math.sin(q * Math.PI), x1 = X + Math.cos(an) * d1, y1 = Y + Math.sin(an) * d1 * 0.5;
+          const gr = ctx.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, col);
+          ctx.globalAlpha = a; ctx.strokeStyle = gr; ctx.lineWidth = Math.max(1.5, 4 * z); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x1, y1, Math.max(1.5, 4 * z), 0, Math.PI * 2); ctx.fill();
+        }
         ctx.globalAlpha = 1;
       } else if (p.kind === 'marker') {
         const k = 1 - a, X = sx(p.x), Y = sy(p.y), R = p.r * z;
@@ -3421,6 +3500,8 @@ const BATTLE = (() => {
     if (rw.geggs) { state.giantEggBank = (state.giantEggBank || 0) + rw.geggs; notes.push(`+${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''} (${state.currentSolarSystem === 'giants' && !state.inBeastHub ? 'falling now' : 'waiting in the Land of the Giants'})`); }
     if (rw.giant && BEAST_TEMPLATES[rw.giant] && typeof deliverCometBeast === 'function') { const t = BEAST_TEMPLATES[rw.giant]; const at = deliverCometBeast(rw.giant); notes.push(`${t.name}, a Tier ${t.tier} ${RARITIES[t.rarity].name} giant, joins you to battle with${at ? ` and ${at}` : ''}`); }
     if (rw.titan && typeof GIANTS !== 'undefined' && GIANTS.TITANS[rw.titan]) { GIANTS.grantTitan(rw.titan); notes.push(`${GIANTS.TITANS[rw.titan].name}, a titan, joins you to battle with`); }
+    // (1.7, Sam 8 Dec: the Unparalleled Beast, won by the hardest achievement of all: unparalleled.js.)
+    if (rw.unparalleled && typeof UNPARALLELED !== 'undefined') { UNPARALLELED.grant(); notes.push(`${UNPARALLELED.DATA.title}, the Unparalleled Beast, joins you to battle with in every world`); }
     // 1.5: comet shards (they buy comet eggs on the comet).
     if (rw.shards) { state.cometShards = (state.cometShards || 0) + rw.shards; notes.push(`+${formatNumber(rw.shards)} comet shards`); }
     if (rw.chest && rw.chest.chest.premium) {
@@ -3477,6 +3558,10 @@ const BATTLE = (() => {
     { id: 'col_150', group: 'collect', name: 'Keeper of Many Kinds', desc: 'Discover 150 beasts in the Beastopedia.', count: (c) => [c.collection.found, 150], reward: { premium: 4, eggs: 5, shards: 5000 } },
     { id: 'col_175', group: 'collect', name: 'Nearly Every Page', desc: 'Discover 175 beasts in the Beastopedia.', count: (c) => [c.collection.found, 175], reward: { premium: 5, geggs: 4, shards: 10000 } },
     { id: 'col_core', group: 'collect', hardest: true, name: 'The Whole Beastopedia', desc: 'Discover every beast in the Beastopedia apart from the giants and the limited beasts. That means both solar systems, the relics, the Starborn, all fifteen comet species and every Folded Legend.', count: (c) => [c.collection.core.found, c.collection.core.total], reward: { giant: 'prismarch_20', premium: 8, shards: 25000 } },
+    // (1.7, Sam 8 Dec: the hardest achievement in the game, in a colour of its own. Every other beast there
+    // is, counting all four stages of every comet species and every giant species, and every titan. The
+    // limited beasts are left out, as their events cannot be won again.)
+    { id: 'col_transcendent', group: 'collect', transcendent: true, name: 'Beyond Every Page', desc: 'Collect every other beast in the game. That means both solar systems, the relics, the Starborn, every Folded Legend and every titan, and all four stages of every comet species and of every giant species.', count: (c) => [c.unparalleled.found, c.unparalleled.total], reward: { unparalleled: 'elyrion' } },
   ];
   /** Every achievement kept in b.cach: the comet's, the Land of the Giants', Worlds 10 and 11's and the collection's. */
   const extraAch = () => [...(typeof COMET !== 'undefined' ? COMET.ACH : []), ...(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.ACH : []), ...SIEGE_ACH, ...COLLECT_ACH];
@@ -3491,6 +3576,7 @@ const BATTLE = (() => {
       bestTier: cs.bestGrown || 0, species: new Set(ids.map((id) => BEAST_TEMPLATES[id].comet.species)).size,
       prestige: cp, w7stars: stars(7), w8stars: stars(8), noComet: b.noComet || {},
       collection: typeof beastCollection === 'function' ? beastCollection() : { found: 0, total: 1, core: { found: 0, total: 1 } },
+      unparalleled: typeof UNPARALLELED !== 'undefined' ? UNPARALLELED.progress() : { found: 0, total: 1 },
       // 1.7: the Land of the Giants, counted as the comet is.
       giant: (() => {
         const gs = state.giantStats || {};
@@ -3519,7 +3605,7 @@ const BATTLE = (() => {
       done[a.id] = Date.now(); any = true;
       const notes = [];
       grant(a.reward, notes, a.name);
-      const pic = a.reward.comet ? COMET.svg(a.reward.comet) : (a.reward.giant || a.reward.titan) && typeof GIANTS !== 'undefined' ? GIANTS.svg(a.reward.giant || a.reward.titan) : '';
+      const pic = a.reward.comet ? COMET.svg(a.reward.comet) : (a.reward.giant || a.reward.titan || a.reward.unparalleled) && typeof GIANTS !== 'undefined' ? GIANTS.svg(a.reward.giant || a.reward.titan || a.reward.unparalleled) : '';
       if (typeof spawnToastNotification === 'function') spawnToastNotification('🏅 ' + a.name, notes.join('. '), pic);
     }
     if (any && typeof saveGame === 'function') saveGame();
@@ -3535,7 +3621,7 @@ const BATTLE = (() => {
       for (const a of list) {
         const got = !!done[a.id];
         const [have, need] = a.count(c);
-        html += `<div class="bt-ach ${got ? 'done' : ''} ${a.hardest ? 'grand' : ''}">
+        html += `<div class="bt-ach ${got ? 'done' : ''} ${a.hardest ? 'grand' : ''} ${a.transcendent ? 'transcendent' : ''}">
           <div class="bt-medal"><span>${icon}</span></div>
           <div class="bt-ach-body"><b>${a.name}</b><span>${a.desc}</span>
             ${got ? '<em class="bt-ach-got">Earned</em>' : `<div class="bt-bar"><i style="width:${Math.min(100, (have / need) * 100)}%"></i></div><em>${Math.min(have, need).toLocaleString()}/${need.toLocaleString()}</em>`}</div>
@@ -3792,6 +3878,7 @@ const BATTLE = (() => {
     if (rw.eggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.eggs} comet egg${rw.eggs > 1 ? 's' : ''}</span>`);
     if (rw.geggs) out.push(`<span class="bt-rw premium"><i>🥚</i>${rw.geggs} giant egg${rw.geggs > 1 ? 's' : ''}</span>`);
     for (const gid of [rw.giant, rw.titan]) if (gid && BEAST_TEMPLATES[gid] && typeof GIANTS !== 'undefined') { const t = BEAST_TEMPLATES[gid]; out.push(`<span class="bt-rw legend comet-rw giant-rw ${got ? '' : 'hidden'}">${GIANTS.svg(gid)}<b>${t.name.replace(/^The /, '')}</b><small>${t.titan ? 'Titan' : `T${t.tier} ${GIANTS.STAGE_WORD[t.giant.stage]}`}</small></span>`); }
+    if (rw.unparalleled && BEAST_TEMPLATES[rw.unparalleled] && typeof GIANTS !== 'undefined') out.push(`<span class="bt-rw legend comet-rw giant-rw unparalleled-rw ${got ? '' : 'hidden'}">${GIANTS.svg(rw.unparalleled)}<b>${BEAST_TEMPLATES[rw.unparalleled].name}</b><small>Transcendent</small></span>`);
     if (rw.comet && BEAST_TEMPLATES[rw.comet] && typeof COMET !== 'undefined') { const t = BEAST_TEMPLATES[rw.comet]; out.push(`<span class="bt-rw legend comet-rw ${got ? '' : 'hidden'}">${COMET.svg(rw.comet)}<b>${t.name.replace(/^The /, '')}</b><small>T${t.tier} ${COMET.STAGE_WORD[t.comet.stage]}</small></span>`); }
     if (rw.starborn && BEAST_TEMPLATES[rw.starborn] && typeof STARBORN !== 'undefined') out.push(`<span class="bt-rw legend comet-rw starborn-rw ${got ? '' : 'hidden'}">${STARBORN.svg(rw.starborn)}<b>${BEAST_TEMPLATES[rw.starborn].name.replace(/^The /, '')}</b></span>`);
     if (rw.legend) out.push(`<span class="bt-rw legend"><img data-legend="${rw.legend}" alt="">${D.LEGENDS[rw.legend].name.replace(/^The /, '')}</span>`);
@@ -3958,9 +4045,10 @@ const BATTLE = (() => {
         try { beastopediaLegends(); } catch (e) { console.error(e); }
         // (1.5: the comet's section last of all, after the Legends.)
         const grid = document.getElementById('beastopedia-grid');
-        // (1.7, Sam 7 Dec: the comet's, then the Starborn, then the giants, at the very bottom.)
+        // (1.7, Sam 7 Dec: the comet's, then the Starborn, then the giants, at the very bottom; Sam 8 Dec:
+        // the Unparalleled Beast below them all.)
         const tail = (sel) => grid.querySelectorAll(sel).forEach((x) => grid.appendChild(x));
-        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); }
+        if (grid) { tail('[data-comet]:not([data-pedia-tail])'); tail('[data-pedia-tail="starborn"]'); tail('[data-pedia-tail="giants"]'); tail('[data-pedia-tail="unparalleled"]'); }
         return r;
       };
       renderBeastopedia.battleHooked = true;

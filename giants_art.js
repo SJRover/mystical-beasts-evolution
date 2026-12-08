@@ -1243,7 +1243,8 @@ const GIANT_ART = (() => {
     ctx.save(); ctx.scale(s, s);
     const A = { t: pose.t || 0, walk: pose.walk || 0, move: pose.move || null, ph: pose.ph || null, k: pose.k || 0, aim: pose.aim ? P(pose.aim.x / s, pose.aim.y / s) : null, moving: !!pose.moving, lift: (pose.lift || 0) / s, ghost: !!pose.ghost };
     S.t = A.t;
-    body(ctx, S, rig(S, A, st), A);
+    // (1.7: a one-of-a-kind giant, Elyrion, draws itself: unparalleled.js.)
+    if (S.draw) S.draw(ctx, A, st); else body(ctx, S, rig(S, A, st), A);
     ctx.restore();
   }
   const stageK = (stage) => STAGE_K[clamp(stage | 0, 1, 4) - 1];

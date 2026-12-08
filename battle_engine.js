@@ -308,6 +308,11 @@ const BattleEngine = (() => {
           return hurt.length ? { unit: null, x: u.x, y: u.y } : null;
         }
         case 'meteor': { const far = inReach.sort((a, b) => edge(b) - edge(a))[0]; return far ? at(far) : null; }
+        // (1.7, Elyrion: its nova goes off round itself, like a ring.)
+        case 'nova': {
+          const near = foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r).sort(byNear)[0];
+          return near ? { unit: near, x: u.x, y: u.y } : null;
+        }
         // (A pounce goes for the nearest that is not already at its claws, if there is one.)
         case 'pounce': { const o = inReach.filter((q) => edge(q) > 60).sort(byNear)[0] || inReach.sort(byNear)[0]; return o ? at(o) : null; }
         case 'gulp': {
@@ -349,7 +354,7 @@ const BattleEngine = (() => {
       }
       const foes = this.units.filter((o) => o.side !== u.side && o.state !== 'dying' && this.visible(o) && !(o.charmedUntil > now && o.side === 'you'));
       const friends = this.units.filter((o) => o.side === u.side && o.state !== 'dying');
-      const order = { heavy: 0, third: 1, light: 2 };
+      const order = { ultimate: -1, heavy: 0, third: 1, light: 2 };
       for (const m of [...G.moves].sort((a, b) => order[a.key] - order[b.key])) {
         if (now < m.readyAt) continue;
         const aim = this.giantAim(u, m, foes, friends);
@@ -410,7 +415,7 @@ const BattleEngine = (() => {
       const bane = (o) => (u.bane && (u.bane.roles.includes(o.role) || (o.boss && u.bane.roles.includes('boss'))) ? u.bane.k : 1);
       const strike = (o, k = 1) => { this.hurt(o, dmg * k * bane(o), u, heavy); this.giantFx(u, o, m.fx); hit.push(o); };
       // (Its aim follows its target to the end of the wind-up, as long as that is still in reach.)
-      if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam' && m.kind !== 'pounce') { c.x = c.target.x; c.y = c.target.y; }
+      if (live(c.target) && m.kind !== 'ring' && m.kind !== 'heal' && m.kind !== 'slam' && m.kind !== 'pounce' && m.kind !== 'nova') { c.x = c.target.x; c.y = c.target.y; }
       const dir = (() => { const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; })();
       const inArc = (o, reach, arc) => { const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1; return d - u.r - o.r <= reach && (dx * dir.x + dy * dir.y) / d >= Math.cos(arc / 2); };
       let at = { x: c.x, y: c.y };
@@ -460,6 +465,35 @@ const BattleEngine = (() => {
             if (along < 0 || along > L + o.r) continue;
             if (Math.abs(px * dir.y - py * dir.x) <= (m.w || 40) + o.r) strike(o);
           }
+          break;
+        }
+        // 1.7, Elyrion (unparalleled.js). A volley: a comet from its crown onto each of up to n enemies
+        // anywhere in reach, every one bursting over an area as it lands.
+        case 'volley': {
+          const list = foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r <= m.reach).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, m.n || 6);
+          list.forEach((o, i) => {
+            const dur = 0.45 + i * 0.09 + Math.hypot(o.x - u.x, o.y - u.y) / 2200;
+            this.shells.push({ x: o.x, y: o.y, at: now + dur, dmg, by: u, side: u.side, r: m.r, heavy, fx: m.fx, giant: 'volley' });
+            this.events.push({ type: 'giant', stage: 'shot', unit: u, move: m, x: o.x, y: o.y, dur, i });
+            hit.push(o);
+          });
+          break;
+        }
+        // A cross: four beams at once, at its target, behind it and to either side.
+        case 'cross': {
+          const L = u.r + m.reach, dirs = [dir, { x: -dir.y, y: dir.x }, { x: -dir.x, y: -dir.y }, { x: dir.y, y: -dir.x }];
+          at = { x: u.x, y: u.y };
+          for (const o of foes) {
+            const px = o.x - u.x, py = o.y - u.y;
+            if (dirs.some((d) => { const along = px * d.x + py * d.y; return along >= 0 && along <= L + o.r && Math.abs(px * d.y - py * d.x) <= (m.w || 40) + o.r; })) strike(o);
+          }
+          break;
+        }
+        // A nova: everything round it is struck, stunned and thrown back, and every friend in it healed.
+        case 'nova': {
+          at = { x: u.x, y: u.y };
+          for (const o of foes) if (Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) strike(o);
+          for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * ((m.fx && m.fx.heal) || 0.2) * (o === u ? 0.5 : 1));
           break;
         }
         case 'heal': {
@@ -618,7 +652,7 @@ const BattleEngine = (() => {
       this.units = this.units.filter((u) => u.state !== 'dying' || u.dyingT < DYING);
       if (this.shells.length) {
         for (const sh of this.shells.filter((q) => q.at <= this.time)) {
-          this.events.push({ type: 'boom', x: sh.x, y: sh.y, r: sh.r });
+          this.events.push({ type: 'boom', x: sh.x, y: sh.y, r: sh.r, giant: sh.giant || null });
           for (const o of this.units) if (o.side !== sh.side && o.state !== 'dying' && !o.burrowed && Math.hypot(o.x - sh.x, o.y - sh.y) - o.r <= sh.r) { this.hurt(o, sh.dmg, sh.by, sh.heavy); if (sh.fx && sh.by) this.giantFx(sh.by, o, sh.fx); }
         }
         this.shells = this.shells.filter((q) => q.at > this.time);

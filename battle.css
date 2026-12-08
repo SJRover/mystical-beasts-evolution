@@ -486,3 +486,12 @@ body.bt-sheets-open #toast-container .toast-alert:not(.warn) { display: none !im
 @keyframes bt-helm-demon { 50% { transform: scale(1.18); filter: brightness(1.2) drop-shadow(0 0 10px rgba(160,230,255,1)) drop-shadow(0 0 4px rgba(255,210,74,0.9)); } }
 .bt-mchip.rhythm { color: #ffe9a0; border-color: rgba(255,215,106,0.5); }
 .bt-rhythm { margin: 4px 0; color: #ffe9a0; font-weight: 700; }
+/* 1.7 (Sam, 8 Dec): the hardest achievement in the game, Beyond Every Page, in a colour all its own: aurora
+   blue and green, a red comet's glow on its medal once it is won. */
+.bt-ach.transcendent { border-color: rgba(138,248,255,0.75); background: linear-gradient(100deg, rgba(40,140,255,0.2), rgba(60,255,180,0.12), rgba(8,18,50,0.55)); background-size: 220% 100%; animation: tsc-flow 6s linear infinite, tsc-glow 2.4s ease-in-out infinite; }
+.bt-ach.transcendent .bt-ach-body b { color: #b8fff0; text-shadow: 0 0 6px rgba(90,255,200,0.6); }
+.bt-ach.transcendent .bt-bar i { background: linear-gradient(90deg, #3ad8ff, #3affb0); }
+.bt-ach.transcendent.done .bt-medal { background: radial-gradient(circle at 40% 35%, #eafff6, #3ad8ff 45%, #12a878 80%); border-color: #c8fff0; box-shadow: 0 0 14px rgba(80,220,255,0.8), 5px -4px 10px rgba(255,58,58,0.7); }
+.bt-rw.unparalleled-rw { border-color: rgba(138,248,255,0.85); box-shadow: 0 0 10px rgba(80,200,255,0.5); }
+.bt-rw.unparalleled-rw b { color: #eafff6; }
+.bt-rw.unparalleled-rw small { color: #8affd8; }

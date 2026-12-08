@@ -503,6 +503,7 @@ function saveGame() {
     limited: state.limited || {},
     starborn: state.starborn || {},
     titans: state.titans || {},
+    unparalleled: state.unparalleled || {},
     meadowGifts: state.meadowGifts || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
@@ -604,6 +605,7 @@ function loadGame() {
     state.limited = saveData.limited || {};
     state.starborn = saveData.starborn || {};
     state.titans = saveData.titans || {};
+    state.unparalleled = saveData.unparalleled || {};
     state.meadowGifts = saveData.meadowGifts || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
@@ -3295,7 +3297,7 @@ function triggerDiscoveryModal(beastId) {
   const modal = document.getElementById('discovery-modal');
   // 1.4: a Relic says so.
   const title = modal.querySelector('.modal-title');
-  if (title) title.textContent = template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.titan ? 'A titan joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : template.giant ? 'A new giant!' : 'New Mutation Discovered!';
+  if (title) title.textContent = template.unparalleled ? 'The Unparalleled Beast joins you!' : template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.titan ? 'A titan joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : template.giant ? 'A new giant!' : 'New Mutation Discovered!';
   modal.classList.add('active');
 }
 
@@ -4022,9 +4024,10 @@ function beastCollection() {
   if (typeof GIANTS !== 'undefined') parts.giants = GIANTS.count();
   if (typeof COMET !== 'undefined') parts.comet = of(COMET.SPECIES, (s) => { for (let t = 1; t <= 20; t++) if (own.has(COMET.idOf(s.id, t))) return true; return false; });
   if (typeof BATTLE !== 'undefined' && BATTLE.legendCount) parts.legends = BATTLE.legendCount();
+  if (typeof UNPARALLELED !== 'undefined') parts.unparalleled = UNPARALLELED.count();
   const sum = (keys) => keys.reduce((a, k) => ({ found: a.found + parts[k].found, total: a.total + parts[k].total }), { found: 0, total: 0 });
   const keys = Object.keys(parts);
-  return { parts, ...sum(keys), core: sum(keys.filter((k) => k !== 'giants' && k !== 'limited')) };
+  return { parts, ...sum(keys), core: sum(keys.filter((k) => k !== 'giants' && k !== 'limited' && k !== 'unparalleled')) };
 }
 
 function renderBeastopedia() {
@@ -4045,7 +4048,7 @@ function renderBeastopedia() {
 
   // Sort both lists: by tier, then by rarity, Common to Dark Matter (1.7, Sam 3 Dec: rarities in order;
   // before, rarity sorted by its name, which put Legendary and Godly before Rare).
-  const RANK_OF = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'LIMITED', 'COSMIC'];
+  const RANK_OF = ['COMMON', 'RARE', 'SUPER_RARE', 'ULTRA_RARE', 'LEGENDARY', 'GODLY', 'DARK_MATTER', 'LIMITED', 'COSMIC', 'TRANSCENDENT'];
   const rankOf = (r) => { const i = RANK_OF.indexOf(r); return i < 0 ? 99 : i; };
   const byRank = (a, b) => a.tier - b.tier || rankOf(a.rarity) - rankOf(b.rarity);
   primeTemplates.sort(byRank);
@@ -4129,6 +4132,8 @@ function renderBeastopedia() {
   if (typeof STARBORN !== 'undefined') STARBORN.beastopedia(grid);
   // 1.7: the Giants (giants.js), after the comet's section (battle.js moves both to the bottom).
   if (typeof GIANTS !== 'undefined') GIANTS.beastopedia(grid);
+  // 1.7 (Sam, 8 Dec): the Unparalleled Beast, below everything (unparalleled.js).
+  if (typeof UNPARALLELED !== 'undefined') UNPARALLELED.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at
   // the highest tier you have had; one not found yet is a shadow with only its rarity.
@@ -4302,7 +4307,9 @@ function updateDetailsModalContent() {
     if (template.giant && typeof GIANTS !== 'undefined') {
       const g = template.giant, pas = GIANTS.passiveHtml(detailsBeastId);
       evoLine.style.display = '';
-      evoLine.innerHTML = (g.titan ? `<b>Titan</b>, a giant of one form that never merges. ` : `<b>${GIANTS.STAGE_WORD[g.stage]}</b>, stage ${g.stage} of 4. `)
+      // (1.7, Sam 8 Dec: Elyrion, the Unparalleled Beast.)
+      evoLine.innerHTML = g.unique ? `<b>Unparalleled</b>, the only beast of its kind. It never merges and battles in every world. It is as big as a giant but fast, with four attacks on clocks of their own that strike ahead of it and out to its sides, and it has the best stats in the game by far.`
+        : (g.titan ? `<b>Titan</b>, a giant of one form that never merges. ` : `<b>${GIANTS.STAGE_WORD[g.stage]}</b>, stage ${g.stage} of 4. `)
         + `Giants battle in World 7 and beyond. They are slow and huge, cost more mana than any other beast and take longer to recharge. `
         + (pas ? `${pas} ` : '')
         + (!g.titan && template.tier < 20 ? `Two giants of one tier fuse in a cocoon into the next tier.` : '');
@@ -5811,6 +5818,8 @@ function noteCometGrown(id) {
 /** 1.5: a rarity's name for a label; Cosmic and Limited shine (Sam, 24 Nov: the rarity text, not the beast's name). */
 function rarityHtml(rarity) {
   const n = (RARITIES[rarity] || {}).name || rarity;
+  // (1.7, Sam 8 Dec: Transcendent, the Unparalleled Beast's, shines blue and green with comets shooting across it.)
+  if (rarity === 'TRANSCENDENT' && typeof UNPARALLELED !== 'undefined') return UNPARALLELED.tagHtml(n);
   return rarity === 'COSMIC' ? `<span class="rarity-shine cosmic-shine">${n}</span>` : rarity === 'LIMITED' ? `<span class="rarity-shine limited-shine">${n}</span>` : n;
 }
 /**

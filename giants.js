@@ -237,6 +237,12 @@ const GIANTS = (() => {
     },
   };
   const TITAN_ORDER = ['rumblebelly', 'lotus_colossus', 'daidara', 'rhino_bulwark', 'silverback', 'cobra_matriarch', 'mantis_reaver', 'harpy_sovereign'];
+  /**
+   * 1.7 (Sam, 8 Dec): beasts of one form beyond even the titans, each fought like a giant on its own
+   * clocks but with stats, cost and size of its own. unparalleled.js adds Elyrion here.
+   */
+  const UNIQUE = {};
+  const addUnique = (g) => { UNIQUE[g.id] = g; };
 
   const PASSIVES = {
     mend: ['Gilded mend', 'It mends itself all the time, a little faster when nothing has hit it for a moment.'],
@@ -276,7 +282,7 @@ const GIANTS = (() => {
   const T = (id) => (typeof BEAST_TEMPLATES !== 'undefined' ? BEAST_TEMPLATES[id] : null);
   const isGiant = (id) => !!(T(id) || {}).giant;
   const isTitan = (id) => !!TITANS[id];
-  const dataOf = (id) => { const t = T(id); if (!t || !t.giant) return null; return t.giant.titan ? TITANS[id] : BY_ID[t.giant.species]; };
+  const dataOf = (id) => { const t = T(id); if (!t || !t.giant) return null; return t.giant.unique ? UNIQUE[id] || null : t.giant.titan ? TITANS[id] : BY_ID[t.giant.species]; };
 
   // ------------------------------------------------------------------ numbers
   /** Its points: tier, rarity, the comet's fifteen, its prestige (up to ten) and two for Colossal. */
@@ -288,7 +294,7 @@ const GIANTS = (() => {
   function core(id, prestige = 0) {
     const d = dataOf(id);
     if (!d) return null;
-    if (TITANS[id]) return { hp: d.hp, atk: d.atk };
+    if (TITANS[id] || UNIQUE[id]) return { hp: d.hp, atk: d.atk };
     const P = points(id, prestige);
     return { hp: Math.round(P * d.hpK), atk: Math.max(1, Math.round(P * d.atkK)) };
   }
@@ -311,21 +317,22 @@ const GIANTS = (() => {
     const d = dataOf(id), c = core(id, prestige);
     if (!d) return null;
     // (A pounce does not count: it carries the giant to its target rather than reaching from afar.)
-    const reach = Math.max(...d.moves.filter((m) => m.kind !== 'pounce').map((m) => m.reach));
+    const reach = Math.max(...d.moves.filter((m) => m.kind !== 'pounce').map((m) => (m.reach != null ? m.reach : m.r || 0)));
     // (Sam, 3 Dec: no decimals on the stats, each rounded to the nearest whole number.)
     return { atk: whole(meanHit(id, prestige)), hp: c.hp, spd: whole(d.spd), rng: Math.max(1, Math.round(1 + (reach - 34) / 20)) };
   }
   /** Units a second (a beast at SPD 1 walks 70): giants lumber. */
-  const speedOf = (id) => { const d = dataOf(id); return d ? Math.round(30 + 15 * d.spd) : 60; };
+  // (1.7: a one-of-a-kind giant may have a speed of its own: Elyrion runs as fast as the fastest beasts.)
+  const speedOf = (id) => { const d = dataOf(id); return d ? (d.speed || Math.round(30 + 15 * d.spd)) : 60; };
   /** Its radius in battle: 92 to 110 by stage, a titan 115 (the biggest beast before them was 90). */
-  const radiusOf = (id) => { const t = T(id); if (!t || !t.giant) return 60; return t.giant.titan ? 115 : 86 + 6 * t.giant.stage; };
+  const radiusOf = (id) => { const t = T(id); if (!t || !t.giant) return 60; return t.giant.unique ? (UNIQUE[id] || {}).radius || 115 : t.giant.titan ? 115 : 86 + 6 * t.giant.stage; };
   /**
    * Sam (3 Dec): a giant costs more mana and rests longer than any other beast. The dearest before
    * them was a Tier 20 comet beast, 20 mana and 25 seconds; a giant costs 21 (Tier 1) to 30 (Tier 20)
    * and rests 27 to 40 seconds, a titan 30 mana and 40 seconds.
    */
-  const costOf = (id) => { const t = T(id); if (!t) return 21; if (TITANS[id]) return 30; return 21 + Math.floor((t.tier - 1) / 2); };
-  const cooldownOf = (id) => { const t = T(id); if (!t) return 27; if (TITANS[id]) return 40; return 26 + Math.round(t.tier * 0.7); };
+  const costOf = (id) => { const t = T(id); if (!t) return 21; if (UNIQUE[id]) return UNIQUE[id].cost || 30; if (TITANS[id]) return 30; return 21 + Math.floor((t.tier - 1) / 2); };
+  const cooldownOf = (id) => { const t = T(id); if (!t) return 27; if (UNIQUE[id]) return UNIQUE[id].cooldown || 40; if (TITANS[id]) return 40; return 26 + Math.round(t.tier * 0.7); };
   /** "every 3 s", "every 2.5 s". */
   const secs = (x) => `${Math.round(x * 10) / 10} s`;
 
@@ -393,9 +400,18 @@ const GIANTS = (() => {
     if (!glow) return raw;
     const c = document.createElement('canvas'); c.width = c.height = px;
     const ctx = c.getContext('2d');
-    ctx.shadowColor = t.giant.titan ? 'rgba(255,214,120,0.95)' : ((typeof RARITIES !== 'undefined' && RARITIES[t.rarity]) || {}).glow || 'rgba(255,255,255,0.7)';
-    ctx.shadowBlur = px * 0.08; ctx.drawImage(raw, 0, 0);
-    ctx.shadowBlur = px * 0.035; ctx.drawImage(raw, 0, 0);
+    // (1.7, Sam 8 Dec: a one-of-a-kind giant glows in many colours, not one, so it never looks Godly:
+    // violet and green either side, a red comet's glow above and blue all round.)
+    if (t.giant.unique) {
+      for (const [col, blur, dx, dy] of [['rgba(160,100,255,0.95)', 0.1, -0.018, -0.006], ['rgba(70,255,170,0.95)', 0.09, 0.018, 0.008], ['rgba(255,60,80,0.9)', 0.06, 0, -0.02], ['rgba(255,210,100,0.8)', 0.045, -0.01, 0.014], ['rgba(80,200,255,0.95)', 0.035, 0, 0]]) {
+        ctx.shadowColor = col; ctx.shadowBlur = px * blur; ctx.shadowOffsetX = px * dx; ctx.shadowOffsetY = px * dy; ctx.drawImage(raw, 0, 0);
+      }
+      ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    } else {
+      ctx.shadowColor = t.giant.titan ? 'rgba(255,214,120,0.95)' : ((typeof RARITIES !== 'undefined' && RARITIES[t.rarity]) || {}).glow || 'rgba(255,255,255,0.7)';
+      ctx.shadowBlur = px * 0.08; ctx.drawImage(raw, 0, 0);
+      ctx.shadowBlur = px * 0.035; ctx.drawImage(raw, 0, 0);
+    }
     ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.drawImage(raw, 0, 0);
     return c;
   }
@@ -410,7 +426,7 @@ const GIANTS = (() => {
   function movesHtml(id, prestige = 0) {
     const ms = moves(id, prestige);
     if (!ms.length) return '';
-    const word = { light: 'Light', heavy: 'Heavy', third: 'Third' };
+    const word = { light: 'Light', heavy: 'Heavy', third: 'Third', ultimate: 'Ultimate' };
     return `<div class="giant-moves">${ms.map((m) => `<div class="giant-move ${m.key}"><span class="gm-key">${word[m.key] || m.key}</span><span class="gm-name">${m.name}</span><span class="gm-dmg">${m.k ? `⚔ ${whole(m.pts)}` : `✚ ${Math.round((m.fx.heal || 0) * 100)}%`}</span><span class="gm-every">⏱ ${secs(m.every)}</span></div>`).join('')}</div>`;
   }
   function passiveHtml(id) {
@@ -468,6 +484,6 @@ const GIANTS = (() => {
     grid.appendChild(sub);
   }
 
-  return { SPECIES, BY_ID, TITANS, TITAN_ORDER, PASSIVES, STAGE_WORD, stageOf, idOf, isGiant, isTitan, dataOf, points, core, moves, meanHit, stats, speedOf, radiusOf, costOf, cooldownOf, grantTitan, shopCard, canvasFor, svg, movesHtml, passiveHtml, beastopedia, count, secs, build };
+  return { SPECIES, BY_ID, TITANS, TITAN_ORDER, UNIQUE, addUnique, PASSIVES, STAGE_WORD, stageOf, idOf, isGiant, isTitan, dataOf, points, core, moves, meanHit, stats, speedOf, radiusOf, costOf, cooldownOf, grantTitan, shopCard, canvasFor, svg, movesHtml, passiveHtml, beastopedia, count, secs, build };
 })();
 if (typeof window !== 'undefined') window.GIANTS = GIANTS;

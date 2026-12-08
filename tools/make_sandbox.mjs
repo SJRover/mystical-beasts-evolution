@@ -45,7 +45,8 @@ const sandbox = `<script>
     const field = (list) => { const at = spots(list.length); return list.map((type, i) => ({ type, x: at[i].x, y: at[i].y, evolved: !!(T(type).evolutions && T(type).evolutions.length), infected: false, deathTimer: 45 })); };
     const top = (sys) => ids.filter((id) => { const t = T(id); return (t.system || 'prime') === sys && t.tier >= 18 && !t.comet && !t.giant && !t.limited && !t.relic && !t.boss && !/shadow_fiend|void_parasite/.test(id); }).sort((a, c) => T(c).tier - T(a).tier).slice(0, 10);
     const prime = top('prime'), lg = top('low_gravity');
-    const extras = [...ids.filter((id) => T(id).limited), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
+    // (Elyrion, the Unparalleled Beast, never goes on a meadow.)
+    const extras = [...ids.filter((id) => T(id).limited && !T(id).unparalleled), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
     const comets = ids.filter((id) => T(id).comet && T(id).tier === 20).slice(0, 12);
     const giants = ids.filter((id) => T(id).giant && !T(id).giant.titan && T(id).tier === 20).slice(0, 12);
     const branch = (prestige, list, sys) => ({ essence: 1e48, prestigeLevel: prestige, shopPurchases: {}, unlockedIncubators: [true, true, true], upgrades: { ...ups }, incubators: incubators(), beastsOnField: field(list) });
@@ -75,6 +76,8 @@ const sandbox = `<script>
     if (typeof STARBORN !== 'undefined') for (const id of STARBORN.ORDER) starborn[id] = now;
     const titans = {};
     if (typeof GIANTS !== 'undefined') for (const id of GIANTS.TITAN_ORDER) titans[id] = now;
+    // (1.7, Sam 8 Dec: the Unparalleled Beast, Elyrion, yours as well.)
+    const unparalleled = typeof UNPARALLELED !== 'undefined' ? { [UNPARALLELED.ID]: now } : {};
     return {
       currentSolarSystem: 'prime', autoOpenCrates: true, autoCrateDrops: true, doubleEssenceEndTime: 0, rewardBoostUntil: 0, rewardBoostMult: 1.5,
       premiumCratesCount: 50, unlockedBeasts: ids, unlockedEvolved: ids.filter((id) => T(id).evolutions && T(id).evolutions.length),
@@ -82,7 +85,7 @@ const sandbox = `<script>
       primeSystem: branch(PRESTIGE_MAX, [...prime.slice(0, 15 - extras.length), ...extras], 'prime'),
       lowGravitySystem: branch(PRESTIGE_MAX, lg, 'low_gravity'),
       cometSystem: branch(typeof COMET !== 'undefined' ? COMET.PRESTIGE_MAX : 10, comets, 'comet'),
-      cometCocoons: [], cometShards: 1e7, cometStats: {}, limited, starborn, titans, cometIntroSeen: true, cometEggBank: 0, cometUnlocked: true,
+      cometCocoons: [], cometShards: 1e7, cometStats: {}, limited, starborn, titans, unparalleled, cometIntroSeen: true, cometEggBank: 0, cometUnlocked: true,
       giantsSystem: branch(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.PRESTIGE_MAX : 10, giants, 'giants'), giantsUnlocked: true, giantIntroSeen: true, giantCocoons: [], giantEggBank: 0, giantEggBank10: 0, giantStats: {},
       shardIncubator: null, shardFeedAt: 0, inBeastHub: false, beastHubBeasts: [], lastDailySpinDate: null, maxTimeSeen: now, isTutorialCompleted: true,
       battle: bt,
