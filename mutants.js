@@ -285,12 +285,23 @@ const MUTANTS = (() => {
   const foesAlive = (b) => b.units.filter((o) => o.side === 'foe' && o.state !== 'dying');
   const within = (list, x, y, r) => list.filter((o) => Math.hypot(o.x - x, o.y - y) - o.r <= r);
   /** Where the most beasts stand within `r` of one of them (within `range` of the boss). */
-  function cluster(b, u, r, range = 9999) {
-    const list = beasts(b).filter((o) => Math.hypot(o.x - u.x, o.y - u.y) <= range);
+  function cluster(b, u, r, range = 9999, keep = null) {
+    const list = beasts(b).filter((o) => Math.hypot(o.x - u.x, o.y - u.y) <= range && (!keep || keep(o)));
     let best = null, n = 0;
     for (const o of list) { const k = within(list, o.x, o.y, r).length; if (k > n) { n = k; best = o; } }
     return best ? { x: best.x, y: best.y, n } : null;
   }
+  /**
+   * 1.7 (Sam, 8 Dec: "some of the bosses on world 10 and 11 just jump straight to the coin pile over
+   * and over ... maybe do it so their big jump only is towards the coin pile every other jump", and
+   * "nerf them jumping on the coin pile a bit"). Slow giants guarding the coins make the thickest crowd
+   * there, so a leap at the thickest crowd landed on the pile every time. In Worlds 10 and 11 a boss's
+   * leaps and charges now take turns: the first, third and so on go for your beasts at least
+   * AWAY_FROM_PILE from the coins and never take any; the others go where they always did.
+   */
+  const AWAY_FROM_PILE = 620;
+  const farFromPile = (o) => Math.hypot(o.x - YOUR_PILE.x, o.y - YOUR_PILE.y) >= AWAY_FROM_PILE;
+  const awayTurn = (b, u) => !!(b.level && b.level.world >= 10 && !((u.bigMoves || 0) % 2));
   /** Short names for the call-outs. */
   const SHORT = { hulk_goblin: 'Gorrak', walking_hive: 'The hive', frost_giant: 'Rime', three_headed_serpent: 'Trisskar', mirror_witch: 'Vitriel', twin_sol: 'Sol', twin_luna: 'Luna', rot_behemoth: 'The behemoth', colossus: 'The Colossus', dragon: 'Pyraxis', omega_chimera: 'The Chimera' };
   const zone = (b, z) => { z.id = (b.zoneN = (b.zoneN || 0) + 1); z.start = b.time; b.zones.push(z); return z; };
@@ -423,8 +434,10 @@ const MUTANTS = (() => {
         break;
       }
       case 'leap': {
-        const p = cluster(b, u, m.r * 0.8, m.range);
+        const away = awayTurn(b, u);
+        const p = cluster(b, u, m.r * 0.8, m.range, away ? farFromPile : null);
         if (!p) { u.moveAt[i] = now + 1.5; return false; }
+        u.bigMoves = (u.bigMoves || 0) + 1; c.away = away;
         c.from = { x: u.x, y: u.y }; c.to = { x: clampX(p.x, u.r + 10), y: Math.min(AH - 160, Math.max(200, p.y)) };
         c.zone = zone(b, { shape: 'ring', x: c.to.x, y: c.to.y, r: m.r, at, owner: u.uid, type: m.type });
         u.airborne = true;
@@ -504,9 +517,15 @@ const MUTANTS = (() => {
         break;
       }
       case 'charge': {
-        const a = Math.atan2(YOUR_PILE.y - u.y, YOUR_PILE.x - u.x);
-        c.a = a; c.len = Math.min(m.len, Math.hypot(YOUR_PILE.x - u.x, YOUR_PILE.y - u.y) - 200);
+        // (Worlds 10 and 11, every other charge: through the crowd furthest from the coins, see awayTurn.)
+        const away = awayTurn(b, u);
+        const p = away ? cluster(b, u, 120, 1400, farFromPile) : null;
+        if (away && !p) { u.moveAt[i] = now + 2; return false; }
+        const tx = p ? p.x : YOUR_PILE.x, ty = p ? p.y : YOUR_PILE.y;
+        const a = Math.atan2(ty - u.y, tx - u.x);
+        c.a = a; c.len = Math.min(m.len, Math.hypot(tx - u.x, ty - u.y) + (p ? 80 : -200));
         if (c.len < 150) { u.moveAt[i] = now + 2; return false; }
+        u.bigMoves = (u.bigMoves || 0) + 1; c.away = away;
         c.zone = zone(b, { shape: 'line', x: u.x, y: u.y, a, len: c.len, w: u.r * 1.8, at, owner: u.uid, type: m.type });
         c.hit = new Set();
         break;
@@ -588,7 +607,7 @@ const MUTANTS = (() => {
       c.done = (c.done || 0) + sp;
       u.x = clampX(u.x + Math.cos(c.a) * sp, u.r + 6); u.y = Math.min(AH - 220, u.y + Math.sin(c.a) * sp);
       for (const o of beasts(b)) if (!c.hit.has(o.uid) && Math.hypot(o.x - u.x, o.y - u.y) - o.r < u.r * 1.1) { c.hit.add(o.uid); b.hurt(o, L * m.dmg, u, true, m.type); knockFrom(b, o, u.x, u.y, m.knock); }
-      if (!c.hitPile && Math.hypot(YOUR_PILE.x - u.x, YOUR_PILE.y - u.y) < u.r + PILE_R) { c.hitPile = true; takePile(b, 3, u); }
+      if (!c.hitPile && !c.away && Math.hypot(YOUR_PILE.x - u.x, YOUR_PILE.y - u.y) < u.r + PILE_R) { c.hitPile = true; takePile(b, 3, u); }
       if (c.done >= c.len || u.y >= AH - 220) u.cast = null;
       return;
     }
@@ -619,7 +638,7 @@ const MUTANTS = (() => {
         u.x = c.to.x; u.y = c.to.y; u.airborne = false; u.air = 0;
         const hit = within(all, u.x, u.y, m.r);
         blast(b, u, hit, L * m.dmg, m.type, { knock: m.knock });
-        pileHit(b, u.x, u.y, m.r, 4, u);
+        if (!c.away) pileHit(b, u.x, u.y, m.r, 4, u);
         done(c.zone);
         c.hold = 0.5;
         break;

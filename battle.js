@@ -830,7 +830,11 @@ const BATTLE = (() => {
     cards.forEach((c, i) => beastPic(c.id, 128, evolvedOwned(c.id)).then((u) => { run && (run.cardEls[i].querySelector('img').src = u); }));
     Promise.all(cards.map((c) => beastPic(c.id, 256, evolvedOwned(c.id)).then((u) => loadSprite(evolvedOwned(c.id) ? c.id + '*' : c.id, u)))).then(() => { if (run) { run.ready = true; sfx('count'); } });
     bindBattleInput();
-    if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.music(level.boss || !!(level.bossIds && level.bossIds.length), level.n, D.WORLDS[level.world - 1].system, level.world);
+    // (1.7, Sam 8 Dec, World 11's music: every siege level counts as a boss level, so World 10 only
+    // ever played its boss track. In Worlds 10 and 11 a level with a named boss plays the boss track,
+    // and the others the casual tracks in turn.)
+    const bossMusic = level.world >= 10 ? !!(level.bossIds && level.bossIds.length) : level.boss || !!(level.bossIds && level.bossIds.length);
+    if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.music(bossMusic, level.n, D.WORLDS[level.world - 1].system, level.world);
     window.addEventListener('resize', resize);
     requestAnimationFrame(frame);
   }

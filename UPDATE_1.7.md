@@ -377,3 +377,16 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   Starborn since 1.6), where each earns about 3x10^22 a second before prestige. Sam chose that from
   now on they join you only for battle and the Beastopedia (giants.js grantTitan, starborn.js grant),
   Rumblebelly from the shop included, and that any already on a meadow stay there.
+- **8 Dec, bosses jump on the coins only every other time.** Sam: "some of the bosses on world 10 and
+  11 just jump straight to the coin pile over and over ... world 10 level 8 and world 11 level 4, maybe
+  do it so their big jump only is towards the coin pile every other jump", then "it might be because
+  giants are slow near the coin pile ... but nerf them jumping on the coin pile a bit". Kurobane's Dive
+  lands on your thickest crowd, which giants guarding the coins make at the pile, and Skaði's Ski run
+  always ran at the coins. In Worlds 10 and 11 every boss leap and charge (Dive, Temple leap, Banner
+  charge, Ski run, Chariot of cats, Falcon cloak, Pounce, Sleipnir) now takes turns: the first, third
+  and so on go for your beasts at least 620 from the coins and never take any, and the others go where
+  they always did (mutants.js awayTurn). In the simulator every such move ended 640 to 940 from the coins.
+- **8 Dec, World 11's music.** Sam added World11BattleMusic, World11BattleMusic2, World11BattleMusic3
+  and World11BattleHardBossLevelMusic; build.js already files them under World 11. Every level of
+  Worlds 10 and 11 counts as a boss level, so World 10 had only ever played its boss track: now a level
+  with a named boss plays the boss track and the rest the casual tracks in turn, in both worlds.

@@ -34,8 +34,14 @@
   ]
  },
  "asgard": {
-  "casual": [],
-  "boss": []
+  "casual": [
+   "World11BattleMusic.mp3",
+   "World11BattleMusic2.mp3",
+   "World11BattleMusic3.mp3"
+  ],
+  "boss": [
+   "World11BattleHardBossLevelMusic.mp3"
+  ]
  },
  "victory": [
   "PrimeSolarSystemVictoryMusic.mp3"
