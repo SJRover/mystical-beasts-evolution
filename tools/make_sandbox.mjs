@@ -9,6 +9,7 @@
 //     perk and Folded Legend, the Snowman and the three Starborn owned, beasts at prestige 15;
 //     (1.7) the Land of the Giants open at its top prestige with Colossal giants on its meadow, and
 //     every titan owned;
+//   - (1.7) tops up an older sandbox save on every open with anything new the maxed save would own;
 //   - shows a small "Sandbox" tag with a button to start again from the maxed save.
 // Run again (node tools/make_sandbox.mjs) after index.html changes.
 import fs from 'node:fs';
@@ -91,6 +92,29 @@ const sandbox = `<script>
       battle: bt,
     };
   }
+
+  // (1.7, Sam 8 Dec: "make sure I have it".) A sandbox save made before something new was added (Elyrion,
+  // say) is topped up on every open: whatever the maxed save would own and this one does not is added,
+  // and nothing it already has is changed. This runs before the game's own start (it was registered
+  // first), when every script has loaded but the save has not been read yet.
+  document.addEventListener('DOMContentLoaded', () => {
+    if (needsMax) return;
+    try {
+      const cur = JSON.parse(localStorage.getItem(SAVE));
+      if (!cur || typeof cur !== 'object') return;
+      const m = build();
+      let added = 0;
+      const addList = (k) => { const have = new Set(cur[k] || []); for (const id of m[k] || []) if (!have.has(id)) { (cur[k] = cur[k] || []).push(id); added++; } };
+      const addKeys = (to, from) => { for (const [k, v] of Object.entries(from || {})) if (!(k in to)) { to[k] = v; added++; } };
+      addList('unlockedBeasts'); addList('unlockedEvolved');
+      for (const k of ['starborn', 'titans', 'unparalleled', 'limited']) addKeys(cur[k] = cur[k] || {}, m[k]);
+      if (m.battle) {
+        cur.battle = cur.battle || m.battle;
+        for (const k of ['ach', 'cach', 'legends', 'perkWon', 'seen', 'kills', 'stars', 'best', 'played', 'chests', 'bosses', 'noComet', 'bestPrestige']) addKeys(cur.battle[k] = cur.battle[k] || {}, m.battle[k]);
+      }
+      if (added) { localStorage.setItem(SAVE, JSON.stringify(cur)); console.log('sandbox: topped up ' + added + ' new things'); }
+    } catch (e) { console.warn('sandbox top-up skipped', e); }
+  });
 
   window.addEventListener('load', () => {
     if (needsMax) {

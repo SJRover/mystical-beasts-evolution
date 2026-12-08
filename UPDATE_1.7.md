@@ -418,3 +418,11 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - **8 Dec, landing markers.** Effects with no speed of their own (the red landing rings under enemy
   mortar shells since 1.6, and under giants' lobs and meteors) were drifting to NaN and never showed;
   they now stay put (battle.js tickFx).
+- **8 Dec, "Transcendent" cut off on TestFlight.** On a phone the Beastopedia's square card is too narrow
+  for the word, its number and Elyrion's full title, so it read "TRANSCEN". The only card in its section
+  is now two cards wide and centred, and everything fits at 375 and 390 points wide (style.css). The
+  details page, the "joins you" popup and the battle achievement already fitted.
+- **8 Dec, the sandbox tops itself up.** Sam's maxed sandbox (play-1.6.html) only built its save on the
+  first open, so a sandbox started before Elyrion never had it. Now each open adds whatever the maxed save
+  would own and this one lacks (beasts, Starborn, titans, Elyrion, achievements, legends and the rest),
+  leaving everything it already has alone (tools/make_sandbox.mjs).

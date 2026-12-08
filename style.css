@@ -3144,5 +3144,10 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .unparalleled-card .comet-card-tier.unparalleled-word { color: #8affd8; }
 .unparalleled-card .beastopedia-card-icon svg { width: 100%; height: 100%; overflow: hidden; }
 .unparalleled-card .beastopedia-card-num { z-index: 3; }
+/* (Sam, 8 Dec, on TestFlight: "Transcendent" was cut off. A phone's square card is too narrow for it, so
+   the only card in its section is two cards wide and centred: the word, its number and its full title all
+   fit, and the picture keeps the height of every other card's.) */
+.unparalleled-grid .unparalleled-card { grid-column: 1 / -1; justify-self: center; width: calc((100% - 10px) * 2 / 3 + 3px); aspect-ratio: 2.1 / 1; }
+.unparalleled-card .beastopedia-card-num .beastopedia-card-rarity.rarity-transcendent { padding: 1px 5px !important; letter-spacing: 0; overflow: hidden; }
 .giant-move.ultimate { background: linear-gradient(90deg, rgba(60,200,255,0.16), rgba(60,255,180,0.1)); }
 .giant-move.ultimate .gm-key { color: #8affd8; }
