@@ -814,10 +814,10 @@ class AudioEngine {
     if (!this.musicEnabled) return;
     // 1.5: on the comet, Sam's comet music instead.
     const comet = !!(window.state && window.state.currentSolarSystem === 'comet');
-    // (1.7: the Land of the Giants, Sam's own track for it.)
+    // (1.7: the Land of the Giants, Sam's own tracks for it.)
     const giants = !!(window.state && window.state.currentSolarSystem === 'giants');
     if (!this.lgTracks) this.lgTracks = this.lgPlaylist.slice();
-    this.lgPlaylist = comet ? ['CometWorldMusic.mp3', 'CometWorldMusic2.mp3', 'CometWorldMusic3.mp3'] : giants ? ['LandOfGiantsMusic1.mp3'] : this.lgTracks;
+    this.lgPlaylist = comet ? ['CometWorldMusic.mp3', 'CometWorldMusic2.mp3', 'CometWorldMusic3.mp3'] : giants ? ['LandOfGiantsMusic1.mp3', 'LandOfGiantsMusic2.mp3'] : this.lgTracks;
     this.lgCurrentTrackIdx = 0;
     this.playLgTrack(this.lgCurrentTrackIdx);
   }

@@ -156,6 +156,8 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - [ ] 6. play-1.6.html, release notes, checks.
 - [x] 7. World 11, the Nine Realms (Sam, 4 Dec): the gods of Norse myth, harder than World 10, open at 250 stars.
 - [x] 8. World 11 calibration and hardening (all 20 levels, on the 6 Dec pathing; x1.32 to x2.13).
+- [ ] 9. Challenge Dojo 1, the Island Sea (Sam, 8 Dec; plan in CHALLENGE_DOJOS.md): levels 1 to 8 done,
+      9 to 20, the achievements and the seven reward beasts to come.
 
 ## Log
 
@@ -426,3 +428,15 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   first open, so a sandbox started before Elyrion never had it. Now each open adds whatever the maxed save
   would own and this one lacks (beasts, Starborn, titans, Elyrion, achievements, legends and the rest),
   leaving everything it already has alone (tools/make_sandbox.mjs).
+- **8 Dec, Challenge Dojo 1, levels 1 to 8.** A second kind of battle beside the worlds, open from the
+  start, where every level is a challenge of its own with its own star (CHALLENGE_DOJOS.md has the whole
+  plan). The dojo is world 12 in the battle data with `dojo: 1`, so the level sheet, the battle and the
+  rewards reuse the worlds' code; dojo.js holds its enemies, levels, stars and rules, and its rewards
+  grow with the player. Every dojo enemy is drawn on rig3d.js, a shared 3D rig made from Elyrion's, so
+  it turns as it moves instead of flipping (dojo_art.js; tools/dojo_art.html shows them from eight
+  sides). Sam asked for the human Menehune to go and for more, stranger designs, so the wall-builders
+  are now Tipua (living rocks), and the plated Ngārara, the Pahua-nui clam and Matuku-tangotango were
+  added. Sam found level 7 pointless and easy, so the clam's pull now matches the ring on the ground,
+  its snap swallows any beast but a giant, and the star asks for no beast swallowed. Sam's
+  Dojo1Music.mp3 plays in the dojo (build.js now takes dojo tracks without "battle" in the name), and
+  LandOfGiantsMusic2.mp3 joins the Land of the Giants' playlist (audio.js).

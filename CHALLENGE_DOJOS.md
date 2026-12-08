@@ -26,8 +26,8 @@ other to reach the coin pile.
 
 The Battle tab gets a switch between **Worlds** and **Challenge Dojos**. Dojo 1, "The Island Sea", is
 open from the first battle, and its levels open one after another. Any beast the player owns may fight
-there, from every solar system, the comet and the Land of the Giants, unless a level's own rule says
-otherwise. A level's difficulty is the same for everyone, because the challenge is the point, while its
+there, from every solar system, the comet and the Land of the Giants, except Elyrion, unless a level's
+own rule says otherwise. A level's difficulty is the same for everyone, because the challenge is the point, while its
 rewards grow with the player. Each level has its own star, won by beating it under that level's extra
 condition rather than by time alone, and the level sheet says what the condition is before the battle.
 
@@ -49,12 +49,16 @@ against a proper source before any of it becomes lore in the game.
 
 **The rank and file** (each has a weaker and a stronger form):
 
-- **Menehune**, the little master builders of Hawaiian stories who finish great works in a single night.
-  They come in crowds and stop to raise stone walls across a lane, which must be broken down.
+- **Tipua**, the living rocks of Māori stories, stones with a spirit in them. They come in crowds and
+  stop to root themselves and raise a wall of basalt across their path, which must be broken down.
+  (Sam did not like the Menehune as little people, so the wall-builders are now rocks with no human look.)
 - **Ponaturi**, the Māori sea goblins who come ashore at night and dread the daylight. They dive out of
   reach and come up somewhere else, so they can only be struck while they are above the water.
-- **Patupaiarehe**, the pale fairy folk of the misty hills, whose flutes lure people away. Their music
-  draws a beast off its path for a few seconds, so ranged beasts are safer near them.
+- **Pahua-nui**, a giant clam that lies on the field and never moves. Every few seconds its pearl glows
+  and an orange ring shows how far it reaches; any beast inside the ring is dragged in and swallowed
+  whole, and only giants survive the snap. Beasts of range 6 or more can strike it from outside the
+  ring. (This replaced the Patupaiarehe, who are human-looking too. The name and its story still need
+  checking against a proper source.)
 - **Maeroero**, the wild hairy giants of the mountains. They stand at the far end and hurl boulders that
   reach the coin pile.
 - **Moʻo**, the great water lizards of Hawaiian ponds and streams. They swim down one side of the field
@@ -87,13 +91,13 @@ flipping. The foe wiki gets a "Dojo 1" section where danger is shown as nunchuck
 | Level | Challenge | What it tests | Its star |
 |---|---|---|---|
 | 1 | Hotupuku alone, huge and slow with a weak bite. | Steady damage over a long fight. | The coin pile is never touched. |
-| 2 | Waves of Menehune who build walls as they go. | Breaking walls and killing builders first. | Win before the third wall stands. |
+| 2 | Waves of Tipua who raise stone walls as they go. | Breaking walls and killing builders first. | Win before the third wall stands. |
 | 3 | A line of Maeroero hurling boulders at the coin pile from their end. | A race, best with the fastest or longest-range beasts. | Win with half the coin pile left. |
 | 4 | Moʻo stream down the left and leap to the right. | Guarding both sides at once. | No Moʻo reaches the coin pile. |
 | 5 | Pouākai, the diving bird that kills in one hit. | Stalling it with blockers, then striking. | Win losing no more than five beasts. |
 | 6 | Armoured Ngārara. | Many quick hits rather than one big one. | Win with no beast above Tier 12. |
-| 7 | Patupaiarehe flutes lure beasts away. | Ranged beasts and timing. | Win with only beasts of range 3 or more. |
-| 8 | Matuku-tangotango kills a beast with every blow, once every three seconds. | Feeding it cheap beasts while others strike. | Win within 120 seconds. |
+| 7 | Three giant clams swallow any beast inside their rings while Moʻo stream down the sides. | Long range for the clams, short range kept back for the Moʻo. | No beast swallowed. |
+| 8 | Matuku-tangotango kills a beast with every blow, once every three seconds. | Feeding it cheap beasts while others strike. | Win within 50 seconds. |
 | 9 | Ponaturi dive and come up somewhere else. | Holding attacks until they surface. | No beast lost to an ambush. |
 | 10 | Shark folk, then Nanaue leaping across the lanes. | Sudden lane changes. | Coin pile above three quarters. |
 | 11 | Coral towers that must be brought down, as in World 10. | Siege. | Every tower down within 150 seconds. |
@@ -105,7 +109,7 @@ flipping. The foe wiki gets a "Dojo 1" section where danger is shown as nunchuck
 | 17 | Tuna bursts up under the beasts. | Keeping on the move. | No beast lost to Tuna. |
 | 18 | A gauntlet of every trick so far, in waves. | All of it. | Win within 180 seconds. |
 | 19 | Elite shark folk and an enraged Nanaue. | Speed and stalling. | No comet beasts. |
-| 20 | Te Wheke-a-Muturangi in three phases. | Everything. | No Elyrion, giant or Starborn. |
+| 20 | Te Wheke-a-Muturangi in three phases. | Everything. | No giant or Starborn. |
 
 Levels 1 to 5 can be won with a deck from Worlds 3 to 5, levels 6 to 12 need a late classic or early
 mutant deck, and levels 13 to 20 sit between late World 8 and late World 11, as the brief asks.
@@ -137,8 +141,8 @@ levels 5, 10, 15 and 20, and each star pays again. A new **Dojos** achievements 
 - **Master of the Island Sea** is won by clearing all 20 levels, and it brings the Green Knight.
 - **Sharp Eyes** is won by beating level 3 with the coin pile untouched, and it brings the Sagittary.
 - **Between the Floods** is won by beating level 13 without losing a beast, and it brings the Cockatrice.
-- **The Old Ways in the Dojo** is won by clearing levels 16 to 20 with no comet beast, giant, Starborn
-  or Elyrion.
+- **The Old Ways in the Dojo** is won by clearing levels 16 to 20 with no comet beast, giant or
+  Starborn.
 - **Every Star in the Island Sea** is won by earning every star in Dojo 1, and it brings the Wild
   Huntsman, the one Cosmic beast.
 
@@ -164,11 +168,27 @@ levels 1 to 5; then the remaining enemies and levels 6 to 20; then the seven bea
 The 3D conversion of the existing comet beasts and giants waits until after that. The giants share one
 rig, so they are the cheaper half; the comet beasts are fifteen separate drawings.
 
-## Questions for Sam
+## Sam's answers (8 Dec)
 
-1. Does Dojo 1 go into 1.7, which would hold 1.7 back for a while, or into the next update (1.8),
-   letting 1.7 go out as it is now? I suggest 1.8.
-2. Are you happy with monsters rather than gods for the enemies, and is there anyone you want in or out?
-3. Should the seven new beasts fight in every world, or only in the Dojos and Worlds 7 onwards?
-4. Should Elyrion be allowed in the Dojo? On its own it would flatten most of these challenges, so I
-   suggest it is allowed, but the stars of the hardest levels ban it.
+Dojo 1 goes into **1.7**, which simply becomes a big update. The enemies are **monsters, not gods**, as
+described above. The seven new beasts fight **everywhere except Worlds 1 to 6**. **Elyrion may not fight
+in the Dojo at all**, so it is left out of the Dojo's choose-six list, and the star rules that mentioned
+it now only name giants and Starborn.
+
+## Phase 1, built (8 Dec)
+
+Levels 1 to 8 are playable on update-1.7, with nine enemies drawn on the shared 3D rig (rig3d.js): the
+Hotupuku, the Tipua and the walls they raise, the Maeroero and their boulders, the Moʻo, the Pouākai,
+the plated Ngārara, the Pahua-nui clam and Matuku-tangotango. The dojo's rules live in dojo.js and its
+drawings in dojo_art.js, and tools/dojo_art.html shows every enemy from eight sides. Each level was
+played in the simulator with the deck it is meant for (tools/battle_sim.mjs). Sam's first track,
+Dojo1Music.mp3, plays on every dojo level until there is a boss track as well.
+
+After Sam played it, level 7 was made harder and clearer. The clam's pull used to reach 440 and its snap
+barely hurt, so nothing about it mattered. Now the pull reaches exactly as far as the ring drawn on the
+ground, the snap swallows any beast that is not a giant, the Moʻo come in greater number and strength,
+and the star asks that no beast is swallowed. The level's old star (only beasts of range 3 or more) was
+free at that stage of the game, since nearly every beast there has a range of 5 to 9.
+
+Still to come: levels 9 to 20 and their enemies, the dojo achievements, the seven reward beasts, and
+Sam's boss track for the dojo.

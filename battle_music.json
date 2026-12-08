@@ -43,6 +43,12 @@
    "World11BattleHardBossLevelMusic.mp3"
   ]
  },
+ "dojo": {
+  "casual": [
+   "Dojo1Music.mp3"
+  ],
+  "boss": []
+ },
  "victory": [
   "PrimeSolarSystemVictoryMusic.mp3"
  ],

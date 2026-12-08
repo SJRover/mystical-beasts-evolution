@@ -68,6 +68,10 @@ const BATTLE = (() => {
   const toStageTop = (id, pool) => { const k = stageKey(id); return (k && pool.find((x) => stageKey(x) === k)) || id; };
   const STAGE_NAME = ['', 'Hatchling', 'Young', 'Adult', 'Ascended'];
   const cleared = (id) => !!B().best[id];
+  // 1.7 (Sam, 8 Dec): the Challenge Dojos (dojo.js) are kept as worlds, open from the start, but never
+  // counted as worlds: their wins and stars stay out of the totals and the star gates.
+  const dojoKey = (k) => typeof DOJO !== 'undefined' && !!DOJO && DOJO.isDojoId(k);
+  const notDojo = (keys) => keys.filter((k) => !dojoKey(k));
   /** Whether you have reached the Low Gravity solar system (its warp portal opens at Prime prestige 9). */
   const reachedLowGravity = () => state.currentSolarSystem === 'low_gravity' || ((state.primeSystem && state.primeSystem.prestigeLevel) || 0) >= 9 || (state.currentSolarSystem === 'prime' && state.prestigeLevel >= 9);
   /**
@@ -77,9 +81,9 @@ const BATTLE = (() => {
    */
   /** 1.7 (Sam, 3 Dec): World 10, the Celestial Shogunate, opens at 250 stars (there are 300 in Worlds 1 to 9). */
   const W10_STARS = 250;
-  const starCount = () => Object.keys(B().stars).length;
+  const starCount = () => notDojo(Object.keys(B().stars)).length;
   const worldOpen = (w) => {
-    if (w.id === 1) return true;
+    if (w.id === 1 || w.dojo) return true;
     if (w.id >= 10) return starCount() >= W10_STARS; // (World 11 too: Sam, 4 Dec)
     // 1.5 (Sam, 24 Nov): World 7 opens once Worlds 1 and 4 are won in full, early, so players see
     // the fights to come; World 8 once World 7 is won (1.5.2: the comet no longer needed).
@@ -110,7 +114,8 @@ const BATTLE = (() => {
     const achTotal = D.ACHIEVEMENTS.filter((a) => a.id !== 'all_ach').length;
     const achDone = D.ACHIEVEMENTS.filter((a) => a.id !== 'all_ach' && b.ach[a.id]).length;
     return {
-      clears: Object.keys(b.best).length, stars: Object.keys(b.stars).length, bosses: Object.keys(b.bosses).length,
+      clears: notDojo(Object.keys(b.best)).length, stars: notDojo(Object.keys(b.stars)).length, bosses: notDojo(Object.keys(b.bosses)).length,
+      dojoClears: Object.keys(b.best).filter(dojoKey).length, dojoStars: Object.keys(b.stars).filter(dojoKey).length,
       worlds, lgWorlds, seen: Object.keys(b.seen).length, flawless: b.flawless || 0, fastest: b.fastest || 0, underdog: !!b.underdog,
       kills, killsOf: b.kills, killsByRole, killsByWorld, lowTierWin: !!b.lowTierWin, achDone, achTotal, blitz: !!b.blitz, perkWon: b.perkWon || {},
       // 1.5: World 7 won, and how many of its ten bosses beaten (the twins count as one).
@@ -236,6 +241,7 @@ const BATTLE = (() => {
       xeno: { sky: ['#01121a', '#0e4a5a'], ground: ['#1a4a48', '#062024'] },
       shogunate: { sky: ['#0a0414', '#5a1424'], ground: ['#2a1a22', '#0c0608'] },
       asgard: { sky: ['#030a18', '#123a4a'], ground: ['#8a9aac', '#3a4a5a'] },
+      islands: { sky: ['#ff8a5a', '#ffd89a'], ground: ['#d8c080', '#9a8050'] },
     }[w.theme];
     const sky = g.createLinearGradient(0, 0, 0, 120);
     sky.addColorStop(0, LOOK.sky[0]); sky.addColorStop(1, LOOK.sky[1]);
@@ -316,6 +322,14 @@ const BATTLE = (() => {
       g.strokeStyle = '#8a5a10'; g.lineWidth = 0.8; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(150 + i * 5.4, 70 - i * 3.6); g.lineTo(206 - i * 5.4, 70 - i * 3.6); g.stroke(); }
       g.fillStyle = '#ffb43a'; g.fillRect(174, 78, 8, 10);
       for (let i = 0; i < 24; i++) { g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(r() * 240, r() * 170, 0.8 + r() * 1.4, 0, Math.PI * 2); g.fill(); }
+    } else if (w.theme === 'islands') {
+      // Challenge Dojo 1: a low sun over the sea, an island of black rock and palms on the horizon.
+      glowAt(176, 70, 90, 'rgba(255,220,140,0.7)'); disc(176, 74, 20, '#fff0c0');
+      const sea = g.createLinearGradient(0, 80, 0, 126); sea.addColorStop(0, '#2a7a9a'); sea.addColorStop(1, '#1a4a6a');
+      g.fillStyle = sea; g.fillRect(0, 84, 240, 44);
+      g.strokeStyle = 'rgba(255,230,170,0.55)'; g.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const y = 88 + i * 4; g.beginPath(); g.moveTo(160 - i * 3, y); g.lineTo(192 + i * 3, y); g.stroke(); }
+      g.fillStyle = '#1a2a2a'; g.beginPath(); g.moveTo(14, 86); g.quadraticCurveTo(40, 58, 70, 66); g.quadraticCurveTo(90, 70, 104, 86); g.closePath(); g.fill();
+      for (const [px, py, h] of [[46, 64, 22], [62, 66, 18]]) { g.strokeStyle = '#1a2a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + 3, py - h * 0.5, px + 1, py - h); g.stroke(); g.fillStyle = '#1a2a2a'; for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.7; g.beginPath(); g.ellipse(px + 1 + Math.cos(a) * 6, py - h + Math.sin(a) * 3 + 2, 7, 1.6, a, 0, Math.PI * 2); g.fill(); } }
     } else if (w.theme === 'mutants') {
       // A sick green glow, a cracked moon.
       glowAt(120, 50, 120, 'rgba(160,255,90,0.3)');
@@ -337,7 +351,14 @@ const BATTLE = (() => {
     const front = list.filter((e) => e.role !== 'boss').slice(0, 6);
     const pose = { t: 0.3, walk: 0.15, atk: -1, heavy: false, hurt: 0, dying: 0, seed: 1 };
     const put = (id, x, y, px) => { g.save(); g.translate(x, y); ENEMY_ART.draw(g, id, pose, px); g.restore(); };
-    if (w.theme === 'mutants') {
+    if (w.theme === 'islands') {
+      // Tide pools, then three of the Island Sea's: Pouākai behind, Hotupuku and a Tipua in front.
+      for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(90,200,230,0.4)'; g.beginPath(); g.ellipse(26 + i * 62, 152 + (i % 2) * 14, 18, 5, 0, 0, Math.PI * 2); g.fill(); }
+      const giant = (id, x, y, h, mut) => { const e = D.ENEMIES[id]; g.save(); g.translate(x, y); ENEMY_ART.draw(g, id, { ...pose, mut: mut || {} }, ((h / 80) * 60) / e.look.size); g.restore(); };
+      giant('pouakai', 128, 136, 90, { facing: Math.PI / 2 });
+      giant('hotupuku', 62, 180, 84, { facing: 0.2 });
+      giant('tipua', 196, 178, 44, { facing: Math.PI - 0.3 });
+    } else if (w.theme === 'mutants') {
       // Pools of glowing slime, then three of its giants: Pyraxis behind, Gorrak and Trisskar in front.
       for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(140,255,90,0.35)'; g.beginPath(); g.ellipse(26 + i * 62, 150 + (i % 2) * 14, 18, 5, 0, 0, Math.PI * 2); g.fill(); }
       const giant = (id, x, y, h, mut) => { const e = D.ENEMIES[id]; g.save(); g.translate(x, y); ENEMY_ART.draw(g, id, { ...pose, mut: mut || {} }, ((h / 80) * 60) / e.look.size); g.restore(); };
@@ -404,8 +425,8 @@ const BATTLE = (() => {
       return `<button class="bt-world bt-theme-${w.theme} ${open ? '' : 'locked'}" data-world="${w.id}">
         <div class="bt-world-art" style="background-image:url(${worldArt(w)})"></div>
         <div class="bt-world-body">
-          <div class="bt-world-name">World ${w.id}: ${w.name}</div>
-          <div class="bt-world-meta">${open ? `${done >= w.levels ? 'All won' : `Level ${Math.min(w.levels, done + 1)} of ${w.levels}`} · <span class="${w.system === 'low_gravity' ? 'bt-lgstar' : w.id === 11 ? 'bt-asgardstar' : w.id === 10 ? 'bt-shogunstar' : w.system === 'any' ? 'bt-bluestar' : 'bt-gold'}">★ ${stars}/${w.levels}</span>` : lockText(w)}</div>
+          <div class="bt-world-name">${w.dojo ? `${w.title}: ${w.name}` : `World ${w.id}: ${w.name}`}</div>
+          <div class="bt-world-meta">${open ? `${done >= w.levels ? 'All won' : `Level ${Math.min(w.levels, done + 1)} of ${w.levels}`} · <span class="${w.dojo ? 'bt-dojostar' : w.system === 'low_gravity' ? 'bt-lgstar' : w.id === 11 ? 'bt-asgardstar' : w.id === 10 ? 'bt-shogunstar' : w.system === 'any' ? 'bt-bluestar' : 'bt-gold'}">★ ${stars}/${w.levels}</span>` : lockText(w)}</div>
           <div class="bt-bar"><i style="width:${(done / w.levels) * 100}%"></i></div>
         </div>
         <div class="bt-world-go">${open ? '▶' : '🔒'}</div>
@@ -413,7 +434,8 @@ const BATTLE = (() => {
     };
     const primeWorlds = D.WORLDS.filter((w) => w.system === 'prime').map(worldCard).join('');
     const lgWorlds = D.WORLDS.filter((w) => w.system === 'low_gravity').map(worldCard).join('');
-    const mutantWorlds = D.WORLDS.filter((w) => w.system === 'any').map(worldCard).join('');
+    const mutantWorlds = D.WORLDS.filter((w) => w.system === 'any' && !w.dojo).map(worldCard).join('');
+    const dojos = D.WORLDS.filter((w) => w.dojo).map(worldCard).join('');
     const spins = b.freeSpins || 0;
     sec.innerHTML = `
       <div class="shop-section-title">Battle</div>
@@ -428,6 +450,7 @@ const BATTLE = (() => {
       <div class="bt-system">Low Gravity Solar System</div>
       ${lgWorlds}
       ${mutantWorlds ? `<div class="bt-system mutants">The Mutant Worlds</div>${mutantWorlds}` : ''}
+      ${dojos ? `<div class="bt-system dojo">Challenge Dojos <small>open from the start</small></div>${dojos}` : ''}
       <div class="bt-row">
         <button class="bt-btn" id="bt-open-legends">Folded Legends <small>${legendsOwned().length}/${D.LEGEND_LIST.length}</small></button>
         <button class="bt-btn" id="bt-open-ach">Achievements <small>${Object.keys(b.ach).length + Object.keys(b.mach || {}).length + Object.keys(b.cach || {}).length}/${D.ACHIEVEMENTS.length + MERGE_ACH.length + (typeof COMET !== 'undefined' ? extraAch().length : 0)}</small></button>
@@ -471,7 +494,8 @@ const BATTLE = (() => {
 
   // ------------------------------------------------------------------ a world's levels
   function openWorld(w) {
-    const sh = sheet(`World ${w.id}: ${w.name}`);
+    const sh = sheet(w.dojo ? `${w.title}: ${w.name}` : `World ${w.id}: ${w.name}`, w.dojo ? 'Every level a challenge of its own' : '');
+    if (w.dojo) sh.el.classList.add('dojo');
     if (w.system === 'low_gravity') sh.el.classList.add('lg');
     if (w.id >= 7) sh.el.classList.add('mutants');
     if (w.id === 10) sh.el.classList.add('shogunate');
@@ -502,7 +526,8 @@ const BATTLE = (() => {
           ${open ? '' : '<span class="bt-level-lock">🔒</span>'}
         </button>`;
       }
-      sh.body.innerHTML = `
+      sh.body.innerHTML = w.dojo ? `<div class="bt-dojo-head"><b>${stars}/${w.levels} stars · ${Array.from({ length: w.levels }, (_, i) => i + 1).filter((n) => cleared(`${w.id}-${n}`)).length}/${w.levels} won</b><span>Each level is its own challenge, with its own star. What a level pays grows with you: the further you are in the game, the more it gives.</span></div>
+        <div class="bt-levels">${tiles}</div>` : `
         <div class="bt-chest ${b.chests[w.id] ? 'done' : ''}"><svg class="bt-chest-icon" viewBox="0 0 48 42"><path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b8762a" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="18" width="40" height="20" rx="2" fill="#8a5420" stroke="#4a2a0a" stroke-width="2"/><rect x="4" y="16" width="40" height="5" fill="#ffd43b" stroke="#8a5a00" stroke-width="1.5"/><rect x="11" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="32" y="4.5" width="5" height="33" fill="#ffd43b" opacity="0.9"/><rect x="19" y="17" width="10" height="11" rx="2" fill="#ffe680" stroke="#8a5a00" stroke-width="1.5"/><circle cx="24" cy="21.5" r="1.8" fill="#3a2400"/><path d="M14 4 Q24 -3 34 4" fill="none" stroke="#fff6c8" stroke-width="1.5" opacity="0.6"/></svg><div><b>World chest</b><span>${w.chest.premium ? `Earn every star in this world for a premium crate. Opened on the comet, it hatches a comet beast of Tier ${w.chest.premium.cometMin} or higher.` : w.chest.comet ? `Earn every star in this world for ${BEAST_TEMPLATES[w.chest.comet].name}, a Tier ${BEAST_TEMPLATES[w.chest.comet].tier} ${RARITIES[BEAST_TEMPLATES[w.chest.comet].rarity].name} comet beast.` : `Earn every star in this world for a ${RARITIES[w.chest.rarity].name} or better, Tier ${w.chest.tier} or higher.`}</span></div><em>${chest}</em></div>
         <div class="bt-levels">${tiles}</div>`;
       fillStills(sh.body);
@@ -519,7 +544,8 @@ const BATTLE = (() => {
   // ------------------------------------------------------------------ a level: foes, rule, deck
   /** A rough strength, for the Best six button. */
   const powerOf = (id) => { const s = D.beastStats(id, prestigeOf(id)); return s.atk * s.hp * (1 + 0.12 * (s.spd + s.rng)); };
-  const allowedIn = (level, id) => !level || D.ruleAllows(level.rule, id, D.beastStats(id, prestigeOf(id)));
+  // (1.7, Sam 8 Dec: Elyrion stays out of the Challenge Dojos.)
+  const allowedIn = (level, id) => !level || (!(level.dojo && (D.T(id) || {}).unparalleled) && D.ruleAllows(level.rule, id, D.beastStats(id, prestigeOf(id))));
   const deckMax = (level) => (level && level.rule && level.rule.kind === 'three' ? 3 : 6);
   /** A level with a rule keeps its own six, so your usual six is not lost. */
   const limits = (level) => !!(level && level.rule && D.DECK_RULES.includes(level.rule.kind));
@@ -601,7 +627,8 @@ const BATTLE = (() => {
     const kindOf = (id) => { const k = D.attackKind(id, prestigeOf(id)); return k === 'single' ? 'melee' : k; };
     const known = !!b.played[level.id] || cleared(level.id);
     const kindWord = level.waves ? 'Wave battle' : 'Boss level';
-    const sh = sheet(level.boss ? `${n}. ${known || level.waves ? level.name : kindWord}` : `${w.name} ${n}`, level.boss ? (known || level.waves ? kindWord : 'Who is it? Play to find out') : D.PATTERNS[level.pattern].name);
+    const sh = level.dojo ? sheet(`${n}. ${level.name}`, `${w.title}${level.boss ? ' · Boss challenge' : ' · Challenge'}`) : sheet(level.boss ? `${n}. ${known || level.waves ? level.name : kindWord}` : `${w.name} ${n}`, level.boss ? (known || level.waves ? kindWord : 'Who is it? Play to find out') : D.PATTERNS[level.pattern].name);
+    if (level.dojo) sh.el.classList.add('dojo');
     if (sys === 'low_gravity') sh.el.classList.add('lg');
     if (w.id >= 7) sh.el.classList.add('mutants');
     if (w.id === 10) sh.el.classList.add('shogunate');
@@ -653,11 +680,11 @@ const BATTLE = (() => {
       const rule = level.rule ? `<div class="bt-rule"><span class="bt-rule-icon">${RULE_ICON[level.rule.kind]}</span><div><b>${D.RULES[level.rule.kind].name}</b><span>${D.RULES[level.rule.kind].short(level.rule.value)}</span></div></div>` : '';
       sh.body.innerHTML = `
         <div class="bt-card">
-          <div class="bt-card-row"><div><b>Enemies</b></div><div class="bt-goal"><span class="bt-gold">★</span> win in under ${fmt(level.starTime)}${best ? `<br><span class="bt-dim">best ${fmt(best)}${b.stars[level.id] ? ' ★' : ''}</span>` : ''}${evStar}</div></div>
+          <div class="bt-card-row"><div><b>Enemies</b></div><div class="bt-goal">${level.dojo ? `<span class="bt-dojostar">★</span> ${level.starText}` : `<span class="bt-gold">★</span> win in under ${fmt(level.starTime)}`}${best ? `<br><span class="bt-dim">best ${fmt(best)}${b.stars[level.id] ? ' ★' : ''}</span>` : ''}${evStar}</div></div>
           <div class="bt-foes">${foes}</div>
           ${w.id >= 7 ? mutantCard(level, played) : ''}
           <div class="bt-tags"><span class="bt-tag" data-tip="${pat.tip}">${pat.name} ⓘ</span>${theme ? `<span class="bt-tag" data-tip="${theme.tip}">${theme.name} ⓘ</span>` : ''}</div>
-          ${cleared(level.id) ? '' : `<div class="bt-dim bt-reward">First win: essence${level.boss ? ' and a premium crate' : ''}</div>`}
+          ${level.dojo ? `<div class="bt-dim bt-reward">${dojoRewardText(level)}</div>` : cleared(level.id) ? '' : `<div class="bt-dim bt-reward">First win: essence${level.boss ? ' and a premium crate' : ''}</div>`}
         </div>
         ${rule}
         <div class="bt-card">
@@ -685,7 +712,7 @@ const BATTLE = (() => {
       fillStills(sh.body);
       sh.body.querySelectorAll('.bt-foe').forEach((f) => f.addEventListener('click', () => { if (played && b.seen[f.dataset.id]) { click(); openFoe(f.dataset.id); } }));
       const toggle = (id) => {
-        if (!ok(id)) { showWarning('Not allowed here', ruleText(level.rule)); return; }
+        if (!ok(id)) { showWarning('Not allowed here', level.dojo && (D.T(id) || {}).unparalleled ? `${D.T(id).name} stays out of the Challenge Dojos: they are won by strategy, not by the strongest beast in the game.` : ruleText(level.rule)); return; }
         if (deck.includes(id)) deck = deck.filter((x) => x !== id);
         else if (deck.length < max) deck.push(id);
         else { showWarning(`${max === 6 ? 'Six' : 'Three'} at most`, 'Take a beast out first.'); return; }
@@ -796,11 +823,11 @@ const BATTLE = (() => {
     // Played once (won, lost or left), a level shows who is in it.
     B().played[level.id] = true;
     const rule = level.rule ? ` · ${D.RULES[level.rule.kind].name}` : '';
-    const screen = el(`<div id="battle-screen" class="${D.WORLDS[level.world - 1].system === 'low_gravity' ? 'lg' : level.world >= 7 ? `mutants${level.world >= 11 ? ' asgard' : level.world >= 10 ? ' shogunate' : level.world >= 9 ? ' xeno' : level.world >= 8 ? ' abyss' : ''}` : ''}">
+    const screen = el(`<div id="battle-screen" class="${D.WORLDS[level.world - 1].system === 'low_gravity' ? 'lg' : level.dojo ? 'mutants dojo' : level.world >= 7 ? `mutants${level.world >= 11 ? ' asgard' : level.world >= 10 ? ' shogunate' : level.world >= 9 ? ' xeno' : level.world >= 8 ? ' abyss' : ''}` : ''}">
       <canvas id="bt-canvas"></canvas>
       <div class="bt-hud">
         <button class="bt-hud-btn" id="bt-pause" aria-label="Pause">❚❚</button>
-        <div class="bt-hud-title"><b>${level.boss ? level.name : `${D.WORLDS[level.world - 1].name} ${level.n}`}${perk ? ` · ${perk.name}` : ''}${rule}</b><span id="bt-clock">0:00</span></div>
+        <div class="bt-hud-title"><b>${level.dojo ? `${level.n}. ${level.name}` : level.boss ? level.name : `${D.WORLDS[level.world - 1].name} ${level.n}`}${perk ? ` · ${perk.name}` : ''}${rule}</b><span id="bt-clock">0:00</span></div>
         <button class="bt-hud-btn" id="bt-view" aria-label="Zoom">⤢</button>
         <button class="bt-hud-btn" id="bt-speed">1×</button>
       </div>
@@ -1698,6 +1725,12 @@ const BATTLE = (() => {
     }
   }
   /** A World 7 level's card: how it is won, the hint, and each boss's weaknesses once met. */
+  /** What a Challenge Dojo level pays, in words (dojo.js rewards(): it grows with the player). */
+  function dojoRewardText(level) {
+    const b = B(), [f, st] = [DOJO.rewards(level, true, false)[0], DOJO.rewards(level, false, true)[0]];
+    const part = (r) => [`${r.income} minutes of your income`, r.crates ? `${r.crates} crate${r.crates > 1 ? 's' : ''}` : '', r.premium ? 'a premium crate' : '', r.shards && cometReached() ? `${r.shards} comet shards` : ''].filter(Boolean).join(', ');
+    return `${cleared(level.id) ? '' : `First win: ${part(f)}. `}${b.stars[level.id] ? 'Star earned.' : `Its star: ${part(st)}.`}`;
+  }
   function mutantCard(level, played) {
     const b = B();
     const rows = (level.bossIds || []).map((id) => {
@@ -1725,7 +1758,7 @@ const BATTLE = (() => {
       if (!(played && b.seen[id])) return '<div class="bt-mut-row"><b>???</b><span class="bt-dim">Play the level to learn about this warrior.</span></div>';
       return `<div class="bt-mut-row"><b>${e.name}</b><div class="bt-mut-chips">${SG.RHYTHM_WORD[id] ? `<span class="bt-mchip rhythm">⏱ ${SG.RHYTHM_WORD[id]}</span>` : ''}${tr ? `<span class="bt-mchip">${tr.icon} ${tr.name}</span>` : ''}</div>${tr ? `<span class="bt-dim">${tr.text}</span>` : ''}</div>`;
     }).join('') : '';
-    const rule = level.win === 'keep' ? (level.world === 11 ? 'A siege of Asgard. Bring down either stave hall to open Valhalla, then bring Valhalla down to win.' : 'A siege. Bring down either gate tower to unbar the keep, then bring down the keep to win.') + ' Each tower has a defender who strikes the beasts near it, and sends out its own warriors on its own clock. Guard your coins.' : level.win === 'all' ? `${level.waves} waves: defeat every enemy to win. The next wave comes once the field is clear, or when the one before has been out a while. Their camp has no coin pile, so guard yours.` : 'Beat the boss to win. Their camp has no coin pile, so guard yours.';
+    const rule = level.dojo ? (level.win === 'all' ? 'Defeat every enemy to win. Their camp has no coin pile, so guard yours.' : 'Beat the boss to win. Their camp has no coin pile, so guard yours.') : level.win === 'keep' ? (level.world === 11 ? 'A siege of Asgard. Bring down either stave hall to open Valhalla, then bring Valhalla down to win.' : 'A siege. Bring down either gate tower to unbar the keep, then bring down the keep to win.') + ' Each tower has a defender who strikes the beasts near it, and sends out its own warriors on its own clock. Guard your coins.' : level.win === 'all' ? `${level.waves} waves: defeat every enemy to win. The next wave comes once the field is clear, or when the one before has been out a while. Their camp has no coin pile, so guard yours.` : 'Beat the boss to win. Their camp has no coin pile, so guard yours.';
     return `<div class="bt-mutcard"><div class="bt-mut-rule">${rule}</div>${level.tip ? `<div class="bt-mut-tip">💡 ${level.tip}</div>` : ''}${rows}${waveRows}${siegeRows}</div>`;
   }
   /** One to five bleeding, dripping red stars: how dangerous a World 7 foe is, against World 7 only (Sam, 23 Nov). */
@@ -1753,7 +1786,10 @@ const BATTLE = (() => {
     if (d > 5) s += `<span class="bt-oni ${helm} demon ${d >= 6 ? 'full' : 'half'}">${pic}</span>`;
     return `<span class="bt-onis" title="${d > 5 ? `${d >= 6 ? 'Six' : 'Five and a half'} ${word}: as deadly as they come` : `${d} of 5`}">${s}</span>`;
   };
-  const dangerHtml = (id) => (D.ENEMIES[id].world >= 10 ? oniHtml(ONI_PAST_FIVE[id] || D.ENEMIES[id].look.oni || 3, D.ENEMIES[id].world === 11 ? HELM : ONI_MASK) : D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
+  /** 1.7 (Sam, 8 Dec): the Challenge Dojos' foes are rated in nunchucks, one to six. */
+  const NUNCHUCK = '<svg viewBox="0 0 32 34" aria-hidden="true"><path d="M9 4.5c2 3.6 5 4.8 7 4.6s5-1 7-4.6" fill="none" stroke="#c8ccd6" stroke-width="1.6" stroke-dasharray="1.6 1.2" stroke-linecap="round"/><rect x="5.6" y="2.2" width="5.4" height="26" rx="2.4" transform="rotate(-14 8.3 15.2)" fill="#b86a2a" stroke="#3a1a08" stroke-width="1.2"/><rect x="21" y="2.2" width="5.4" height="26" rx="2.4" transform="rotate(14 23.7 15.2)" fill="#b86a2a" stroke="#3a1a08" stroke-width="1.2"/><path d="M4.6 9.4l5.6-1.4M7.4 21.8l5.6-1.4M21.8 8l5.6 1.4M19 20.4l5.6 1.4" stroke="#1a1a1a" stroke-width="1.6"/><circle cx="8.6" cy="3.8" r="1.4" fill="#e8e8f0" stroke="#3a1a08" stroke-width=".7"/><circle cx="23.4" cy="3.8" r="1.4" fill="#e8e8f0" stroke="#3a1a08" stroke-width=".7"/></svg>';
+  const nunHtml = (d) => { let s = ''; for (let i = 1; i <= 6; i++) s += `<span class="bt-nun ${d >= i ? 'full' : d >= i - 0.5 ? 'half' : ''}">${NUNCHUCK}</span>`; return `<span class="bt-nuns" title="${d} of 6 nunchucks">${s}</span>`; };
+  const dangerHtml = (id) => (D.ENEMIES[id].look.nun ? nunHtml(D.ENEMIES[id].look.nun) : D.ENEMIES[id].world >= 10 ? oniHtml(ONI_PAST_FIVE[id] || D.ENEMIES[id].look.oni || 3, D.ENEMIES[id].world === 11 ? HELM : ONI_MASK) : D.ENEMIES[id].world >= 7 && typeof MUTANTS !== 'undefined' ? `<span class="bt-bloods">${bloodHtml(MUTANTS.bloodStars(id))}${demonHtml(MUTANTS.bloodStars(id))}</span>` : heartsHtml(D.difficulty(id)));
 
   function events(list) {
     for (const ev of list) {
@@ -1949,6 +1985,8 @@ const BATTLE = (() => {
       xeno: { top: '#0c2630', mid: '#10363a', low: '#164644', path: 'rgba(122,240,255,0.13)', blob: ['#14404a', '#1a3450', '#205058', '#163040'], edge: '#03101a' },
       shogunate: { top: '#160a16', mid: '#24121e', low: '#2e1a26', path: 'rgba(255,215,106,0.1)', blob: ['#2a1622', '#3a1a24', '#22141e', '#3a2230'], edge: '#060206' },
       asgard: { top: '#1c2a3a', mid: '#2a3a4c', low: '#3a4a5e', path: 'rgba(232,242,255,0.16)', blob: ['#3a4c60', '#4a5c70', '#2a3a4e', '#5a6a80'], edge: '#0a121c' },
+      // (1.7, Challenge Dojo 1: a shore, the sea at their end, warm sand at yours, black lava rock about.)
+      islands: { top: '#2a7480', mid: '#a89a6a', low: '#cdb680', path: 'rgba(255,248,225,0.22)', blob: ['#d8c48c', '#b09a64', '#6aa8a0', '#c2aa74'], edge: '#163a42' },
       eclipse: { top: '#0e0818', mid: '#1e1230', low: '#2e1c44', path: 'rgba(255,200,100,0.14)', blob: ['#2a1a40', '#3a2050', '#1a1030', '#4a2a5a'], edge: '#05030a' },
     }[theme];
     const grd = g.createLinearGradient(0, 0, 0, H);
@@ -2031,6 +2069,23 @@ const BATTLE = (() => {
         } else { // a crate of loot
           g.fillStyle = '#8a5a2a'; g.strokeStyle = '#3a2410'; g.lineWidth = 3; g.fillRect(x - 18 * s, y - 30 * s, 36 * s, 30 * s); g.strokeRect(x - 18 * s, y - 30 * s, 36 * s, 30 * s);
           g.fillStyle = '#ffd23a'; g.beginPath(); g.ellipse(x, y - 32 * s, 12 * s, 5 * s, 0, 0, Math.PI * 2); g.fill();
+        }
+      } else if (theme === 'islands') {
+        if (r() < 0.5) { // a leaning palm
+          const lean = (x < 500 ? 1 : -1) * (14 + r() * 16) * s, h = (90 + r() * 50) * s;
+          g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x + lean, y + 2 * s, 40 * s, 9 * s, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#3a2614'; g.lineWidth = 11 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.2, y - h * 0.6, x + lean, y - h); g.stroke();
+          g.strokeStyle = '#8a6a40'; g.lineWidth = 7 * s; g.stroke();
+          g.strokeStyle = 'rgba(58,38,20,0.6)'; g.lineWidth = 1.5 * s; for (let k = 1; k < 8; k++) { const t2 = k / 8, px = x + lean * t2 * t2, py = y - h * t2; g.beginPath(); g.moveTo(px - 4 * s, py); g.lineTo(px + 4 * s, py - 2 * s); g.stroke(); }
+          for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.55 + (r() - 0.5) * 0.2, L = (44 + r() * 14) * s, tx = x + lean, ty = y - h;
+            g.strokeStyle = '#1e4a24'; g.lineWidth = 4 * s; g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + Math.cos(a) * L * 0.6, ty + Math.sin(a) * L * 0.6 - 10 * s, tx + Math.cos(a) * L, ty + Math.sin(a) * L * 0.6 + 14 * s); g.stroke();
+            g.strokeStyle = '#3a8a3a'; g.lineWidth = 2.4 * s; g.stroke(); }
+          g.fillStyle = '#5a3a1a'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + lean + (k - 1) * 5 * s, y - h + 6 * s, 4 * s, 0, Math.PI * 2); g.fill(); }
+        } else { // black lava rock with a tide pool and a starfish
+          g.fillStyle = 'rgba(90,200,220,0.45)'; g.beginPath(); g.ellipse(x + 12 * s, y + 4 * s, 40 * s, 12 * s, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#2a2624'; g.strokeStyle = '#0e0c0c'; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2, rr = (22 + r() * 10) * s; g.lineTo(x + Math.cos(a) * rr, y - 14 * s + Math.sin(a) * rr * 0.7); } g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(x - 6 * s, y - 24 * s, 10 * s, 4 * s, -0.3, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#ff8a4a'; const sx2 = x + 24 * s, sy2 = y + 4 * s; g.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, rr = (k % 2 ? 2.5 : 7) * s; g.lineTo(sx2 + Math.cos(a) * rr, sy2 + Math.sin(a) * rr * 0.6); } g.closePath(); g.fill();
         }
       } else if (theme === 'eclipse') {
         if (r() < 0.5) { // a broken pillar
@@ -3184,7 +3239,7 @@ const BATTLE = (() => {
       t: t + u.uid * 0.37, walk: (run.walk.get(u.uid) || 0) % 1, walkRaw: run.walk.get(u.uid) || 0, atk: ph, heavy: heavyNow,
       hurt: u._hurt || 0, dying: u.state === 'dying' ? Math.min(1, u.dyingT / BE.DYING) : 0,
       capture: u.state === 'capture', seed: u.uid, ranged: shoots(u),
-      mut: u.mutant || u.hatchAt || u.xeno || u.w10 ? MUTANTS.pose(run.battle, u) : null,
+      mut: u.mutant || u.hatchAt || u.xeno || u.w10 || u.dojo ? MUTANTS.pose(run.battle, u) : null, mem: u._art || (u._art = {}),
     };
     ctx.save();
     ctx.translate(sx(u.x), sy(u.y));
@@ -3341,7 +3396,9 @@ const BATTLE = (() => {
     const under = time <= b.level.starTime;
     // The clock is battle time: at 2× it runs twice as fast, and says so.
     put(H.clock, 'v', `${fmt(time)}${run.speed > 1 ? ' <small>2×</small>' : ''}`, 'html');
-    put(H.star, 'v', `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`, 'html');
+    // (A Challenge Dojo level's star is a rule of its own, not a time: dojo.js.)
+    if (b.level.dojo) put(H.star, 'v', `<span class="bt-dojostar">★</span> <span class="bt-dim">${b.level.starText}</span>`, 'html');
+    else put(H.star, 'v', `<span class="${under ? 'bt-gold' : 'bt-dim'}">★ under ${fmt(b.level.starTime)}</span>`, 'html');
     put(H.count, 'v', `${b.yours.length}/${b.cap} on the field${b.cap > b.maxYours ? ' · home guard' : ''}`, 'text');
     const now = performance.now();
     H.tip.classList.toggle('on', now < run.tipUntil || now < run.toastUntil);
@@ -3397,7 +3454,8 @@ const BATTLE = (() => {
     const won = battle.result === 'won';
     const time = battle.endAt || battle.time;
     const first = won && !cleared(level.id);
-    const starNow = won && time <= level.starTime;
+    // (A Challenge Dojo level has a star of its own: dojo.js starMet.)
+    const starNow = won && (level.dojo ? DOJO.starMet(level, battle) : time <= level.starTime);
     const newStar = starNow && !b.stars[level.id];
     const rewards = [];
     const perksBefore = D.PERKS.filter((p) => p.unlock(totals())).map((p) => p.id);
@@ -3405,18 +3463,18 @@ const BATTLE = (() => {
       b.best[level.id] = Math.min(b.best[level.id] || Infinity, Math.round(time));
       if (starNow) b.stars[level.id] = true;
       if (starNow && typeof LIMITED !== 'undefined') LIMITED.noteStar(level.id);
-      if (level.world >= 7 && !battle.cards.some((c) => (BEAST_TEMPLATES[c.id] || {}).comet)) (b.noComet || (b.noComet = {}))[level.id] = true;
+      if (level.world >= 7 && !level.dojo && !battle.cards.some((c) => (BEAST_TEMPLATES[c.id] || {}).comet)) (b.noComet || (b.noComet = {}))[level.id] = true;
       // (1.7: for Worlds 10 and 11's achievements: won with no giant in the six, and with three.)
       const giantsIn = battle.cards.filter((c) => (BEAST_TEMPLATES[c.id] || {}).giant).length;
-      if (level.world >= 10 && !giantsIn) (b.noGiant || (b.noGiant = {}))[level.id] = true;
-      if (level.world >= 10 && giantsIn >= 3) (b.threeGiants || (b.threeGiants = {}))[level.world] = true;
+      if (level.world >= 10 && !level.dojo && !giantsIn) (b.noGiant || (b.noGiant = {}))[level.id] = true;
+      if (level.world >= 10 && !level.dojo && giantsIn >= 3) (b.threeGiants || (b.threeGiants = {}))[level.world] = true;
       if (level.boss) b.bosses[level.id] = true;
       const full = battle.piles.you >= battle.pileMax.you;
       if (full && level.n >= 5) b.flawless = (b.flawless || 0) + 1;
       if (full && level.world === 9) b.xenoFlawless = true;
       // (1.7, Sam 7 Dec: only from level 11 on, the second half; a new key, so a win kept on an early level does not count.)
-      if (full && level.world >= 10 && level.n >= 11) (b.flawlessLate || (b.flawlessLate = {}))[level.world] = true;
-      if (full && level.world >= 10 && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
+      if (full && level.world >= 10 && !level.dojo && level.n >= 11) (b.flawlessLate || (b.flawlessLate = {}))[level.world] = true;
+      if (full && level.world >= 10 && !level.dojo && level.n === (D.WORLDS[level.world - 1] || {}).levels) (b.flawlessLast || (b.flawlessLast = {}))[level.world] = true;
       if (!b.fastest || time < b.fastest) b.fastest = Math.round(time);
       if (level.n >= 10 && time < 40) b.blitz = true;
       // The perks' challenges (battle_data.js PERKS).
@@ -3429,13 +3487,17 @@ const BATTLE = (() => {
       if (level.n >= 10 && battle.deployed <= 12) pw.deep_pool = true;
       if (level.boss && battle.maxTierUsed <= 8) b.underdog = true;
       if (level.n >= 5 && battle.maxTierUsed <= 3) b.lowTierWin = true;
-      if (first) {
+      if (level.dojo) {
+        // (What it pays grows with you: minutes of your income, crates up to the tier your furthest world gives.)
+        const far = Math.max(1, ...D.WORLDS.filter((x) => !x.dojo && cleared(`${x.id}-1`)).map((x) => x.id));
+        for (const rw of DOJO.rewards(level, first, newStar)) grant({ ...rw, cap: D.BOSS_CRATE_CAP[far] || 15, shards: cometReached() ? rw.shards : 0 }, rewards, '', level);
+      } else if (first) {
         const cps = typeof calculateTotalCps === 'function' ? calculateTotalCps() : 0;
         const ess = Math.max(150 * level.n * level.world * level.world, cps * 60 * D.clearMinutes(level.world, level.n));
         grant({ essence: ess, premium: level.boss ? 1 : 0, cap: D.BOSS_CRATE_CAP[level.world], shards: level.world === 7 ? 20 + 5 * level.n : level.world === 8 ? 40 + 8 * level.n : level.world === 9 ? 70 + 12 * level.n : level.world === 10 ? 100 + 15 * level.n : level.world === 11 ? 130 + 18 * level.n : 0 }, rewards, '', level);
       }
-      if (newStar && level.world >= 7) grant({ shards: level.world >= 11 ? 260 : level.world >= 10 ? 220 : level.world >= 9 ? 160 : level.world === 8 ? 100 : 60 }, rewards, '', level);
-      if (newStar) {
+      if (newStar && level.world >= 7 && !level.dojo) grant({ shards: level.world >= 11 ? 260 : level.world >= 10 ? 220 : level.world >= 9 ? 160 : level.world === 8 ? 100 : 60 }, rewards, '', level);
+      if (newStar && !level.dojo) {
         const s = totals().stars;
         while (Math.floor(s / 5) > (b.starGifts || 0)) { b.starGifts = (b.starGifts || 0) + 1; grant({ spins: 1 }, rewards, '5 stars', level); }
         const w = D.WORLDS[level.world - 1];
@@ -3457,9 +3519,10 @@ const BATTLE = (() => {
     const next = level.n < w.levels ? level.n + 1 : null;
     const m = el(`<div class="bt-modal"><div class="bt-panel ${won ? 'won' : 'lost'}">
       <h2>${won ? 'Victory!' : r.retreated ? 'Retreated' : 'Defeat'}</h2>
-      ${first && level.n === w.levels && (level.world === 3 || level.world === 6 || level.world >= 7) ? `<div class="bt-finale">${level.world === 3 ? 'You have beaten every world of the Prime solar system!' : level.world === 6 ? 'You have beaten every world of the Low Gravity solar system!' : level.world === 11 ? 'You have brought down Odin and Valhalla itself. The Nine Realms bow to your beasts.' : level.world === 10 ? 'You have brought down the Shogun and his citadel. The Celestial Shogunate bows to your beasts.' : level.world === 9 ? 'You have beaten the Overmind and the Xeno Dominion. Nothing under any star is stronger than your beasts.' : level.world === 8 ? 'You have beaten the World-Eater and the Apex Mutants!' : 'You have beaten the Universal Mutants! Worlds 8 and 9 are open.'}</div>` : ''}
+      ${first && level.dojo && level.n === w.levels ? `<div class="bt-finale">You have won every challenge of ${w.title}, ${w.name}!</div>` : ''}
+      ${first && !level.dojo && level.n === w.levels && (level.world === 3 || level.world === 6 || level.world >= 7) ? `<div class="bt-finale">${level.world === 3 ? 'You have beaten every world of the Prime solar system!' : level.world === 6 ? 'You have beaten every world of the Low Gravity solar system!' : level.world === 11 ? 'You have brought down Odin and Valhalla itself. The Nine Realms bow to your beasts.' : level.world === 10 ? 'You have brought down the Shogun and his citadel. The Celestial Shogunate bows to your beasts.' : level.world === 9 ? 'You have beaten the Overmind and the Xeno Dominion. Nothing under any star is stronger than your beasts.' : level.world === 8 ? 'You have beaten the World-Eater and the Apex Mutants!' : 'You have beaten the Universal Mutants! Worlds 8 and 9 are open.'}</div>` : ''}
       <div class="bt-result-star ${starNow ? 'on' : ''}">★</div>
-      <div class="bt-dim">${won ? `Won in ${fmt(time)}` : battle.piles.you <= 0 ? 'They took your coin pile.' : 'You retreated.'} · star under ${fmt(level.starTime)}${starNow ? (newStar ? ': earned!' : '') : ''}</div>
+      <div class="bt-dim">${won ? `Won in ${fmt(time)}` : battle.piles.you <= 0 ? 'They took your coin pile.' : 'You retreated.'} · ${level.dojo ? `star: ${level.starText.replace(/\.$/, '').toLowerCase()}` : `star under ${fmt(level.starTime)}`}${starNow ? (newStar ? ': earned!' : '') : ''}</div>
       ${legends.map((id) => `<div class="bt-legend-new"><img data-legend="${id}" alt=""><div><small>New Folded Legend</small><b>${D.LEGENDS[id].name}, ${D.LEGENDS[id].title}</b><span>Tier ${D.LEGENDS[id].tier} ${RARITIES[D.LEGENDS[id].rarity].name}</span></div></div>`).join('')}
       ${rewards.length ? `<div class="bt-rewards"><div class="bt-rw-head">${won ? 'Level rewards' : 'Rewards'}</div>${rewards.map((x) => `<div>${x}</div>`).join('')}</div>` : ''}
       ${ach.length ? `<div class="bt-rewards ach">${ach.map((a) => `<div><b>🏆 ${a.name}</b>${a.notes.length ? `<span>${a.notes.join(' · ')}</span>` : ''}</div>`).join('')}</div>` : ''}
@@ -3825,7 +3888,7 @@ const BATTLE = (() => {
     let html = '';
     for (const w of D.WORLDS) {
       const list = D.ENEMY_LIST.filter((x) => x.world === w.id);
-      html += `<div class="bt-system">World ${w.id}: ${w.name} <small>${list.filter((e) => b.seen[e.id]).length}/${list.length}</small></div><div class="bt-wiki">`;
+      html += `<div class="bt-system">${w.dojo ? `${w.title}: ${w.name}` : `World ${w.id}: ${w.name}`} <small>${list.filter((e) => b.seen[e.id]).length}/${list.length}</small></div><div class="bt-wiki">`;
       for (const e of list) {
         const seen = !!b.seen[e.id];
         html += `<button class="bt-wiki-cell ${seen ? '' : 'unseen'} ${e.role === 'boss' || e.role === 'mutant' ? 'boss' : ''}" data-id="${e.id}">${stillImg(e.id, 160, !seen)}<span>${seen ? e.name : '???'}</span></button>`;

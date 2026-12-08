@@ -241,7 +241,7 @@ const BATTLE_SFX = (() => {
   async function manifest() {
     if (list) return list;
     try { list = await (await fetch('battle_music.json', { cache: 'no-store' })).json(); }
-    catch (e) { list = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], victory: [], defeat: [] }; }
+    catch (e) { list = { prime: { casual: [], boss: [] }, low_gravity: { casual: [], boss: [] }, mutants: [], dojo: { casual: [], boss: [] }, victory: [], defeat: [] }; }
     return list;
   }
   /**
@@ -261,7 +261,8 @@ const BATTLE_SFX = (() => {
     // (1.6: World 9's own tracks once there are any: "BattleWorld9..." or "Xeno" in the name.)
     if (world >= 9 && m.xeno && m.xeno.length) { pool = m.xeno; stretch = n - 1; }
     // (1.7: Worlds 10 and 11's own tracks once there are any, a boss level's boss track if it has one.)
-    const own = world === 10 ? m.shogunate : world === 11 ? m.asgard : null;
+    // (1.7, Challenge Dojo 1: Sam's own tracks once there are any, "dojo" or "island" in the name.)
+    const own = world === 10 ? m.shogunate : world === 11 ? m.asgard : world === 12 ? m.dojo : null;
     if (own && (own.casual.length || own.boss.length)) { pool = boss && own.boss.length ? own.boss : own.casual.length ? own.casual : own.boss; stretch = n - 1; }
     if (!pool || !pool.length) return;
     const file = pool[stretch % pool.length];
