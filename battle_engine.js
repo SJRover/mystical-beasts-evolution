@@ -347,6 +347,7 @@ const BattleEngine = (() => {
         // (Slowed, it winds up slower; a war drum's haste, faster.)
         c.k += dt * (u.slowUntil > now ? 0.6 : 1) * (u.hasteUntil > now ? 1.3 : 1);
         if (c.m.kind === 'pounce' && !c.struck) this.giantLeap(u, c);
+        if (c.m.fx && c.m.fx.pull && !c.struck) this.giantPull(u, c, dt);
         if (!c.struck && c.k >= c.wind) { c.struck = true; this.giantStrike(u, c); }
         if (c.k >= c.wind + c.rec) G.cast = null;
         u.state = 'fight';
@@ -361,6 +362,8 @@ const BattleEngine = (() => {
         if (!aim) continue;
         m.readyAt = now + m.every;
         G.cast = { m, k: 0, wind: m.wind, rec: 0.3 + m.wind * 0.3, target: aim.unit, x: aim.x, y: aim.y, dx: aim.x - u.x, dy: aim.y - u.y, struck: false, start: now };
+        // (1.7, Elyrion: every third aurora lash is a whirl, all the way round it.)
+        if (m.whirlEvery) { m.uses = (m.uses || 0) + 1; G.cast.n = m.uses; G.cast.whirl = m.uses % m.whirlEvery === 0; }
         if (aim.unit) u.target = aim.unit;
         u.state = 'fight';
         this.events.push({ type: 'giant', stage: 'wind', unit: u, move: m, x: aim.x, y: aim.y });
@@ -388,6 +391,21 @@ const BattleEngine = (() => {
       const q = Math.min(1, (c.k - c.wind * CROUCH) / (c.wind * (1 - CROUCH))), e = q * q * (3 - 2 * q);
       u.x = c.sx + (c.lx - c.sx) * e; u.y = c.sy + (c.ly - c.sy) * e;
       c.lift = Math.sin(Math.PI * q) * Math.min(150, 50 + c.span * 0.35);
+    }
+
+    /**
+     * 1.7, Elyrion's Transcendence: as it winds up, every enemy near it (not a boss, a mutant or anything
+     * that cannot be shaken) is drawn in towards it, up to its edge.
+     */
+    giantPull(u, c, dt) {
+      const R = c.m.r * 1.25;
+      for (const o of this.units) {
+        if (o.side === u.side || o.state === 'dying' || o.boss || o.mutant || o.burrowed || (o.passives && o.passives.unshakeable)) continue;
+        const dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy), room = d - u.r - o.r - 12;
+        if (d > R || room <= 0) continue;
+        const s = Math.min(room, c.m.fx.pull * dt);
+        o.x += (dx / d) * s; o.y += (dy / d) * s;
+      }
     }
 
     /** What a giant's move does to one enemy beyond its damage. */
@@ -456,7 +474,7 @@ const BattleEngine = (() => {
           for (const o of foes) if (Math.hypot(o.x - at.x, o.y - at.y) - o.r <= m.r) strike(o);
           break;
         }
-        case 'sweep': case 'cone': for (const o of foes) if (inArc(o, m.reach, m.arc)) strike(o); break;
+        case 'sweep': case 'cone': for (const o of foes) if (c.whirl ? inArc(o, m.reach * 1.2, Math.PI * 2) : inArc(o, m.reach, m.arc)) strike(o); break;
         case 'beam': {
           const L = u.r + m.reach;
           at = { x: u.x + dir.x * L, y: u.y + dir.y * L };
@@ -473,19 +491,25 @@ const BattleEngine = (() => {
           const list = foes.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) - u.r - o.r <= m.reach).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, m.n || 6);
           list.forEach((o, i) => {
             const dur = 0.45 + i * 0.09 + Math.hypot(o.x - u.x, o.y - u.y) / 2200;
-            this.shells.push({ x: o.x, y: o.y, at: now + dur, dmg, by: u, side: u.side, r: m.r, heavy, fx: m.fx, giant: 'volley' });
+            this.shells.push({ x: o.x, y: o.y, at: now + dur, dmg, by: u, side: u.side, r: m.r, heavy, fx: m.fx, giant: 'volley', after: m.ember ? { dt: 0.55, k: m.ember, r: m.r * 1.2, giant: 'ember' } : null });
             this.events.push({ type: 'giant', stage: 'shot', unit: u, move: m, x: o.x, y: o.y, dur, i });
             hit.push(o);
           });
           break;
         }
-        // A cross: four beams at once, at its target, behind it and to either side.
+        // A cross: four beams at once, at its target, behind it and to either side, turning through
+        // m.turn as they fire, so everything between where they start and where they stop is struck.
         case 'cross': {
-          const L = u.r + m.reach, dirs = [dir, { x: -dir.y, y: dir.x }, { x: -dir.x, y: -dir.y }, { x: dir.y, y: -dir.x }];
+          const L = u.r + m.reach, a0 = Math.atan2(dir.y, dir.x), turn = m.turn || 0, Q = Math.PI / 2;
           at = { x: u.x, y: u.y };
           for (const o of foes) {
-            const px = o.x - u.x, py = o.y - u.y;
-            if (dirs.some((d) => { const along = px * d.x + py * d.y; return along >= 0 && along <= L + o.r && Math.abs(px * d.y - py * d.x) <= (m.w || 40) + o.r; })) strike(o);
+            const px = o.x - u.x, py = o.y - u.y, d = Math.hypot(px, py), hw = (m.w || 40) + o.r;
+            if (d > L + o.r) continue;
+            if (d <= hw) { strike(o); continue; }
+            const b = Math.asin(Math.min(1, hw / d));
+            let rel = (Math.atan2(py, px) - a0) % Q;
+            if (rel < 0) rel += Q;
+            if (rel <= turn + b || rel >= Q - b) strike(o);
           }
           break;
         }
@@ -494,6 +518,18 @@ const BattleEngine = (() => {
           at = { x: u.x, y: u.y };
           for (const o of foes) if (Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) strike(o);
           for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * ((m.fx && m.fx.heal) || 0.2) * (o === u ? 0.5 : 1));
+          const sf = m.fx && m.fx.starfall;
+          if (sf) {
+            const near = foes.filter((o) => o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) <= m.r * 1.5);
+            for (let i = 0; i < sf.n; i++) {
+              let x, y;
+              if (near[i]) { x = near[i].x; y = near[i].y; } else { const a = this.rng() * Math.PI * 2, d = m.r * (0.3 + 0.7 * Math.sqrt(this.rng())); x = u.x + Math.cos(a) * d; y = u.y + Math.sin(a) * d * 0.8; }
+              x = Math.max(30, Math.min(ARENA.w - 30, x)); y = Math.max(PILES.foe.y - 40, Math.min(PILES.you.y + 40, y));
+              const dur = 0.5 + i * 0.13;
+              this.shells.push({ x, y, at: now + dur, dmg: dmg * sf.k, by: u, side: u.side, r: sf.r, heavy, fx: null, giant: 'starfall' });
+              this.events.push({ type: 'giant', stage: 'shot', unit: u, move: m, x, y, dur, i, star: true });
+            }
+          }
           break;
         }
         case 'heal': {
@@ -504,7 +540,7 @@ const BattleEngine = (() => {
       }
       // A war drum: the beasts round it fight faster for a while.
       if (m.fx && m.fx.haste) for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) <= (m.r || 220) + 60) o.hasteUntil = now + m.fx.haste;
-      this.events.push({ type: 'giant', stage: 'strike', unit: u, move: m, x: at.x, y: at.y, dir, targets: hit });
+      this.events.push({ type: 'giant', stage: 'strike', unit: u, move: m, x: at.x, y: at.y, dir, targets: hit, whirl: !!c.whirl, n: c.n || 0 });
     }
 
     spawnFoe(s) {
@@ -654,6 +690,8 @@ const BattleEngine = (() => {
         for (const sh of this.shells.filter((q) => q.at <= this.time)) {
           this.events.push({ type: 'boom', x: sh.x, y: sh.y, r: sh.r, giant: sh.giant || null });
           for (const o of this.units) if (o.side !== sh.side && o.state !== 'dying' && !o.burrowed && Math.hypot(o.x - sh.x, o.y - sh.y) - o.r <= sh.r) { this.hurt(o, sh.dmg, sh.by, sh.heavy); if (sh.fx && sh.by) this.giantFx(sh.by, o, sh.fx); }
+          // (1.7, Elyrion's comets: their embers burst again a moment later.)
+          if (sh.after) this.shells.push({ ...sh, at: this.time + sh.after.dt, dmg: sh.dmg * sh.after.k, r: sh.after.r || sh.r, giant: sh.after.giant, fx: null, after: null });
         }
         this.shells = this.shells.filter((q) => q.at > this.time);
       }

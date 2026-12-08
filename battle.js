@@ -1783,6 +1783,9 @@ const BATTLE = (() => {
         }
         case 'boom':
           // (1.7: one of Elyrion's red comets landing.)
+          // (Its embers bursting again, and the stars that fall after Transcendence.)
+          if (ev.giant === 'ember') { ring(ev.x, ev.y, ev.r * 1.1, '#ffb44a'); burst(ev.x, ev.y, '#ff6a2a', 12, 220, 'spark'); burst(ev.x, ev.y, '#ffe08a', 6, 160, 'star'); break; }
+          if (ev.giant === 'starfall') { ring(ev.x, ev.y, ev.r * 1.3, '#ffffff'); ring(ev.x, ev.y, ev.r * 0.8, '#8affd0'); burst(ev.x, ev.y, '#ffffff', 10, 240, 'star'); burst(ev.x, ev.y, '#c8a8ff', 8, 200, 'spark'); run.shake = Math.max(run.shake, 3); break; }
           if (ev.giant === 'volley') { ring(ev.x, ev.y, ev.r * 1.3, '#ff4a4a'); ring(ev.x, ev.y, ev.r * 0.7, '#ffd08a'); burst(ev.x, ev.y, '#ff3a3a', 14, 240, 'spark'); burst(ev.x, ev.y, '#ffe08a', 8, 200, 'star'); run.shake = Math.max(run.shake, 4); if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.play('explosion'); break; }
           burst(ev.x, ev.y, '#ffb43a', 22, 280, 'spark'); burst(ev.x, ev.y, '#4a3a30', 12, 160, 'smoke'); ring(ev.x, ev.y, ev.r * 1.4, '#ffd08a');
           run.shake = Math.max(run.shake, 5); if (typeof BATTLE_SFX !== 'undefined') BATTLE_SFX.play('explosion');
@@ -1894,6 +1897,7 @@ const BATTLE = (() => {
     for (const p of run.fx) {
       p.life -= dt;
       if (p.kind === 'ring' || p.kind === 'text' || p.kind === 'slash' || p.kind === 'claw' || p.kind === 'garc') { if (p.vy) p.y += p.vy * dt; continue; }
+      p.vx = p.vx || 0; p.vy = p.vy || 0;
       p.x += p.vx * dt; p.y += p.vy * dt;
       const drag = p.kind === 'smoke' || p.kind === 'wisp' ? 2.2 : 3.2;
       p.vx -= p.vx * drag * dt; p.vy -= p.vy * drag * dt;
@@ -2847,13 +2851,22 @@ const BATTLE = (() => {
       else if (m.kind === 'sweep' || m.kind === 'cone') { ctx.moveTo(X, Y); ctx.arc(X, Y, Math.max(1, (u.r + m.reach) * z * s), dir - m.arc / 2, dir + m.arc / 2); ctx.closePath(); }
       else if (m.kind === 'beam') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z, ca = Math.cos(dir), sa = Math.sin(dir); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); }
       // (1.7, Elyrion's aurora cross: four beams, ahead, behind and to either side.)
-      else if (m.kind === 'cross') { const L = (u.r + m.reach) * z * s, w = (m.w || 40) * z; for (let i = 0; i < 4; i++) { const a = dir + (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a); ctx.moveTo(X - sa * w, Y + ca * w); ctx.lineTo(X + ca * L - sa * w, Y + sa * L + ca * w); ctx.lineTo(X + ca * L + sa * w, Y + sa * L - ca * w); ctx.lineTo(X + sa * w, Y - ca * w); ctx.closePath(); } }
+      else if (m.kind === 'cross') { const L = Math.max(1, (u.r + m.reach) * z * s), b = Math.asin(Math.min(1, (m.w || 40) / (u.r + m.reach))); for (let i = 0; i < 4; i++) { const a = dir + (i * Math.PI) / 2; ctx.moveTo(X, Y); ctx.arc(X, Y, L, a - b, a + (m.turn || 0) + b); ctx.closePath(); } }
     };
     if (['melee', 'throw', 'barrage', 'gulp', 'volley'].includes(m.kind)) { ctx.restore(); return; }
     ctx.globalAlpha = 0.16 + 0.14 * k; ctx.fillStyle = m.kind === 'heal' ? '#9affb0' : col; path(1); ctx.fill();
     ctx.globalAlpha = 0.3 + 0.25 * k; path(k); ctx.fill();
     ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * (8 + k * 12)); ctx.strokeStyle = m.kind === 'heal' ? '#d8ffe0' : '#fff2c0'; ctx.lineWidth = Math.max(1.5, 3 * z);
     ctx.setLineDash([10 * z, 7 * z]); path(1); ctx.stroke(); ctx.setLineDash([]);
+    // (1.7, Transcendence: streaks of starlight spiralling in towards it as it draws its enemies in.)
+    if (m.kind === 'nova' && m.fx && m.fx.pull) {
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 18; i++) {
+        const q = (t * 0.9 + i / 18) % 1, a0 = i * 2.4 + q * 2.2, R0 = m.r * 1.2 * z * (1 - q), R1 = R0 * 0.72 + 4 * z;
+        ctx.globalAlpha = Math.sin(q * Math.PI) * (0.5 + 0.4 * k); ctx.strokeStyle = ['#8affd0', '#7ad8ff', '#c8a8ff', '#ff6a6a', '#ffe08a'][i % 5]; ctx.lineWidth = Math.max(1.5, 4 * z * (1 - q * 0.5));
+        ctx.beginPath(); ctx.moveTo(X + Math.cos(a0) * R0, Y + Math.sin(a0) * R0 * 0.5); ctx.quadraticCurveTo(X + Math.cos(a0 + 0.3) * (R0 + R1) * 0.5, Y + Math.sin(a0 + 0.3) * (R0 + R1) * 0.25, X + Math.cos(a0 + 0.55) * R1, Y + Math.sin(a0 + 0.55) * R1 * 0.5); ctx.stroke();
+      }
+    }
     ctx.restore();
   }
   /** A giant, drawn every frame (giants_art.js): walking, winding a move up and striking, aimed at its target. */
@@ -2862,13 +2875,14 @@ const BATTLE = (() => {
     const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
     const c = u.giant && u.giant.cast;
     // (moving: on its way, not fighting; the Dusk Courser gallops then.)
-    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk' };
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk', mem: u._art || (u._art = {}) };
     // (A pounce: how high it is in the air; its body rises, its shadow stays on the ground.)
     const lift = c && c.m.kind === 'pounce' && !c.struck ? c.lift || 0 : 0;
     if (lift) pose.lift = lift * z;
     if (c) {
       const wind = c.k < c.wind;
       pose.move = c.m.key; pose.ph = wind ? 'wind' : 'rec'; pose.k = wind ? c.k / c.wind : Math.min(1, (c.k - c.wind) / c.rec);
+      pose.whirl = !!c.whirl; pose.n = c.n || 0;
       pose.aim = { x: (c.x - u.x) * z, y: (c.y - u.y) * z };
       if (wind && c.m.key !== 'light') giantWarn(ctx, u, c, z, t);
     } else if (u.target && u.target.state !== 'dying') pose.aim = { x: (u.target.x - u.x) * z, y: (u.target.y - u.y) * z };
@@ -2894,12 +2908,17 @@ const BATTLE = (() => {
     ctx.restore();
   }
   /** 1.7 (Sam, 8 Dec): Elyrion's attacks on the screen (unparalleled.js), aurora, red comets and light. */
+  const elyEase = (k) => k * k * (3 - 2 * k);
   function elyLash(u, m, ev) {
-    run.fx.push({ kind: 'ely_lash', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.5, max: 0.5, vx: 0, vy: 0 });
+    // (Its lashes come from one side then the other; every third is a whirl, all the way round.)
+    if (ev.whirl) {
+      run.fx.push({ kind: 'ely_lash', x: u.x, y: u.y, r: (u.r + m.reach) * 1.2, a: Math.atan2(ev.dir.y, ev.dir.x), spread: Math.PI, life: 0.6, max: 0.6, vx: 0, vy: 0, whirl: true });
+      ring(u.x, u.y, (u.r + m.reach) * 1.2, '#8affd0'); burst(u.x, u.y - u.r * 0.6, '#b8fff0', 10, 260, 'star');
+    } else run.fx.push({ kind: 'ely_lash', x: u.x, y: u.y, r: u.r + m.reach, a: Math.atan2(ev.dir.y, ev.dir.x), spread: m.arc / 2, life: 0.5, max: 0.5, vx: 0, vy: 0, rev: (ev.n || 0) % 2 === 1 });
     for (const o of ev.targets || []) burst(o.x, o.y - o.r * 0.6, '#8affd0', 3, 120, 'star');
   }
   function elyCross(u, m, ev) {
-    run.fx.push({ kind: 'ely_cross', x: u.x, y: u.y, a: Math.atan2(ev.dir.y, ev.dir.x), len: u.r + m.reach, w: m.w || 60, life: 0.75, max: 0.75, vx: 0, vy: 0 });
+    run.fx.push({ kind: 'ely_cross', x: u.x, y: u.y, a: Math.atan2(ev.dir.y, ev.dir.x), turn: m.turn || 0, len: u.r + m.reach, w: m.w || 60, life: 0.8, max: 0.8, vx: 0, vy: 0 });
     ring(u.x, u.y, u.r * 1.6, '#eafff6'); burst(u.x, u.y - u.r, '#8affd0', 16, 260, 'star');
     for (const o of ev.targets || []) burst(o.x, o.y - o.r * 0.6, '#5ad8ff', 6, 160, 'spark');
   }
@@ -2920,6 +2939,12 @@ const BATTLE = (() => {
         if (ev.to) {
           const o = ev.to, d = Math.hypot(o.x - from.x, o.y - from.y);
           run.shots.push({ x: from.x, y: from.y, tx: o.x, ty: o.y - o.r * 0.7, t: 0, dur: ev.dur, arc: (L.arc != null ? L.arc : 0.15) * d, wobble: 0, style: L.style || 'rock', col: L.col || col, heavy: m.key !== 'light', side: 'you', seed: Math.random() * 6, size: L.size || 1.6 });
+        } else if (ev.star) {
+          // (1.7, after Transcendence: a star falling out of the sky onto each mark.)
+          const col = ['#ffe08a', '#8affd0', '#7ad8ff', '#c8a8ff', '#ff6a6a'][(ev.i || 0) % 5];
+          run.fx.push({ kind: 'ely_star', x: ev.x - 260 + (ev.i % 2) * 520, y: ev.y - 1000, tx: ev.x, ty: ev.y, life: ev.dur, max: ev.dur, vx: 0, vy: 0, col });
+          run.fx.push({ kind: 'marker', x: ev.x, y: ev.y, r: m.fx.starfall.r, life: ev.dur, max: ev.dur, vx: 0, vy: 0, col, col2: '#ffffff' });
+          break;
         } else if (m.kind === 'volley') {
           // (1.7, Elyrion's comet crown: a red comet from its crown arcing down onto each mark.)
           run.fx.push({ kind: 'ely_comet', x: u.x, y: u.y - u.r * 2.3, tx: ev.x, ty: ev.y, life: ev.dur, max: ev.dur, vx: 0, vy: 0, col: ['#ff3a3a', '#ff6a2a', '#ff2a6a'][(ev.i || 0) % 3] });
@@ -3202,15 +3227,17 @@ const BATTLE = (() => {
         ctx.globalAlpha = 1;
       } else if (p.kind === 'ely_lash') {
         // (1.7, Elyrion's aurora lash: three bands of aurora swept round it, ahead and out to both sides.)
-        const X = sx(p.x), Y = sy(p.y), k = 1 - a, sweep = Math.min(1, k / 0.4);
-        const a0 = p.a - p.spread, a1 = a0 + p.spread * 2 * sweep;
+        const X = sx(p.x), Y = sy(p.y), k = 1 - a, sweep = Math.min(1, k / (p.whirl ? 0.6 : 0.4));
+        let a0 = p.a - p.spread, a1 = a0 + p.spread * 2 * sweep;
+        if (p.rev) { a1 = p.a + p.spread; a0 = a1 - p.spread * 2 * sweep; }
+        if (p.whirl) { const turn = elyEase(Math.min(1, k / 0.6)) * Math.PI * 2; a0 = p.a + turn - Math.PI * 1.2 * Math.min(1, k / 0.25); a1 = p.a + turn; }
         ctx.lineCap = 'round';
         [['#6affb0', 0.62], ['#3ad8ff', 0.8], ['#9a7aff', 0.97]].forEach(([c, f], i) => {
           const R = p.r * z * f * (0.92 + 0.08 * k);
           ctx.globalAlpha = a * 0.5; ctx.strokeStyle = c; ctx.lineWidth = Math.max(3, (18 - i * 4) * z);
           ctx.beginPath(); ctx.arc(X, Y, R, a0, a1); ctx.stroke();
           ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#f4fffc'; ctx.lineWidth = Math.max(1, 3 * z); ctx.stroke();
-          const hx = X + Math.cos(a1) * R, hy = Y + Math.sin(a1) * R;
+          const hx = X + Math.cos(p.rev ? a0 : a1) * R, hy = Y + Math.sin(p.rev ? a0 : a1) * R;
           ctx.globalAlpha = a * 0.8; ctx.drawImage(ENEMY_ART.glowSprite(c), hx - 26 * z, hy - 26 * z, 52 * z, 52 * z);
         });
         ctx.globalAlpha = 1;
@@ -3222,17 +3249,27 @@ const BATTLE = (() => {
         const c = pos(k);
         ctx.globalAlpha = 0.85; ctx.drawImage(ENEMY_ART.glowSprite(p.col), sx(c.x) - 34 * z, sy(c.y) - 34 * z, 68 * z, 68 * z);
         ctx.globalAlpha = 1; ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), Math.max(1.5, 6 * z), 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'ely_star') {
+        // (A star falling out of the sky after Transcendence, its tail streaming behind it.)
+        const k = elyEase(1 - a), x = p.x + (p.tx - p.x) * k, y = p.y + (p.ty - p.y) * k, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy) || 1;
+        const tl = 260 * z, X = sx(x), Y = sy(y), tx = X - (dx / d) * tl, ty = Y - (dy / d) * tl;
+        const gr = ctx.createLinearGradient(X, Y, tx, ty); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, p.col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.lineCap = 'round'; ctx.globalAlpha = 0.9; ctx.strokeStyle = gr; ctx.lineWidth = Math.max(2, 9 * z); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.globalAlpha = 0.9; ctx.drawImage(ENEMY_ART.glowSprite(p.col), X - 40 * z, Y - 40 * z, 80 * z, 80 * z);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, 7 * z), 0, Math.PI * 2); ctx.fill();
       } else if (p.kind === 'ely_cross') {
         // (Its aurora cross: four beams at once, white at the heart and aurora along their length.)
         const X = sx(p.x), Y = sy(p.y), k = 1 - a, L = p.len * z * Math.min(1, k / 0.15), W = p.w * z * (0.6 + 0.4 * a);
-        const cols = ['#6affb0', '#3ad8ff', '#9a7aff', '#6affd8'];
+        const cols = ['#ff5a6a', '#ffd84a', '#6affb0', '#9a7aff'], turn = (p.turn || 0) * elyEase(Math.min(1, k / 0.65));
         ctx.lineCap = 'round';
+        // (A fading fan of colour where each beam has already swept.)
+        if (p.turn) for (let i = 0; i < 4; i++) { const an = p.a + (i * Math.PI) / 2; ctx.globalAlpha = a * 0.22; ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, L, an, an + turn); ctx.closePath(); ctx.fill(); }
         for (let i = 0; i < 4; i++) {
-          const an = p.a + (i * Math.PI) / 2, ca = Math.cos(an), sa = Math.sin(an), ex = X + ca * L, ey = Y + sa * L;
+          const an = p.a + (i * Math.PI) / 2 + turn, ca = Math.cos(an), sa = Math.sin(an), ex = X + ca * L, ey = Y + sa * L;
           const gr = ctx.createLinearGradient(X, Y, ex, ey); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, cols[i]); gr.addColorStop(1, 'rgba(120,110,255,0.15)');
           ctx.globalAlpha = a * 0.55; ctx.strokeStyle = gr; ctx.lineWidth = W * 2; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(ex, ey); ctx.stroke();
           ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, W * 0.35); ctx.stroke();
-          for (let j = 0; j < 4; j++) { const q = (j / 4 + k * 1.5) % 1, px = X + ca * L * q, py = Y + sa * L * q; ctx.globalAlpha = a * 0.7; ctx.strokeStyle = cols[(i + j) % 4]; ctx.lineWidth = Math.max(1.5, 3 * z); ctx.beginPath(); ctx.moveTo(px - sa * W * 1.1, py + ca * W * 1.1); ctx.lineTo(px + sa * W * 1.1, py - ca * W * 1.1); ctx.stroke(); }
+          for (let j = 0; j < 4; j++) { const q = (j / 4 + k * 1.5) % 1, px = X + ca * L * q, py = Y + sa * L * q; ctx.globalAlpha = a * 0.7; ctx.strokeStyle = j % 2 ? '#ffffff' : cols[i]; ctx.lineWidth = Math.max(1.5, 3 * z); ctx.beginPath(); ctx.moveTo(px - sa * W * 1.1, py + ca * W * 1.1); ctx.lineTo(px + sa * W * 1.1, py - ca * W * 1.1); ctx.stroke(); }
         }
         ctx.globalAlpha = a; ctx.drawImage(ENEMY_ART.glowSprite('#eafff6'), X - 130 * z, Y - 130 * z, 260 * z, 260 * z);
         ctx.globalAlpha = 1;

@@ -437,6 +437,8 @@ const GIANTS = (() => {
     // (1.7, the titans: what it shrugs off and what it is made to hunt.)
     if (d.resist) out.push(`<b>Resists</b> (always): ${d.resist.word} do ${Math.round((1 - d.resist.k) * 100)}% less to it.`);
     if (d.bane) out.push(`<b>Hunter</b> (always): it does ${Math.round((d.bane.k - 1) * 100)}% more to ${d.bane.word}.`);
+    // (1.7, Elyrion: what its four attacks do beyond their damage.)
+    if (d.notes) out.push(d.notes);
     return out.join(' ');
   }
   /** How many giants you have found (a species at any tier, and each titan), of how many. */

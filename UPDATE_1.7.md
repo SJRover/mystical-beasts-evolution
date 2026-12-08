@@ -390,3 +390,31 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   and World11BattleHardBossLevelMusic; build.js already files them under World 11. Every level of
   Worlds 10 and 11 counts as a boss level, so World 10 had only ever played its boss track: now a level
   with a named boss plays the boss track and the rest the casual tracks in turn, in both worlds.
+- **8 Dec, the Unparalleled Beast.** Sam asked for a new beast in a Beastopedia section of its own at the
+  very bottom, headed "Unparalleled Beast", of a new rarity, Transcendent (shiny blue and green with
+  red comets and stars always shooting across it), the rarest in the game, with the most detail of any
+  beast, four area attacks from every second to every twenty reaching to the sides as well as ahead, fast
+  and giant-sized, the best stats by far, usable in any world, and won by the hardest achievement for
+  collecting every other beast including all four stages of every comet and giant. It is **Elyrion,
+  the Unbound** (unparalleled.js): a griffin of the night sky with an eagle's head, three eyes and a
+  crown of red comets, a prism heart, four aurora wings and a comet's tail. 300 health, 95 attack, speed
+  24, all far above any other beast. The achievement is **Beyond Every Page** (battle.js COLLECT_ACH,
+  its own aurora colour): both solar systems, the relics, the Starborn, every Folded Legend, every
+  titan, and every stage of every comet and giant species; the limited beasts are left out, as their
+  events cannot be won again. The sandbox (play-1.6.html) has it.
+- **8 Dec, Elyrion turns in three dimensions.** Sam: "i dont like how it jsut fplis between facing one
+  way right to left like its 2d, give it like more motion and turninging aniamtions and so from other
+  angles, and more aintrestjing attacks". Every part now has a place in 3D round its body and is drawn
+  from the angle it is seen at, far parts first, so it turns round through facing you instead of
+  flipping: its legs and wings swing round with real perspective, its head (a skull, beak, eyes and
+  brows built in 3D) turns ahead of its body, it rests in a three-quarter view, looks about while it
+  stands and now and then stretches its wings. Its attacks: every third **Aurora lash** is a whirl that
+  spins it right round and strikes everything near it (the others alternate sides); each **Comet crown**
+  comet bursts again from its embers; the **Prism wheel** (was the Aurora cross) has it rear up facing
+  you and fire four beams in a prism's colours that turn an eighth of the way round, striking everything
+  they sweep; **Transcendence** has it rise facing you with its wings gathered, drawing enemies in, then
+  burst with its wings flung wide, and eight stars fall onto whatever is left. Alone it wins the last
+  levels of Worlds 10 and 11 in about 20 seconds in the simulator.
+- **8 Dec, landing markers.** Effects with no speed of their own (the red landing rings under enemy
+  mortar shells since 1.6, and under giants' lobs and meteors) were drifting to NaN and never showed;
+  they now stay put (battle.js tickFx).

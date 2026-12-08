@@ -1241,7 +1241,7 @@ const GIANT_ART = (() => {
     const st = clamp(stage | 0, 1, 4);
     const s = (size / 100) * STAGE_K[st - 1] * (S.scale || 1);
     ctx.save(); ctx.scale(s, s);
-    const A = { t: pose.t || 0, walk: pose.walk || 0, move: pose.move || null, ph: pose.ph || null, k: pose.k || 0, aim: pose.aim ? P(pose.aim.x / s, pose.aim.y / s) : null, moving: !!pose.moving, lift: (pose.lift || 0) / s, ghost: !!pose.ghost };
+    const A = { t: pose.t || 0, walk: pose.walk || 0, move: pose.move || null, ph: pose.ph || null, k: pose.k || 0, aim: pose.aim ? P(pose.aim.x / s, pose.aim.y / s) : null, moving: !!pose.moving, lift: (pose.lift || 0) / s, ghost: !!pose.ghost, mem: pose.mem || null, whirl: !!pose.whirl, n: pose.n || 0 };
     S.t = A.t;
     // (1.7: a one-of-a-kind giant, Elyrion, draws itself: unparalleled.js.)
     if (S.draw) S.draw(ctx, A, st); else body(ctx, S, rig(S, A, st), A);
