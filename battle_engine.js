@@ -314,11 +314,7 @@ const BattleEngine = (() => {
           return near ? { unit: near, x: u.x, y: u.y } : null;
         }
         // (A pounce goes for the nearest that is not already at its claws, if there is one.)
-        case 'pounce': {
-          // (1.7, the Challenge Dojo's Black Shuck, tales.js: over the front line onto the one furthest back.)
-          if (m.back) { const o = inReach.sort((a, b) => (u.side === 'you' ? a.y - b.y : b.y - a.y))[0]; return o ? at(o) : null; }
-          const o = inReach.filter((q) => edge(q) > 60).sort(byNear)[0] || inReach.sort(byNear)[0]; return o ? at(o) : null;
-        }
+        case 'pounce': { const o = inReach.filter((q) => edge(q) > 60).sort(byNear)[0] || inReach.sort(byNear)[0]; return o ? at(o) : null; }
         case 'gulp': {
           // (Something small enough to swallow, if one is in reach; else the nearest, to bite.)
           const lim = m.pts * 3 * 2.5;
@@ -417,8 +413,6 @@ const BattleEngine = (() => {
       if (!fx || !o || o.state === 'dying') return;
       const now = this.time;
       if (fx.stun) { o.stunUntil = Math.max(o.stunUntil, now + fx.stun); o.frozen = false; }
-      // (1.7, the Cockatrice's gaze, tales.js: turned to stone, which holds it as a stun does.)
-      if (fx.stone) { o.stoneUntil = Math.max(o.stoneUntil || 0, now + fx.stone); o.stunUntil = Math.max(o.stunUntil, now + fx.stone); o.frozen = false; }
       if (fx.slow) o.slowUntil = Math.max(o.slowUntil, now + fx.slow);
       if (fx.burn) { o.burnUntil = now + fx.burn; o.burnDps = Math.max(o.burnDps || 0, u.light * 0.5); }
       if (fx.taunt && !o.mutant) { o.tauntBy = u; o.tauntUntil = now + fx.taunt; }
@@ -443,8 +437,6 @@ const BattleEngine = (() => {
       const dir = (() => { const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; })();
       const inArc = (o, reach, arc) => { const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1; return d - u.r - o.r <= reach && (dx * dir.x + dy * dir.y) / d >= Math.cos(arc / 2); };
       let at = { x: c.x, y: c.y };
-      // (1.7, the Woodwose's club, tales.js: its blows go through armour, hurt() below.)
-      this.piercing = m.pierce ? u : null;
       switch (m.kind) {
         case 'melee': if (live(c.target) && Math.hypot(c.target.x - u.x, c.target.y - u.y) - u.r - c.target.r <= m.reach + 30) strike(c.target); break;
         case 'gulp': {
@@ -545,42 +537,10 @@ const BattleEngine = (() => {
           for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) - o.r <= m.r) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * (m.fx.heal || 0.15) * (o === u ? 0.5 : 1)); hit.push(o); }
           break;
         }
-        // 1.7, the Wild Huntsman (tales.js): his hounds, each sent after one of the fastest enemies.
-        case 'hunt': {
-          at = { x: u.x, y: u.y };
-          const prey = foes.filter(live).sort((a, b) => (b.baseSpeed || 0) - (a.baseSpeed || 0));
-          // (No more than two packs out at once.)
-          const out = this.units.filter((o) => o.summonedBy === u.uid && o.state !== 'dying').length;
-          for (let i = 0; i < Math.min(m.n || 3, (m.n || 3) * 2 - out); i++) {
-            const h = this.summon(u, m.summon, { hpK: m.hpK || 0.15, life: m.life || 12, x: u.x + (i - ((m.n || 3) - 1) / 2) * u.r * 0.9, y: u.y - u.r * 0.4 });
-            if (h) { h.prey = prey[i % Math.max(1, prey.length)] || null; hit.push(h); }
-          }
-          break;
-        }
       }
-      this.piercing = null;
       // A war drum: the beasts round it fight faster for a while.
       if (m.fx && m.fx.haste) for (const o of this.units) if (o.side === u.side && o.state !== 'dying' && Math.hypot(o.x - u.x, o.y - u.y) <= (m.r || 220) + 60) o.hasteUntil = now + m.fx.haste;
       this.events.push({ type: 'giant', stage: 'strike', unit: u, move: m, x: at.x, y: at.y, dir, targets: hit, whirl: !!c.whirl, n: c.n || 0 });
-    }
-
-    /**
-     * 1.7: a beast called up by another (the Wild Huntsman's hounds, tales.js): a giant of its own kind
-     * with a share of its caller's health, gone again after `life` seconds. It has no card, and losing
-     * it does not count as losing a beast.
-     */
-    summon(by, id, o) {
-      if (typeof GIANTS === 'undefined' || !GIANTS.dataOf(id)) return null;
-      const r = GIANTS.radiusOf(id);
-      const h = unitFrom(by.side, id, GIANTS.stats(id, 0), r, {});
-      this.makeGiant(h, id, 0);
-      h.maxHp = h.hp = Math.max(1, by.maxHp * o.hpK);
-      h.summoned = true; h.summonedBy = by.uid; h.expireAt = this.time + o.life; h.prey = null;
-      h.x = Math.max(r + 4, Math.min(ARENA.w - r - 4, o.x));
-      h.y = Math.max(PILES.foe.y, Math.min(PILES.you.y, o.y));
-      this.units.push(h);
-      this.events.push({ type: 'deploy', unit: h, summon: true });
-      return h;
     }
 
     spawnFoe(s) {
@@ -723,8 +683,6 @@ const BattleEngine = (() => {
       for (const u of this.units) {
         u.age += dt;
         if (u.state === 'dying') { u.dyingT += dt; continue; }
-        // (1.7: a called-up beast fades away when its time is up.)
-        if (u.expireAt && this.time >= u.expireAt) { u.state = 'dying'; u.dyingT = 0; u.hp = 0; u.target = null; continue; }
         this.think(u, dt);
       }
       this.units = this.units.filter((u) => u.state !== 'dying' || u.dyingT < DYING);
@@ -948,11 +906,6 @@ const BattleEngine = (() => {
       u.swing = Math.max(0, u.swing - dt);
       // (1.7: taunted by a giant, it goes for that giant.)
       if (u.tauntUntil > this.time && u.tauntBy && u.tauntBy.state !== 'dying' && u.tauntBy.hp > 0) { u.state = 'walk'; u.capturing = false; this.approach(u, u.tauntBy, dt, foes); u.y = Math.max(PILES.foe.y - 60, Math.min(PILES.you.y + 60, u.y)); return; }
-      // (1.7: a hound of the Wild Hunt runs down its prey, the fastest enemy there is, and the next when it falls.)
-      if (u.summoned && u.prey !== undefined) {
-        if (!u.prey || u.prey.state === 'dying' || u.prey.hp <= 0 || !this.visible(u.prey)) u.prey = foes.slice().sort((a, b) => (b.baseSpeed || 0) - (a.baseSpeed || 0))[0] || null;
-        if (u.prey) { u.state = 'walk'; u.capturing = false; this.approach(u, u.prey, dt, foes); return; }
-      }
       // (1.5: a sniper or a bomb-lobber stays at its camp by its own coins, waiting for something in range.)
       // (For 20 to 30 seconds at most: then on like the rest, so a camp never holds a battle up for good.)
       if (u.campY && u.side === 'foe' && u.y >= u.campY) {
@@ -1181,9 +1134,7 @@ const BattleEngine = (() => {
     /** `type`: World 7's damage types (fire, frost, poison, crush, shock), or 'dot' for a burn's tick. */
     hurt(o, dmg, by, heavy, type = null) {
       if (o.state === 'dying') return;
-      // (1.7: a blow that ignores armour, tales.js: no shield, aura or plating takes anything off it.)
-      const pierce = !!by && this.piercing === by;
-      if (o.shieldUntil > this.time && !(by && by.sunderUntil > this.time) && !pierce) dmg *= 0.2;
+      if (o.shieldUntil > this.time && !(by && by.sunderUntil > this.time)) dmg *= 0.2;
       // (1.7: a giant's: Stoneskin takes a third less; Shell up, once, badly hurt, hides for five seconds.)
       if (o.passives && o.passives.stoneskin && type !== 'dot') dmg *= 0.67;
       // (A reward giant's resistance: to kinds of damage, or to anything fired from afar; Deflect, two fifths off shots.)
@@ -1194,9 +1145,9 @@ const BattleEngine = (() => {
         if (!o.shelled && o.hp - dmg < o.maxHp * 0.3) { o.shelled = true; o.shellUntil = this.time + 5; if (o.giant) o.giant.cast = null; this.events.push({ type: 'giant', stage: 'shell', unit: o }); }
         if (o.shellUntil > this.time) dmg *= 0.1;
       }
-      if (o.side === 'foe' && !pierce && this.units.some((a) => a.trait === 'aura' && a !== o && a.state !== 'dying' && a.side === 'foe' && Math.hypot(a.x - o.x, a.y - o.y) < 180)) dmg *= 0.75;
+      if (o.side === 'foe' && this.units.some((a) => a.trait === 'aura' && a !== o && a.state !== 'dying' && a.side === 'foe' && Math.hypot(a.x - o.x, a.y - o.y) < 180)) dmg *= 0.75;
       let tag = null;
-      if (this.mut) { const m = MUTANTS.modify(this, o, dmg, by, heavy, type); dmg = pierce ? Math.max(dmg, m.dmg) : m.dmg; tag = m.tag; }
+      if (this.mut) { const m = MUTANTS.modify(this, o, dmg, by, heavy, type); dmg = m.dmg; tag = m.tag; }
       // 1.5: a Ward takes the next big blow (nine tenths of it); Parry survives one that would kill.
       if (o.wardUntil > this.time && (heavy || dmg >= o.maxHp * 0.2)) { dmg *= 0.1; o.wardUntil = -1; tag = 'ward'; }
       if (o.passives && o.passives.parry && !o.parried && type !== 'dot' && o.hp - dmg <= 0) { o.parried = true; dmg = Math.max(0, o.hp - 1); tag = 'parry'; }
@@ -1217,13 +1168,6 @@ const BattleEngine = (() => {
       }
       o.lastHurt = this.time;
       this.events.push({ type: 'hit', unit: o, by, dmg, heavy, tag, dot: type === 'dot' });
-      // (1.7, the Green Knight, tales.js: the first time he falls he picks up his head and fights on.)
-      if (o.hp <= 0 && o.passives && o.passives.rise && !o.risen) {
-        o.risen = true; o.hp = o.maxHp * 0.6; o.stunUntil = Math.max(o.stunUntil, this.time + 1.6); o.frozen = false;
-        if (o.giant) o.giant.cast = null;
-        this.events.push({ type: 'giant', stage: 'rise', unit: o });
-        return;
-      }
       if (o.hp <= 0) {
         o.hp = 0;
         o.state = 'dying';

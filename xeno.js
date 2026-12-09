@@ -857,7 +857,7 @@
   // ------------------------------------------------------------------ blows on aliens, and theirs on beasts
   const ctrlOf = (b, u) => (u.linkTo ? b.units.find((o) => o.uid === u.linkTo && o.state !== 'dying') : null);
   function modify(K, b, o, dmg, by, heavy, type, tag) {
-    if (b.level.world < 9 || b.level.dojo || type === 'dot') return null;
+    if (b.level.world < 9 || type === 'dot') return null;
     const now = b.time;
     // An alien's blow on a beast: plasma burns (fire beasts too), psychic saps; a Warp Mage's flings it back.
     if (o.side === 'you') {
@@ -924,7 +924,7 @@
 
   // ------------------------------------------------------------------ every step
   function step(K, b, dt) {
-    if (b.level.world < 9 || b.level.dojo) return;
+    if (b.level.world < 9) return;
     const now = b.time;
     const all = K.beasts(b);
     // Controllers (Puppeteers, and bosses that work drones).
@@ -1021,7 +1021,7 @@
 
   /** A controller falls: its drones short out; a mind-controller's hold breaks. */
   function death(K, b, o) {
-    if (b.level.world < 9 || b.level.dojo) return;
+    if (b.level.world < 9) return;
     const now = b.time;
     if (o.side === 'foe' && (o.trait === 'puppeteer' || (o.mutant && o.mutant.puppets))) {
       for (const d of b.units) if (d.linkTo === o.uid && d.state !== 'dying') {
@@ -1053,7 +1053,7 @@
 
   /** Lines between units: a Puppeteer's links to its drones, a mind's hold on a beast. */
   function links(K, b, out) {
-    if (b.level.world < 9 || b.level.dojo) return;
+    if (b.level.world < 9) return;
     const now = b.time;
     for (const u of b.units) {
       if (u.state === 'dying') continue;

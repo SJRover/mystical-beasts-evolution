@@ -1059,8 +1059,7 @@ const MUTANT_ART = (() => {
     // (Anything not a boss is drawn small, with finer lines: the goblins, the egg clutch, World 9's aliens.)
     const small = !look.boss;
     LW = small ? 0.95 : 2.4 / Math.max(1, size); LINE = P.line;
-    // (mem: the unit's own memory, for the three-dimensional ones that ease round as they turn; rig3d.js.)
-    const A = { t: pose.t, walk: pose.walkRaw != null ? pose.walkRaw : pose.walk, atk: pose.atk, heavy: pose.heavy, m, size, seed: pose.seed || 0, dying: pose.dying || 0, mem: pose.mem || null };
+    const A = { t: pose.t, walk: pose.walkRaw != null ? pose.walkRaw : pose.walk, atk: pose.atk, heavy: pose.heavy, m, size, seed: pose.seed || 0, dying: pose.dying || 0 };
     const air = m.air || 0;
     const k = FIT[look.art] || 1;
     const sw = SHADOW[look.art] || (small ? 10 : 24);

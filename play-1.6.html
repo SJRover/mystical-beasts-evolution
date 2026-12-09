@@ -19,8 +19,7 @@
   /** The maxed save, built from the game's own tables once they have loaded. */
   function build() {
     const now = Date.now();
-    // (Never the Wild Huntsman's hounds: they are only called up in battle.)
-    const ids = Object.keys(BEAST_TEMPLATES).filter((id) => !BEAST_TEMPLATES[id].hound);
+    const ids = Object.keys(BEAST_TEMPLATES);
     const T = (id) => BEAST_TEMPLATES[id];
     const ups = {};
     for (const [k, c] of Object.entries(UPGRADE_CONFIGS)) ups[k] = c.maxLevel;
@@ -31,7 +30,7 @@
     const top = (sys) => ids.filter((id) => { const t = T(id); return (t.system || 'prime') === sys && t.tier >= 18 && !t.comet && !t.giant && !t.limited && !t.relic && !t.boss && !/shadow_fiend|void_parasite/.test(id); }).sort((a, c) => T(c).tier - T(a).tier).slice(0, 10);
     const prime = top('prime'), lg = top('low_gravity');
     // (Elyrion, the Unparalleled Beast, never goes on a meadow.)
-    const extras = [...ids.filter((id) => T(id).limited && !T(id).unparalleled && !T(id).tale), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
+    const extras = [...ids.filter((id) => T(id).limited && !T(id).unparalleled), ...['cairn_colossus_20', 'starweaver_20', 'dusk_courser_20'].filter((id) => T(id))];
     const comets = ids.filter((id) => T(id).comet && T(id).tier === 20).slice(0, 12);
     const giants = ids.filter((id) => T(id).giant && !T(id).giant.titan && T(id).tier === 20).slice(0, 12);
     const branch = (prestige, list, sys) => ({ essence: 1e48, prestigeLevel: prestige, shopPurchases: {}, unlockedIncubators: [true, true, true], upgrades: { ...ups }, incubators: incubators(), beastsOnField: field(list) });
@@ -63,9 +62,6 @@
     if (typeof GIANTS !== 'undefined') for (const id of GIANTS.TITAN_ORDER) titans[id] = now;
     // (1.7, Sam 8 Dec: the Unparalleled Beast, Elyrion, yours as well.)
     const unparalleled = typeof UNPARALLELED !== 'undefined' ? { [UNPARALLELED.ID]: now } : {};
-    // (1.7: the seven beasts of the old tales, Challenge Dojo 1's rewards.)
-    const tales = {};
-    if (typeof TALES !== 'undefined') for (const id of TALES.ORDER) tales[id] = now;
     return {
       currentSolarSystem: 'prime', autoOpenCrates: true, autoCrateDrops: true, doubleEssenceEndTime: 0, rewardBoostUntil: 0, rewardBoostMult: 1.5,
       premiumCratesCount: 50, unlockedBeasts: ids, unlockedEvolved: ids.filter((id) => T(id).evolutions && T(id).evolutions.length),
@@ -73,7 +69,7 @@
       primeSystem: branch(PRESTIGE_MAX, [...prime.slice(0, 15 - extras.length), ...extras], 'prime'),
       lowGravitySystem: branch(PRESTIGE_MAX, lg, 'low_gravity'),
       cometSystem: branch(typeof COMET !== 'undefined' ? COMET.PRESTIGE_MAX : 10, comets, 'comet'),
-      cometCocoons: [], cometShards: 1e7, cometStats: {}, limited, starborn, titans, unparalleled, tales, cometIntroSeen: true, cometEggBank: 0, cometUnlocked: true,
+      cometCocoons: [], cometShards: 1e7, cometStats: {}, limited, starborn, titans, unparalleled, cometIntroSeen: true, cometEggBank: 0, cometUnlocked: true,
       giantsSystem: branch(typeof GIANT_LAND !== 'undefined' ? GIANT_LAND.PRESTIGE_MAX : 10, giants, 'giants'), giantsUnlocked: true, giantIntroSeen: true, giantCocoons: [], giantEggBank: 0, giantEggBank10: 0, giantStats: {},
       shardIncubator: null, shardFeedAt: 0, inBeastHub: false, beastHubBeasts: [], lastDailySpinDate: null, maxTimeSeen: now, isTutorialCompleted: true,
       battle: bt,
@@ -94,7 +90,7 @@
       const addList = (k) => { const have = new Set(cur[k] || []); for (const id of m[k] || []) if (!have.has(id)) { (cur[k] = cur[k] || []).push(id); added++; } };
       const addKeys = (to, from) => { for (const [k, v] of Object.entries(from || {})) if (!(k in to)) { to[k] = v; added++; } };
       addList('unlockedBeasts'); addList('unlockedEvolved');
-      for (const k of ['starborn', 'titans', 'unparalleled', 'tales', 'limited']) addKeys(cur[k] = cur[k] || {}, m[k]);
+      for (const k of ['starborn', 'titans', 'unparalleled', 'limited']) addKeys(cur[k] = cur[k] || {}, m[k]);
       if (m.battle) {
         cur.battle = cur.battle || m.battle;
         for (const k of ['ach', 'cach', 'legends', 'perkWon', 'seen', 'kills', 'stars', 'best', 'played', 'chests', 'bosses', 'noComet', 'bestPrestige']) addKeys(cur.battle[k] = cur.battle[k] || {}, m.battle[k]);
@@ -796,7 +792,6 @@
   <script src="giants.js"></script>
   <script src="giant_land.js"></script>
   <script src="unparalleled.js"></script>
-  <script src="tales.js"></script>
   <script src="art.js"></script>
   <script src="audio.js"></script>
   <script src="particles.js"></script>
@@ -811,7 +806,6 @@
   <script src="xeno.js"></script>
   <script src="shogunate.js"></script>
   <script src="asgard.js"></script>
-  <script src="dojo.js"></script>
   <script src="legends_art.js"></script>
   <script src="battle_levels.js"></script>
   <script src="battle_hard.js"></script>
@@ -825,9 +819,6 @@
   <script src="shogunate_bosses_art.js"></script>
   <script src="asgard_art.js"></script>
   <script src="asgard_bosses_art.js"></script>
-  <script src="rig3d.js"></script>
-  <script src="dojo_art.js"></script>
-  <script src="tales_art.js"></script>
   <script src="comet_art.js"></script>
   <script src="battle_audio.js"></script>
   <script src="battle.js"></script>

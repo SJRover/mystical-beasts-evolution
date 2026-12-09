@@ -3151,11 +3151,3 @@ body.interactive-tutorial-active:not(.stage-1) .crate-container {
 .unparalleled-card .beastopedia-card-num .beastopedia-card-rarity.rarity-transcendent { padding: 1px 5px !important; letter-spacing: 0; overflow: hidden; }
 .giant-move.ultimate { background: linear-gradient(90deg, rgba(60,200,255,0.16), rgba(60,255,180,0.1)); }
 .giant-move.ultimate .gm-key { color: #8affd8; }
-
-/* 1.7: the beasts of the old tales, Challenge Dojo 1's rewards (tales.js): an old manuscript's red, green and gold. */
-.tales-section-head { margin: 15px 0 5px; padding: 10px 14px; background: linear-gradient(100deg, rgba(150,30,40,0.3), rgba(40,110,60,0.25), rgba(150,30,40,0.3)); border: 1.5px solid rgba(232,192,80,0.75); border-radius: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 0 12px rgba(232,192,80,0.25); }
-.tales-section-head > div { display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: "Outfit", sans-serif; color: #fff4d8; text-shadow: 0 0 6px rgba(232,192,80,0.6); }
-.tales-section-head .comet-count { font-size: 11px; color: var(--color-text-dim); background: rgba(255,255,255,0.07); padding: 2px 8px; border-radius: 20px; font-family: monospace; }
-.tales-dot { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: linear-gradient(135deg, #e8c050, #a82a3a 55%, #2a7a3a); box-shadow: 0 0 8px rgba(232,192,80,0.8); }
-.tales-card { border: 1.5px solid rgba(232,192,80,0.7) !important; background: radial-gradient(circle at 50% 42%, rgba(232,192,80,0.14), rgba(150,30,40,0.1) 55%, rgba(20,40,25,0.3) 85%) !important; }
-.tales-word { color: #f0d890 !important; }

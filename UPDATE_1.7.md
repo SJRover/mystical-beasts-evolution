@@ -156,8 +156,6 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
 - [ ] 6. play-1.6.html, release notes, checks.
 - [x] 7. World 11, the Nine Realms (Sam, 4 Dec): the gods of Norse myth, harder than World 10, open at 250 stars.
 - [x] 8. World 11 calibration and hardening (all 20 levels, on the 6 Dec pathing; x1.32 to x2.13).
-- [ ] 9. Challenge Dojo 1, the Island Sea (Sam, 8 Dec; plan in CHALLENGE_DOJOS.md): levels 1 to 8, the
-      achievements and the seven reward beasts done; levels 9 to 20 to come.
 
 ## Log
 
@@ -428,23 +426,11 @@ Every design is original: none has a cat's head or copies a Battle Cats or Clash
   first open, so a sandbox started before Elyrion never had it. Now each open adds whatever the maxed save
   would own and this one lacks (beasts, Starborn, titans, Elyrion, achievements, legends and the rest),
   leaving everything it already has alone (tools/make_sandbox.mjs).
-- **8 Dec, Challenge Dojo 1, levels 1 to 8.** A second kind of battle beside the worlds, open from the
-  start, where every level is a challenge of its own with its own star (CHALLENGE_DOJOS.md has the whole
-  plan). The dojo is world 12 in the battle data with `dojo: 1`, so the level sheet, the battle and the
-  rewards reuse the worlds' code; dojo.js holds its enemies, levels, stars and rules, and its rewards
-  grow with the player. Every dojo enemy is drawn on rig3d.js, a shared 3D rig made from Elyrion's, so
-  it turns as it moves instead of flipping (dojo_art.js; tools/dojo_art.html shows them from eight
-  sides). Sam asked for the human Menehune to go and for more, stranger designs, so the wall-builders
-  are now Tipua (living rocks), and the plated Ngārara, the Pahua-nui clam and Matuku-tangotango were
-  added. Sam found level 7 pointless and easy, so the clam's pull now matches the ring on the ground,
-  its snap swallows any beast but a giant, and the star asks for no beast swallowed. Sam's
-  Dojo1Music.mp3 plays in the dojo (build.js now takes dojo tracks without "battle" in the name), and
-  LandOfGiantsMusic2.mp3 joins the Land of the Giants' playlist (audio.js).
-- **8 Dec, the seven beasts of the old tales and the Dojo achievements.** Challenge Dojo 1's rewards are
-  built (tales.js, drawn in 3D in tales_art.js). They are Black Shuck, the Woodwose, the Mermaid of Zennor,
-  the Cockatrice, the Sagittary, the Green Knight and the Wild Huntsman with his hounds. They fight as
-  owned giants everywhere except Worlds 1 to 6. The engine gained what they need: a pounce that lands on
-  the enemy's back line, armour-piercing blows, turning to stone, rising once after a fall, and summoned
-  hounds that expire. The Dojos achievements tab has nine achievements that award them. Sam said the
-  faces of the ones that look like people did not look good, so they were redrawn with proper eyes,
-  brows, noses, mouths and beards (face3 and beard3 in tales_art.js).
+- **9 Dec, the Challenge Dojo taken out again.** Sam decided that the Challenge Dojo, its Pacific-myth
+  enemies and the seven beasts of the old English tales were too much for Merge Beasts, so 1.7 is back to
+  how it was after Elyrion, with the giants as they were and Elyrion as the only 3D beast. The game files
+  are exactly those of commit bf9579c, apart from Sam's second Land of the Giants track,
+  LandOfGiantsMusic2.mp3, which stays in that land's playlist (audio.js). Everything that was taken out,
+  including rig3d.js and the new battle mechanics, is kept for a future game on the branch
+  `archive/dojo-and-tales` and in a "3D Beasts Engine (future game)" folder on Sam's desktop. A save that
+  already held tale beasts from testing loads cleanly: the missing beasts drop out of it without errors.

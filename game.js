@@ -504,7 +504,6 @@ function saveGame() {
     starborn: state.starborn || {},
     titans: state.titans || {},
     unparalleled: state.unparalleled || {},
-    tales: state.tales || {},
     meadowGifts: state.meadowGifts || {},
     cometIntroSeen: !!state.cometIntroSeen,
     cometEggBank: state.cometEggBank || 0,
@@ -607,7 +606,6 @@ function loadGame() {
     state.starborn = saveData.starborn || {};
     state.titans = saveData.titans || {};
     state.unparalleled = saveData.unparalleled || {};
-    state.tales = saveData.tales || {};
     state.meadowGifts = saveData.meadowGifts || {};
     state.cometIntroSeen = !!saveData.cometIntroSeen;
     state.cometEggBank = saveData.cometEggBank || 0;
@@ -3299,7 +3297,7 @@ function triggerDiscoveryModal(beastId) {
   const modal = document.getElementById('discovery-modal');
   // 1.4: a Relic says so.
   const title = modal.querySelector('.modal-title');
-  if (title) title.textContent = template.unparalleled ? 'The Unparalleled Beast joins you!' : template.tale ? 'A beast of the old tales joins you!' : template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.titan ? 'A titan joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : template.giant ? 'A new giant!' : 'New Mutation Discovered!';
+  if (title) title.textContent = template.unparalleled ? 'The Unparalleled Beast joins you!' : template.starborn ? 'A Starborn beast joins you!' : template.limited ? 'A limited beast joins you!' : template.titan ? 'A titan joins you!' : template.relic ? 'A Relic joins you!' : template.comet ? 'New Comet Beast!' : template.giant ? 'A new giant!' : 'New Mutation Discovered!';
   modal.classList.add('active');
 }
 
@@ -4027,11 +4025,9 @@ function beastCollection() {
   if (typeof COMET !== 'undefined') parts.comet = of(COMET.SPECIES, (s) => { for (let t = 1; t <= 20; t++) if (own.has(COMET.idOf(s.id, t))) return true; return false; });
   if (typeof BATTLE !== 'undefined' && BATTLE.legendCount) parts.legends = BATTLE.legendCount();
   if (typeof UNPARALLELED !== 'undefined') parts.unparalleled = UNPARALLELED.count();
-  // (1.7: the seven beasts of the old tales, won in Challenge Dojo 1: tales.js. Not in `core`.)
-  if (typeof TALES !== 'undefined') parts.tales = TALES.count();
   const sum = (keys) => keys.reduce((a, k) => ({ found: a.found + parts[k].found, total: a.total + parts[k].total }), { found: 0, total: 0 });
   const keys = Object.keys(parts);
-  return { parts, ...sum(keys), core: sum(keys.filter((k) => k !== 'giants' && k !== 'limited' && k !== 'unparalleled' && k !== 'tales')) };
+  return { parts, ...sum(keys), core: sum(keys.filter((k) => k !== 'giants' && k !== 'limited' && k !== 'unparalleled')) };
 }
 
 function renderBeastopedia() {
@@ -4137,8 +4133,6 @@ function renderBeastopedia() {
   // 1.7: the Giants (giants.js), after the comet's section (battle.js moves both to the bottom).
   if (typeof GIANTS !== 'undefined') GIANTS.beastopedia(grid);
   // 1.7 (Sam, 8 Dec): the Unparalleled Beast, below everything (unparalleled.js).
-  // (1.7: the beasts of the old tales, won in Challenge Dojo 1: tales.js.)
-  if (typeof TALES !== 'undefined') TALES.beastopedia(grid);
   if (typeof UNPARALLELED !== 'undefined') UNPARALLELED.beastopedia(grid);
   // 1.5: the comet's fifteen species, always shown, at the very bottom (battle.js moves them below the
   // Folded Legends), so everyone can see the extreme beasts waiting later on (Sam, 24 Nov). Each at

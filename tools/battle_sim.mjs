@@ -16,7 +16,7 @@ const ctx = vm.createContext({ console, Math });
 ctx.window = ctx;
 const calibrate = process.argv.includes('--calibrate');
 ctx.state = { prestigeLevel: 0, upgrades: {} };
-for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'shogunate.js', 'asgard.js', 'dojo.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['beasts.js', 'battle_data.js', 'mutants.js', 'mutants8.js', 'xeno.js', 'shogunate.js', 'asgard.js', 'battle_engine.js', 'comet.js', ...(calibrate || !fs.existsSync(path.join(root, 'battle_levels.js')) ? [] : ['battle_levels.js'])]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const { BATTLE_DATA: D, BattleEngine: BE, BEAST_TEMPLATES: T } = vm.runInContext('({ BATTLE_DATA, BattleEngine, BEAST_TEMPLATES })', ctx);
 
 const args = process.argv.slice(2);
@@ -32,8 +32,6 @@ export const progress = (world, n) => D.expect(world, n);
 export const DATA = D;
 /** The battle engine, for tools that play their own way (scratch checks with specials). */
 export const ENGINE = BE;
-/** (1.7) The Challenge Dojos' own rules (dojo.js): stars and rewards. */
-export const DOJO_API = vm.runInContext('typeof DOJO !== "undefined" ? DOJO : null', ctx);
 
 /** Six different beasts of the world's system, around tier `tier`, no rarer than `rarity`. */
 export function refDeck(world, n, tierShift = 0, opts = {}) {
@@ -82,8 +80,7 @@ export function play(level, deck, opts = {}) {
     b.step(0.05);
     b.drain();
   }
-  // (1.7: the battle itself rides along unseen, for tools that look inside it; JSON leaves it out.)
-  return Object.defineProperty({ result: b.result || 'timeout', time: Math.round(b.time), pileLeft: +b.piles.you.toFixed(1), foePile: +b.piles.foe.toFixed(1) }, 'battle', { value: b });
+  return { result: b.result || 'timeout', time: Math.round(b.time), pileLeft: +b.piles.you.toFixed(1), foePile: +b.piles.foe.toFixed(1) };
 }
 
 /** Whether the deck beats the level at `p` points: two of three ways of playing win with pile to spare. */

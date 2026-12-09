@@ -606,7 +606,7 @@
 
   // ------------------------------------------------------------------ every step
   function step(K, b) {
-    if (b.level.world < 8 || b.level.dojo) return;
+    if (b.level.world < 8) return;
     const now = b.time;
     for (const g of b.units) {
       if (g.state === 'dying') continue;
