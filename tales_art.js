@@ -12,7 +12,7 @@
  */
 const TALES_ART = (() => {
   if (typeof GIANT_ART === 'undefined' || typeof RIG3D === 'undefined' || typeof DOJO_ART === 'undefined' || !DOJO_ART) return null;
-  const { cam, frame, scene, stride, reach, tone, rgba, add, mix, v3, TAU, clamp, lerp, ease } = RIG3D;
+  const { cam, frame, scene, stride, reach, tone, rgba, add, mix, v3, TAU, clamp, lerp, ease, yawOf } = RIG3D;
   const { eye3, claw, feather3 } = DOJO_ART;
   const glow = MUTANT_ART.H.glow;
   const act = (A, key) => GIANT_ART.act(A, key);
@@ -20,22 +20,14 @@ const TALES_ART = (() => {
 
   // ------------------------------------------------------------------ shared
   /**
-   * Which way it faces, eased round (as Elyrion's): three-quarters towards the side its enemy is on,
-   * looking about a little when it stands, turned to face you by faceK (0 to 1).
+   * Which way it faces (Sam, 8 Dec: they walked side-on and struck with their backs to the enemy). It
+   * faces along its heading in the battle: towards its target, or with none up the field for your side
+   * (A.home -1) and down it for the enemy's or on a card (so you see its face there). It turns through
+   * three-quarters rather than straight away from you, eased round as the dojo's enemies are (yawOf).
    */
-  function facing(A, faceK = 0, rest = 0.5) {
-    const M = A.mem;
-    let right = !(A.aim && A.aim.x < -0.5);
-    if (M) { if (A.aim && Math.abs(A.aim.x) > 0.5) M.right = A.aim.x > 0; right = M.right !== false; }
-    const base = right ? rest : Math.PI - rest, dir = right ? 1 : -1;
-    const moving = A.moving ? 1 : 0;
-    const look = (1 - moving) * clamp(0.18 + 0.2 * Math.sin(A.t * 0.37) + 0.1 * Math.sin(A.t * 0.91 + 1.3), 0, 1);
-    const target = lerp(base, Math.PI / 2, clamp(Math.max(faceK, look), 0, 1));
-    if (!M) return { yaw: target + dir * 0.12, dir };
-    if (M.yaw == null || M.t == null || Math.abs(A.t - M.t) > 1) M.yaw = target;
-    else M.yaw += (target - M.yaw) * (1 - Math.exp(-clamp(A.t - M.t, 0, 0.1) * 7));
-    M.t = A.t;
-    return { yaw: M.yaw, dir };
+  function facing(A) {
+    const f = A.aim && Math.hypot(A.aim.x, A.aim.y) > 0.5 ? Math.atan2(A.aim.y, A.aim.x) : A.home < 0 ? -Math.PI / 2 : Math.PI / 2;
+    return { yaw: yawOf(A.mem, A.t, f, { tq: 0.6 }) };
   }
   /** Its camera and an empty scene, and its shadow on the ground (len long, wid wide). */
   function start(ctx, A, yaw, len, wid, shade = 0.32) {
@@ -187,7 +179,7 @@ const TALES_ART = (() => {
   function hound(ctx, A, ghost = false) {
     const L = act(A, 'light'), J = act(A, 'third'), H = act(A, 'heavy');
     const howl = Math.max(H.w, H.s);
-    const { yaw } = facing(A, howl * 0.5, 0.45);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 20, 7, ghost ? 0.15 : 0.32);
     const fur = ghost ? '#9ad8ff' : '#1a161f', furL = ghost ? '#d8f4ff' : '#2e2938', ember = ghost ? '#e8fbff' : '#ff6a2a', eye = ghost ? '#bff4ff' : '#ff3a14';
     const alpha = ghost ? 0.62 : 1;
@@ -290,7 +282,7 @@ const TALES_ART = (() => {
   function woodwose(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy');
     const slam = Math.max(X.w, X.s);
-    const { yaw } = facing(A, X.w * 0.4);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 10, 8);
     const hair = '#5a4a30', hairL = '#7a6440', hairG = '#4a5a2a', bark = '#8a6a48', moss = '#6a9a3a', wood = '#6a4a2a';
     const g = (A.walk || 0) * 0.75, walk = A.moving && !L.on && !X.on ? 1 : 0;
@@ -380,7 +372,7 @@ const TALES_ART = (() => {
   function mermaid(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy');
     const song = Math.max(X.w, X.s * 0.8);
-    const { yaw } = facing(A, song * 0.7);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 12, 9, 0.22);
     const scaleA = '#1a8a8a', scaleB = '#6a5ad0', skin = '#f0cfb4', hairA = '#e8c868', hairB = '#7ac8a0', shell = '#f6e6d8';
     const t = A.t, swell = Math.sin(t * 2.2) * 0.8;
@@ -455,7 +447,7 @@ const TALES_ART = (() => {
   function cockatrice(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy');
     const gaze = Math.max(X.w, X.s);
-    const { yaw } = facing(A, gaze * 0.3);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 16, 7);
     const red = '#c83a2a', gold = '#e8a83a', green = '#3a7a4a', greenD = '#24503a', mem = '#6aa05a', scale = '#d8b040', eye = '#9aff3a';
     const g = (A.walk || 0) * 0.85, walk = A.moving && !L.on && !X.on ? 1 : 0;
@@ -525,7 +517,7 @@ const TALES_ART = (() => {
   function sagittary(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy');
     const bow = L.on ? L : X;
-    const { yaw } = facing(A, X.w * 0.25);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 18, 7);
     const coat = '#a8a8b0', coatD = '#6a6a74', mane = '#2a2428', mail = '#8a8e98', tabard = '#a82a3a', skin = '#c8987a', wood = '#7a4a2a';
     const g = (A.walk || 0) * 0.9, walk = A.moving && !bow.on ? 1 : 0;
@@ -594,7 +586,7 @@ const TALES_ART = (() => {
    */
   function greenKnight(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy');
-    const { yaw } = facing(A, X.w * 0.45);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 10, 8);
     const skin = '#6aa85a', skinD = '#4a8040', coat = '#2a7a3a', coatD = '#1e5a2a', gold = '#e8c050', hair = '#3a8a3a', steel = '#9ad8a8';
     const headless = !!A.headless;
@@ -672,7 +664,7 @@ const TALES_ART = (() => {
   function huntsman(ctx, A) {
     const L = act(A, 'light'), X = act(A, 'heavy'), C = act(A, 'third');
     const horn = Math.max(C.w, C.s);
-    const { yaw } = facing(A, Math.max(X.w, horn) * 0.5);
+    const { yaw } = facing(A);
     const { S } = start(ctx, A, yaw, 10, 8);
     const fur = '#6a5038', furD = '#4a3826', cloak = '#3a3e52', cloakL = '#5a6078', bone = '#e8dcc0', dark = '#1a1620', eye = '#9ae8ff';
     const g = (A.walk || 0) * 0.75, walk = A.moving && !L.on && !X.on && !C.on ? 1 : 0;

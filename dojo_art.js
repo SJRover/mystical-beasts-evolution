@@ -617,20 +617,32 @@ const DOJO_ART = (() => {
     const dir = { x: spine[1].x - spine[3].x, z: spine[1].z - spine[3].z };
     const hf = frame({ x: spine[1].x, y: spine[1].y, z: spine[1].z, yaw: Math.atan2(dir.z, dir.x), pitch: b.wind * 0.25 - b.hit * 0.1 + Math.sin(A.t * 0.6) * 0.04 });
     S.ball(hf(-3, -1, 0), [14, 9.5, 12.5], skin, { skin: 'body', shine: 0.3 }, hf);
-    S.ball(hf(9, 0.5, 0), [9, 6, 8], skin, { skin: 'body', shine: 0.3 }, hf);
+    S.ball(hf(9, -0.4, 0), [9, 5.4, 8], skin, { skin: 'body', shine: 0.3 }, hf);
+    // (Sam, 8 Dec: its eyes and mouth were off. The lower jaw is now part of the head's outline, the mouth
+    // a line along the seam with the teeth on it, and the eyes sit high and forward where you can see them.)
     const jawOpen = b.wind * 0.55 + b.hit * 0.15;
-    const jf = frame({ x: -4, y: 4, pitch: -jawOpen }, hf);
-    S.ball(jf(9, 1.5, 0), [14, 3.2, 9.5], belly, { bias: -1.5 }, jf);
-    if (jawOpen > 0.1) S.ball(hf(7, 5, 0), [10, 2 + jawOpen * 9, 7], '#7a2028', { bias: -1, flat: true, lw: 0.6 }, hf);
-    for (const sd of [-1, 1]) {
-      // (Teeth along each side of the upper jaw.)
-      for (let k = 0; k < 6; k++) {
-        const p = hf(2 + k * 2.6, 5.2, sd * (8 - k * 0.7));
-        if (S.faces(hf.dir(0.2, 0.2, sd)) < -0.2) continue;
-        S.poly([add(p, v3(-0.9, 0, 0)), add(p, v3(0.9, 0, 0)), add(p, v3(0, 2.4 + jawOpen * 2, 0))], BONE, { lw: 0.5, bias: 2 });
+    const jf = frame({ x: -2, y: 3.4, pitch: -jawOpen }, hf);
+    if (jawOpen > 0.1) S.ball(hf(7, 4.6, 0), [10, 1.5 + jawOpen * 8, 7], '#7a2028', { bias: 0.6, flat: true, lw: 0.6 }, hf);
+    S.ball(jf(9.5, 1.3, 0), [12, 2.9, 8.4], tone(skin, -0.05), { skin: 'body' }, jf);
+    S.ball(jf(8, 2.9, 0), [9.5, 1.1, 6], belly, { bias: 0.2, lw: 0.4 }, jf);
+    const seam = (sd) => [hf(-1, 3.3, sd * 9.4), hf(5, 3.8, sd * 8.6), hf(11, 3.9, sd * 7), hf(15.5, 3.7, sd * 4), hf(18, 3.5, 0)];
+    S.draw(hf(17, 3.6, 0), (c) => {
+      c.strokeStyle = '#14201a'; c.lineWidth = S.LW * 1.1; c.lineCap = 'round'; c.lineJoin = 'round';
+      for (const sd of [-1, 1]) {
+        if (S.faces(hf.dir(0.35, 0.1, sd)) < -0.25) continue;
+        const q = seam(sd).map((p) => S.at(p));
+        c.beginPath(); c.moveTo(q[0].x, q[0].y); for (let i = 1; i < q.length; i++) c.lineTo(q[i].x, q[i].y); c.stroke();
       }
-      S.ball(hf(2, -6.5, sd * 6.2), [5, 2.6, 3], tone(skin, -0.1), { bias: 1.5, shine: 0.35 }, hf);
-      eye3(S, hf(4, -3.8, sd * 7.2), hf.dir(0.5, -0.3, sd), 1.7, P.eye, { brow: true, browSide: -sd, glowK: m.enraged ? 5 : 3, bias: 2.5 });
+    }, { bias: 3 });
+    for (const sd of [-1, 1]) {
+      // (Teeth along the seam of each side, pointing down, and up from the lower jaw when it gapes.)
+      if (S.faces(hf.dir(0.35, 0.1, sd)) > -0.25) for (let k = 0; k < 6; k++) {
+        const p = hf(2 + k * 2.7, 3.9, sd * (8.9 - k * 0.95));
+        S.poly([add(p, v3(-0.8, -0.2, 0)), add(p, v3(0.8, -0.2, 0)), add(p, v3(0, 2 + jawOpen * 2, 0))], BONE, { lw: 0.45, bias: 3.1 });
+        if (jawOpen > 0.15 && k % 2) { const q = jf(3 + k * 2.7, 0.2, sd * (8.2 - k * 0.95)); S.poly([add(q, v3(-0.7, 0, 0)), add(q, v3(0.7, 0, 0)), add(q, v3(0, -1.8, 0))], BONE, { lw: 0.45, bias: 2.6 }); }
+      }
+      S.ball(hf(4.6, -6.4, sd * 5.4), [4.4, 1.7, 2.6], tone(skin, -0.12), { bias: 1.2, shine: 0.35 }, hf);
+      eye3(S, hf(6.6, -4.3, sd * 5.6), hf.dir(0.8, -0.45, sd * 0.55), 2.1, P.eye, { slit: true, glowK: m.enraged ? 5 : 3, bias: 2.5 });
       S.draw(hf(16.5, -2.4, sd * 2.6), (c, q) => { c.fillStyle = '#1a2a22'; c.beginPath(); c.ellipse(q.x, q.y, 0.9, 0.6, 0, 0, TAU); c.fill(); if (m.enraged || (m.phase || 0) > 0) { glow(c, q.x, q.y - 4 - ((A.t * 6) % 6), 4, '#ffffff', 0.5); } }, { bias: 2 });
     }
     if (tl.on && m.stage === 'act') S.draw(spine[N - 3], (c, q) => { c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = S.LW * 3; c.lineCap = 'round'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(q.x, q.y - 6, 30 + k * 10, -0.5 - tl.act, 0.6 - tl.act * 0.4); c.stroke(); } }, { bias: 10 });

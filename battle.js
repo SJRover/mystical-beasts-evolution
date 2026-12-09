@@ -1081,7 +1081,15 @@ const BATTLE = (() => {
         while (run.acc >= STEP) {
           run.battle.step(STEP);
           run.acc -= STEP;
-          for (const u of run.battle.units) if (u.state === 'walk') run.walk.set(u.uid, (run.walk.get(u.uid) || 0) + (u.speed * STEP) / (u.side === 'you' ? 60 : 50));
+          // (Sam, 8 Dec: beasts with nothing left to fight, and hurlers standing to throw, ran on the spot.
+          // The walk goes on only as far as each one really moves, and one that has not moved for a fifth of
+          // a second is drawn standing: u._still.)
+          for (const u of run.battle.units) {
+            const d = Math.hypot(u.x - (u._lx != null ? u._lx : u.x), u.y - (u._ly != null ? u._ly : u.y));
+            u._lx = u.x; u._ly = u.y;
+            u._still = d > 0.05 ? 0 : (u._still || 0) + STEP;
+            if (u.state === 'walk' && d > 0.05) run.walk.set(u.uid, (run.walk.get(u.uid) || 0) + Math.min(d, u.speed * STEP * 1.5) / (u.side === 'you' ? 60 : 50));
+          }
           events(run.battle.drain());
         }
       }
@@ -2930,7 +2938,7 @@ const BATTLE = (() => {
     const sp = g.titan ? u.kind : g.species, st = g.titan ? 4 : g.stage;
     const c = u.giant && u.giant.cast;
     // (moving: on its way, not fighting; the Dusk Courser gallops then.)
-    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk', mem: u._art || (u._art = {}), headless: !!u.risen };
+    const pose = { t: t + u.uid * 0.37, walk: run.walk.get(u.uid) || 0, moving: !c && u.state === 'walk' && !(u._still > 0.2), mem: u._art || (u._art = {}), headless: !!u.risen, home: u.side === 'you' ? -1 : 1 };
     // (A pounce: how high it is in the air; its body rises, its shadow stays on the ground.)
     const lift = c && c.m.kind === 'pounce' && !c.struck ? c.lift || 0 : 0;
     if (lift) pose.lift = lift * z;
@@ -3053,7 +3061,7 @@ const BATTLE = (() => {
     const st = beastStyle(u.kind);
     const walk = (run.walk.get(u.uid) || 0) * st.pace;
     let ox = 0, oy = 0, scx = 1, scy = 1, rot = 0, alpha = 1, under = 0;
-    if (u.state === 'walk') {
+    if (u.state === 'walk' && !(u._still > 0.2)) {
       const ph = walk * Math.PI * 2;
       const foot = Math.abs(Math.sin(ph));
       switch (st.walk) {
@@ -3241,6 +3249,7 @@ const BATTLE = (() => {
       capture: u.state === 'capture', seed: u.uid, ranged: shoots(u),
       mut: u.mutant || u.hatchAt || u.xeno || u.w10 || u.dojo ? MUTANTS.pose(run.battle, u) : null, mem: u._art || (u._art = {}),
     };
+    if (pose.mut) pose.mut.moving = u.state === 'walk' && !(u._still > 0.2);
     ctx.save();
     ctx.translate(sx(u.x), sy(u.y));
     // Drawn to fill its footprint (battle_data.js enemyRadius), an elite a size up.
